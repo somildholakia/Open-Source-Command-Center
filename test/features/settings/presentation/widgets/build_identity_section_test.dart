@@ -57,6 +57,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('copy feedback leaves bottom navigation reachable', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    var navigated = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: TextButton(
+            onPressed: () => navigated = true,
+            child: const Text('Leave settings'),
+          ),
+          body: const Scaffold(body: BuildIdentitySection(identity: identity)),
+        ),
+      ),
+    );
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(find.text('Build fingerprint copied.'), findsOneWidget);
+    await tester.tap(find.text('Leave settings'));
+    expect(navigated, isTrue);
+  });
+
   testWidgets('clipboard failure does not report a successful copy', (
     tester,
   ) async {

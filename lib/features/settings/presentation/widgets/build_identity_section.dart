@@ -6,12 +6,19 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 
 /// Allows the operator to record the exact stamped source from an offline APK.
-class BuildIdentitySection extends StatelessWidget {
+class BuildIdentitySection extends StatefulWidget {
   const BuildIdentitySection({super.key, this.identity});
 
   final AppBuildIdentity? identity;
 
-  Future<void> _copy(BuildContext context, String fingerprint) async {
+  @override
+  State<BuildIdentitySection> createState() => _BuildIdentitySectionState();
+}
+
+class _BuildIdentitySectionState extends State<BuildIdentitySection> {
+  String? _message;
+
+  Future<void> _copy(String fingerprint) async {
     var message = 'Build fingerprint copied.';
     try {
       await Clipboard.setData(ClipboardData(text: fingerprint));
@@ -20,16 +27,14 @@ class BuildIdentitySection extends StatelessWidget {
     } on MissingPluginException {
       message = 'Could not copy. Select the source revision to copy it.';
     }
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted) return;
+    setState(() => _message = message);
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final build = identity ?? AppBuildIdentity.current;
+    final build = widget.identity ?? AppBuildIdentity.current;
     final fingerprint = build.fingerprint;
     if (fingerprint == null) {
       return Text(
@@ -53,11 +58,23 @@ class BuildIdentitySection extends StatelessWidget {
         ),
         AppSpacing.vSpaceXs,
         OutlinedButton.icon(
-          onPressed: () => _copy(context, fingerprint),
+          onPressed: () => _copy(fingerprint),
           icon: const Icon(Icons.copy_rounded),
           label: const Text('Copy build fingerprint'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
         ),
+        if (_message case final message?) ...[
+          AppSpacing.vSpaceXxs,
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: AppTypography.bodySmall.copyWith(
+                color: colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
