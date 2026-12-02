@@ -3,27 +3,33 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../domain/domain.dart';
 
-/// Header section for the Contributions screen.
-///
-/// Features:
-/// - Title and description
-/// - Analytics badge
-/// - SAMPLE DATA disclosure while preview data is shown; LIVE when the
-///   connected provider supplies real contributions
-/// - Period filter chips (still decorative)
+extension ContributionPeriodLabel on ContributionPeriod {
+  String get label => switch (this) {
+    ContributionPeriod.lastYear => 'Last 12 Months',
+    ContributionPeriod.thisWeek => 'This Week',
+    ContributionPeriod.thisMonth => 'This Month',
+  };
+}
+
+/// Contributions header with source disclosure and real calendar filters.
 class ContributionsHeader extends StatelessWidget {
   /// Whether preview sample data is being shown.
   final bool isSample;
 
   final bool isSaved;
   final bool hasCalendar;
+  final ContributionPeriod period;
+  final ValueChanged<ContributionPeriod>? onPeriodChanged;
 
   const ContributionsHeader({
     super.key,
     this.isSample = true,
     this.isSaved = false,
     this.hasCalendar = true,
+    this.period = ContributionPeriod.lastYear,
+    this.onPeriodChanged,
   });
 
   @override
@@ -96,25 +102,25 @@ class ContributionsHeader extends StatelessWidget {
         ),
         AppSpacing.vSpaceMd,
 
-        // Phase 2 label and presentation-only filter chips
-        Wrap(
-          spacing: AppSpacing.xs,
-          runSpacing: AppSpacing.xs,
-          children: [
-            if (isSample || hasCalendar) _buildDataLabel(),
-            _buildFilterChip(label: 'All Time', isSelected: true),
-            _buildFilterChip(
-              label: 'This Week',
-              isSelected: false,
-              color: AppColors.primary,
-            ),
-            _buildFilterChip(
-              label: 'This Month',
-              isSelected: false,
-              color: AppColors.primary,
-            ),
-          ],
-        ),
+        if (isSample || hasCalendar) _buildDataLabel(),
+        if (!isSample && hasCalendar && onPeriodChanged != null) ...[
+          AppSpacing.vSpaceXs,
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xxs,
+            children: [
+              for (final option in ContributionPeriod.values)
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: period == option,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  onSelected: (selected) {
+                    if (selected) onPeriodChanged!(option);
+                  },
+                ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -157,47 +163,6 @@ class ContributionsHeader extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// Builds a presentation-only filter chip.
-  ///
-  /// Phase 1: Visual-only, non-interactive.
-  /// Phase 2: Will filter contribution data.
-  Widget _buildFilterChip({
-    required String label,
-    required bool isSelected,
-    Color? color,
-  }) {
-    final effectiveColor = color ?? AppColors.primaryAccent;
-
-    return Opacity(
-      opacity: isSelected ? 1.0 : 0.6,
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? effectiveColor.withValues(alpha: 0.15)
-              : AppColors.surface,
-          borderRadius: AppSpacing.borderRadiusFull,
-          border: Border.all(
-            color: isSelected
-                ? effectiveColor.withValues(alpha: 0.5)
-                : AppColors.border,
-            width: isSelected ? 1.5 : 1,
-          ),
-        ),
-        child: Text(
-          label,
-          style: AppTypography.labelSmall.copyWith(
-            color: isSelected ? effectiveColor : AppColors.textSecondary,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-          ),
-        ),
       ),
     );
   }

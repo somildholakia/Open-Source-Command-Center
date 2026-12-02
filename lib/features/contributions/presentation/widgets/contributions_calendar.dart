@@ -5,7 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../domain/domain.dart';
 
-enum ContributionDayStatus { observed, missing, future }
+enum ContributionDayStatus { observed, missing, future, outsidePeriod }
 
 /// One day of contribution data for the heatmap.
 class ContributionDayData {
@@ -54,11 +54,7 @@ class ContributionDayData {
           today.month,
           firstDay + 7 * weekIndex + dayIndex,
         );
-        final key =
-            '${date.year.toString().padLeft(4, '0')}-'
-            '${date.month.toString().padLeft(2, '0')}-'
-            '${date.day.toString().padLeft(2, '0')}';
-        final count = summary.dailyCounts[key];
+        final count = summary.dailyCounts[contributionDateKey(date)];
         final status = date.isAfter(todayDate)
             ? ContributionDayStatus.future
             : count == null || count < 0
@@ -71,6 +67,42 @@ class ContributionDayData {
         );
       });
     }, growable: false);
+  }
+
+  /// Calendar rows for a selected date range. Adjacent days in partially
+  /// visible weeks are aligned but never presented as observed zeros.
+  static List<List<ContributionDayData>> weeksForWindow(
+    ContributionSummary summary,
+    ContributionWindow window,
+    Iterable<DateTime> mondays,
+  ) => [
+    for (final monday in mondays)
+      [
+        for (var offset = 0; offset < 7; offset++)
+          _windowDay(
+            summary,
+            window,
+            ContributionWindow.shiftDay(monday, offset),
+          ),
+      ],
+  ];
+
+  static ContributionDayData _windowDay(
+    ContributionSummary summary,
+    ContributionWindow window,
+    DateTime date,
+  ) {
+    final count = summary.dailyCounts[contributionDateKey(date)];
+    final status = date.isBefore(window.start) || date.isAfter(window.end)
+        ? ContributionDayStatus.outsidePeriod
+        : count == null || count < 0
+        ? ContributionDayStatus.missing
+        : ContributionDayStatus.observed;
+    return ContributionDayData(
+      date: date,
+      count: status == ContributionDayStatus.observed ? count! : 0,
+      status: status,
+    );
   }
 }
 
@@ -256,7 +288,7 @@ class ContributionsCalendar extends StatelessWidget {
 
         if (weeks != null) ...[
           Text(
-            '? Missing data   ·   – Future date',
+            '? Missing data   ·   – Outside range',
             style: AppTypography.captionSmall.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -386,13 +418,16 @@ class ContributionsCalendar extends StatelessWidget {
                   level: day.level,
                   symbol: switch (day.status) {
                     ContributionDayStatus.missing => '?',
-                    ContributionDayStatus.future => '–',
+                    ContributionDayStatus.future ||
+                    ContributionDayStatus.outsidePeriod => '–',
                     ContributionDayStatus.observed => '',
                   },
                   tooltip: switch (day.status) {
                     ContributionDayStatus.missing =>
                       'No contribution data for $date',
                     ContributionDayStatus.future => '$date (future date)',
+                    ContributionDayStatus.outsidePeriod =>
+                      '$date (outside selected period)',
                     ContributionDayStatus.observed =>
                       count > 0
                           ? '$count contribution${count == 1 ? '' : 's'} on $date'

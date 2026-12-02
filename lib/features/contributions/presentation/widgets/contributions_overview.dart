@@ -37,6 +37,7 @@ class ContributionsOverview extends StatelessWidget {
 
   /// Whether this chart comes from an earlier sync.
   final bool isSaved;
+  final String periodLabel;
 
   /// Stat cards to render; null uses the sample set.
   final List<ContributionStatData>? stats;
@@ -48,6 +49,7 @@ class ContributionsOverview extends StatelessWidget {
     super.key,
     this.isSample = true,
     this.isSaved = false,
+    this.periodLabel = 'LAST 12 MONTHS',
     this.stats,
     this.weeks,
   });
@@ -216,7 +218,7 @@ class ContributionsOverview extends StatelessWidget {
             ),
             AppSpacing.hSpaceXxs,
             Text(
-              'LAST 12 MONTHS',
+              periodLabel,
               style: AppTypography.captionSmall.copyWith(
                 color: AppColors.successAccent,
                 fontWeight: FontWeight.w700,

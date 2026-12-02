@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/contributions/presentation/pages/contributions_page.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_header.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_calendar.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
@@ -140,6 +141,69 @@ void main() {
       // Heatmap is live (no SAMPLE badge inside the calendar).
       expect(find.text('SAMPLE'), findsNothing);
     });
+
+    testWidgets(
+      'browses older year weeks and does not invent empty-period totals',
+      (tester) async {
+        final clock = DateTime.now();
+        final snapshot = DateTime(clock.year, clock.month - 1, 15);
+        final historic = ContributionWindow.shiftDay(snapshot, -48);
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          profile: sampleProfile(),
+          contributions: ContributionSummary(
+            dailyCounts: {contributionDateKey(historic): 9},
+            fetchedAt: snapshot,
+          ),
+        );
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        await settle(tester);
+
+        DateTime firstWeek() => tester
+            .widget<ContributionsCalendar>(find.byType(ContributionsCalendar))
+            .weeks!
+            .first
+            .first
+            .date;
+        Future<void> tapLabel(String label) async {
+          final target = find.text(label);
+          await tester.ensureVisible(target);
+          await tester.tap(target);
+          await tester.pumpAndSettle();
+        }
+
+        final initial = firstWeek();
+        final requestCount = provider.fetchContributionsCalls;
+        await tapLabel('Earlier weeks');
+        expect(firstWeek(), ContributionWindow.shiftDay(initial, -28));
+        await tapLabel('Earlier weeks');
+        expect(firstWeek(), ContributionWindow.shiftDay(initial, -56));
+        await tapLabel('Later weeks');
+        expect(firstWeek(), ContributionWindow.shiftDay(initial, -28));
+
+        await tapLabel('This Week');
+        expect(
+          find.text('No calendar observations for this period.'),
+          findsOneWidget,
+        );
+        expect(find.byType(ContributionsOverview), findsNothing);
+        expect(find.text('Earlier weeks'), findsNothing);
+        expect(
+          tester
+              .widget<ContributionsCalendar>(find.byType(ContributionsCalendar))
+              .weeks,
+          hasLength(1),
+        );
+
+        await tapLabel('Last 12 Months');
+        expect(firstWeek(), initial);
+        expect(provider.fetchContributionsCalls, requestCount);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('connected with empty calendar shows explicit empty state', (
       tester,
