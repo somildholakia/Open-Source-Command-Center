@@ -70,12 +70,24 @@ class StreakEngine {
   /// Parses a `yyyy-MM-dd` key into local midnight, or null when malformed.
   static DateTime? dateFromKey(String key) {
     final parts = key.split('-');
-    if (parts.length != 3) return null;
+    if (parts.length != 3 ||
+        parts[0].length != 4 ||
+        parts[1].length != 2 ||
+        parts[2].length != 2) {
+      return null;
+    }
     final year = int.tryParse(parts[0]);
     final month = int.tryParse(parts[1]);
     final day = int.tryParse(parts[2]);
     if (year == null || month == null || day == null) return null;
-    return DateTime(year, month, day);
+
+    final date = DateTime(year, month, day);
+    // DateTime normalizes out-of-range components (e.g. February 30) rather
+    // than rejecting them, so verify the round-trip before accepting a key.
+    if (date.year != year || date.month != month || date.day != day) {
+      return null;
+    }
+    return date;
   }
 
   /// Local midnight of the day [value] falls on.
@@ -110,10 +122,15 @@ class StreakEngine {
     final counts = contributions?.dailyCounts;
     if (counts != null) {
       for (final entry in counts.entries) {
-        if (entry.value > 0) keys.add(entry.key);
+        if (entry.value > 0 && dateFromKey(entry.key) != null) {
+          keys.add(entry.key);
+        }
       }
     }
     for (final activity in activities) {
+      // Stars remain visible in the activity feed, but are not meaningful
+      // contributions and must not sustain a streak or earn consistency XP.
+      if (activity.type == DeveloperActivityType.starred) continue;
       keys.add(dateKey(activity.timestamp));
     }
     return keys;
@@ -138,11 +155,14 @@ class StreakEngine {
     Set<String> activeDateKeys, {
     DateTime? now,
   }) {
-    if (activeDateKeys.isEmpty) return const StreakStats();
+    final validKeys = activeDateKeys
+        .where((key) => dateFromKey(key) != null)
+        .toSet();
+    if (validKeys.isEmpty) return const StreakStats();
 
     final today = startOfDay(now ?? DateTime.now());
     final todayKey = dateKey(today);
-    final sorted = activeDateKeys.toList()..sort();
+    final sorted = validKeys.toList()..sort();
 
     // --- Longest streak: longest run of consecutive calendar days. ---
     var longest = 1;
@@ -150,7 +170,9 @@ class StreakEngine {
     for (var i = 1; i < sorted.length; i++) {
       final previous = dateFromKey(sorted[i - 1]);
       final current = dateFromKey(sorted[i]);
-      if (previous != null && current != null && _isNextDay(previous, current)) {
+      if (previous != null &&
+          current != null &&
+          _isNextDay(previous, current)) {
         run++;
       } else {
         run = 1;
@@ -159,15 +181,15 @@ class StreakEngine {
     }
 
     // --- Current streak: consecutive days ending today or yesterday. ---
-    final activeToday = activeDateKeys.contains(todayKey);
+    final activeToday = validKeys.contains(todayKey);
     final yesterday = _previousDay(today);
-    final activeYesterday = activeDateKeys.contains(dateKey(yesterday));
+    final activeYesterday = validKeys.contains(dateKey(yesterday));
 
     var current = 0;
     if (activeToday || activeYesterday) {
       // Walk backwards from today (or yesterday when today is still empty).
       var cursor = activeToday ? today : yesterday;
-      while (activeDateKeys.contains(dateKey(cursor))) {
+      while (validKeys.contains(dateKey(cursor))) {
         current++;
         cursor = _previousDay(cursor);
       }
@@ -180,7 +202,7 @@ class StreakEngine {
       longestStreak: longest,
       activeToday: activeToday,
       lastActivityDate: lastDate,
-      activeDays: activeDateKeys.length,
+      activeDays: validKeys.length,
     );
   }
 

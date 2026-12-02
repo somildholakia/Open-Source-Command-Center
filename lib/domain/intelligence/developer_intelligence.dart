@@ -148,6 +148,10 @@ class DeveloperIntelligenceEngine {
       activities: activities,
       activeDays: metrics.activeDays,
       achievementXp: achievementXp,
+      questXp: _questXp(
+        progression.completedQuestKeys,
+        questEvaluation.newlyCompletedKeys,
+      ),
     );
 
     return DeveloperIntelligence(
@@ -191,7 +195,10 @@ class DeveloperIntelligenceEngine {
     for (final activity in activities) {
       switch (activity.type) {
         case DeveloperActivityType.commitPushed:
-          commits += activity.commitCount ?? 1;
+          // A push event is not necessarily one commit. Count only the
+          // commit total GitHub actually supplied; unknown sizes must not
+          // unlock commit-count achievements as if they were one commit.
+          commits += activity.commitCount ?? 0;
           break;
         case DeveloperActivityType.pullRequestOpened:
           pullRequestsOpened++;
@@ -234,8 +241,13 @@ class DeveloperIntelligenceEngine {
     }
 
     return DeveloperMetrics(
+      // An empty calendar means the provider supplied no usable calendar
+      // data. Fall back to normalized events rather than presenting a false
+      // zero or suppressing contribution quests.
       totalContributions:
-          contributions?.total ?? _contributionEventCount(activities),
+          contributions != null && contributions.dailyCounts.isNotEmpty
+          ? contributions.total
+          : _contributionEventCount(activities),
       activeDays: streak.activeDays,
       commits: commits,
       pullRequestsOpened: pullRequestsOpened,
@@ -267,6 +279,7 @@ class DeveloperIntelligenceEngine {
     required List<DeveloperActivity> activities,
     required int activeDays,
     required int achievementXp,
+    required int questXp,
   }) {
     final byActivityType = <DeveloperActivityType, int>{};
     var activityXp = 0;
@@ -277,8 +290,7 @@ class DeveloperIntelligenceEngine {
       if (xp <= 0) continue;
       activityXp += xp;
       eventsCounted++;
-      byActivityType[activity.type] =
-          (byActivityType[activity.type] ?? 0) + xp;
+      byActivityType[activity.type] = (byActivityType[activity.type] ?? 0) + xp;
     }
 
     final activeDayXp = activeDays * XpRules.activeDay;
@@ -288,9 +300,29 @@ class DeveloperIntelligenceEngine {
       activityXp: activityXp,
       activeDayXp: activeDayXp,
       achievementXp: achievementXp,
-      totalXp: activityXp + activeDayXp + achievementXp,
+      questXp: questXp,
+      totalXp: activityXp + activeDayXp + achievementXp + questXp,
       eventsCounted: eventsCounted,
     );
+  }
+
+  /// Rewards each completed quest instance once, including persisted history.
+  /// Unknown/retired quest IDs are ignored rather than assigned guessed XP.
+  static int _questXp(
+    Set<String> recordedKeys,
+    Set<String> newlyCompletedKeys,
+  ) {
+    final completedKeys = {...recordedKeys, ...newlyCompletedKeys};
+    final rewardsById = {
+      for (final quest in QuestCatalog.all) quest.id: quest.xpReward,
+    };
+    var total = 0;
+    for (final key in completedKeys) {
+      final separator = key.indexOf('@');
+      if (separator <= 0) continue;
+      total += rewardsById[key.substring(0, separator)] ?? 0;
+    }
+    return total;
   }
 
   // --- Achievements -------------------------------------------------------
@@ -299,15 +331,17 @@ class DeveloperIntelligenceEngine {
     required DeveloperMetrics metrics,
     required ProgressionRecord progression,
   }) {
-    return AchievementCatalog.all.map((definition) {
-      final unlockedAt = progression.unlockedAt(definition.id);
-      return AchievementStatus(
-        definition: definition,
-        unlocked: unlockedAt != null || definition.isUnlocked(metrics),
-        unlockedAt: unlockedAt,
-        progress: definition.progress(metrics),
-      );
-    }).toList(growable: false);
+    return AchievementCatalog.all
+        .map((definition) {
+          final unlockedAt = progression.unlockedAt(definition.id);
+          return AchievementStatus(
+            definition: definition,
+            unlocked: unlockedAt != null || definition.isUnlocked(metrics),
+            unlockedAt: unlockedAt,
+            progress: definition.progress(metrics),
+          );
+        })
+        .toList(growable: false);
   }
 
   // --- Quests -------------------------------------------------------------
@@ -377,8 +411,9 @@ class DeveloperIntelligenceEngine {
         final date = StreakEngine.dateFromKey(entry.key);
         if (date == null) continue;
         if (date.isBefore(from) || date.isAfter(to)) continue;
+        if (entry.value <= 0) continue;
         calendarContributions += entry.value;
-        if (entry.value > 0) activeDays.add(entry.key);
+        activeDays.add(entry.key);
       }
     }
 
@@ -386,11 +421,15 @@ class DeveloperIntelligenceEngine {
     for (final activity in activities) {
       final day = StreakEngine.startOfDay(activity.timestamp);
       if (day.isBefore(from) || day.isAfter(to)) continue;
-      eventsByDay.putIfAbsent(StreakEngine.dateKey(day), () => []).add(activity);
+      eventsByDay
+          .putIfAbsent(StreakEngine.dateKey(day), () => [])
+          .add(activity);
     }
 
     var contributionsInWindow = calendarContributions;
-    if (dailyCounts == null) {
+    // A missing or empty calendar is unavailable data, not proof that the
+    // developer made zero contributions during this window.
+    if (dailyCounts == null || dailyCounts.isEmpty) {
       for (final events in eventsByDay.values) {
         for (final event in events) {
           if (event.type != DeveloperActivityType.starred) {
@@ -408,12 +447,16 @@ class DeveloperIntelligenceEngine {
     var issuesClosed = 0;
 
     for (final entry in eventsByDay.entries) {
-      if (entry.value.isNotEmpty) activeDays.add(entry.key);
+      if (entry.value.any(
+        (activity) => activity.type != DeveloperActivityType.starred,
+      )) {
+        activeDays.add(entry.key);
+      }
       for (final activity in entry.value) {
         events++;
         switch (activity.type) {
           case DeveloperActivityType.commitPushed:
-            commits += activity.commitCount ?? 1;
+            commits += activity.commitCount ?? 0;
             break;
           case DeveloperActivityType.pullRequestOpened:
             pullRequestsOpened++;

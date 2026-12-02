@@ -12,12 +12,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// without the platform channel.
 class GitHubTokenStore {
   static const String _key = 'github_oauth_access_token';
+  static const String _disconnectPendingKey = 'github_disconnect_pending';
 
   final FlutterSecureStorage _storage;
-
-  /// In-memory fallback used when secure storage is unavailable (e.g. widget
-  /// tests on the host). Tokens never leave the process in this mode.
-  String? _memoryFallback;
 
   GitHubTokenStore({FlutterSecureStorage? storage})
     : _storage =
@@ -26,40 +23,55 @@ class GitHubTokenStore {
             aOptions: AndroidOptions(encryptedSharedPreferences: true),
           );
 
-  /// Whether a token exists in secure storage.
+  /// Whether a usable token exists in secure storage.
+  ///
+  /// A token is not usable while disconnect cleanup is pending, even if a
+  /// failed deletion left its value behind. Keep this consistent with [read].
   Future<bool> hasToken() async {
-    try {
-      return await _storage.containsKey(key: _key);
-    } catch (_) {
-      return _memoryFallback != null;
-    }
+    final disconnectPending = await _storage.read(key: _disconnectPendingKey);
+    if (disconnectPending == 'true') return false;
+    return (await _storage.read(key: _key))?.isNotEmpty ?? false;
   }
 
-  /// Reads the token, or an empty string when absent/unavailable.
+  /// Reads the token, or an empty string when absent.
+  ///
+  /// Storage errors are propagated so callers can distinguish an unavailable
+  /// secure store from a genuinely disconnected account.
   Future<String> read() async {
-    try {
-      return await _storage.read(key: _key) ?? '';
-    } catch (_) {
-      return _memoryFallback ?? '';
-    }
+    // A tombstone prevents a credential that could not be deleted from being
+    // restored and used on a later launch or by a different app session.
+    final disconnectPending = await _storage.read(key: _disconnectPendingKey);
+    if (disconnectPending == 'true') return '';
+    return await _storage.read(key: _key) ?? '';
   }
 
   /// Writes the token to secure storage.
+  ///
+  /// Do not fall back to process memory when persistence fails: the connection
+  /// would appear successful but disappear on restart. Tests should inject a
+  /// mock store rather than relying on a non-persistent credential fallback.
   Future<void> write(String token) async {
-    try {
-      await _storage.write(key: _key, value: token);
-    } catch (_) {
-      _memoryFallback = token;
-    }
+    await _storage.write(key: _key, value: token);
+    await _storage.delete(key: _disconnectPendingKey);
   }
 
-  /// Removes the token. Idempotent.
+  /// Removes the token.
+  ///
+  /// Deletion failures propagate so callers never claim the account is fully
+  /// disconnected while the credential may still be present on the device.
   Future<void> clear() async {
-    _memoryFallback = null;
     try {
       await _storage.delete(key: _key);
+      await _storage.delete(key: _disconnectPendingKey);
     } catch (_) {
-      // Nothing to clear.
+      // Best-effort tombstone: even if token deletion fails, prevent the app
+      // from restoring the saved token until the user retries cleanup.
+      try {
+        await _storage.write(key: _disconnectPendingKey, value: 'true');
+      } catch (_) {
+        // Secure storage may be completely unavailable.
+      }
+      rethrow;
     }
   }
 }

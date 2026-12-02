@@ -85,20 +85,28 @@ class GitHubMappers {
     switch (type) {
       case 'PushEvent':
         final commits = payload['commits'];
-        final count = commits is List
+        // The Events API commonly omits the commit list. Prefer its size
+        // field in that case, and never display a fabricated "0 commits"
+        // when GitHub does not provide a count.
+        final payloadSize = (payload['size'] as num?)?.toInt();
+        final count = commits is List && commits.isNotEmpty
             ? commits.length
-            : (payload['size'] as num?)?.toInt() ?? 0;
+            : (payloadSize != null && payloadSize > 0 ? payloadSize : null);
         final ref = (payload['ref'] ?? '') as String? ?? '';
         final branch = ref.replaceFirst('refs/heads/', '');
         final lastMessage = commits is List && commits.isNotEmpty
             ? ((commits.last as Map<String, dynamic>)['message'] ?? '')
                   as String
             : null;
+        final destination = branch.isEmpty ? 'a branch' : branch;
+        final title = count == null
+            ? 'Pushed updates to $destination'
+            : 'Pushed $count commit${count == 1 ? '' : 's'} to $destination';
         return DeveloperActivity(
           id: id,
           type: DeveloperActivityType.commitPushed,
           repository: repository,
-          title: 'Pushed $count commit${count == 1 ? '' : 's'} to $branch',
+          title: title,
           subtitle: lastMessage,
           rawType: type,
           timestamp: timestamp,
@@ -257,11 +265,17 @@ class GitHubMappers {
 
   /// Maps a list of event payloads, dropping unsupported entries.
   static List<DeveloperActivity> activitiesFromJson(List<dynamic> jsonList) {
-    return jsonList
-        .whereType<Map<String, dynamic>>()
-        .map(activityFromJson)
-        .whereType<DeveloperActivity>()
-        .toList(growable: false);
+    final activities = <DeveloperActivity>[];
+    for (final item in jsonList) {
+      if (item is! Map<String, dynamic>) continue;
+      try {
+        final activity = activityFromJson(item);
+        if (activity != null) activities.add(activity);
+      } catch (_) {
+        // Ignore malformed event payloads without discarding valid activity.
+      }
+    }
+    return activities.toList(growable: false);
   }
 
   // ---------------------------------------------------------------------------

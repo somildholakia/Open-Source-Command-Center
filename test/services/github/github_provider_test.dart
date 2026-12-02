@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:opensource_command_center/services/github/github_provider.dart';
 import 'package:opensource_command_center/services/github/github_token_store.dart';
 
 import '../../support/in_memory_connection_store.dart';
+import '../../support/secure_storage_test_helper.dart';
 
 /// Records Firebase link/unlink calls without touching Firebase.
 class FakeGitHubFirebaseLinker implements GitHubFirebaseLinker {
@@ -40,6 +42,7 @@ void main() {
   /// A MockClient simulating the GitHub device-flow + REST + GraphQL surface.
   MockClient githubMock({
     int pollSuccessAfter = 1,
+    int pollNetworkFailures = 0,
     Map<String, dynamic>? profile,
   }) {
     requests = [];
@@ -62,7 +65,10 @@ void main() {
       }
       if (path == '/login/oauth/access_token') {
         polls++;
-        if (polls < pollSuccessAfter) {
+        if (polls <= pollNetworkFailures) {
+          throw http.ClientException('Simulated temporary network failure');
+        }
+        if (polls - pollNetworkFailures < pollSuccessAfter) {
           return http.Response(
             jsonEncode({'error': 'authorization_pending'}),
             200,
@@ -105,7 +111,7 @@ void main() {
           200,
         );
       }
-      if (path == '/user/events/public') {
+      if (path == '/users/octocat/events/public') {
         return http.Response(
           jsonEncode([
             {
@@ -157,6 +163,7 @@ void main() {
     required http.Client client,
     FakeGitHubFirebaseLinker? linker,
     InMemoryConnectionStore? store,
+    GitHubTokenStore? tokenStore,
   }) {
     return GitHubProvider(
       httpClient: client,
@@ -164,7 +171,8 @@ void main() {
         client: client,
         clientId: 'test-client-id',
       ),
-      tokenStore: GitHubTokenStore(),
+      tokenStore:
+          tokenStore ?? GitHubTokenStore(storage: createSecureStorage()),
       firebaseLinker: linker ?? FakeGitHubFirebaseLinker(),
       connectionStoreFactory: () async => store ?? InMemoryConnectionStore(),
     );
@@ -204,6 +212,48 @@ void main() {
     });
 
     test(
+      'retries a transient network failure while polling authorization',
+      () async {
+        final provider = buildProvider(
+          client: githubMock(pollNetworkFailures: 1),
+        );
+
+        final result = await provider.connect();
+
+        expect(result.account.username, 'octocat');
+        expect(
+          requests.where((r) => r.url.path == '/login/oauth/access_token'),
+          hasLength(2),
+        );
+        expect(await provider.isConnected(), isTrue);
+      },
+    );
+
+    test('hydrates the saved token before restored API requests', () async {
+      final tokenStore = GitHubTokenStore(storage: createSecureStorage());
+      final store = InMemoryConnectionStore();
+      final firstProvider = buildProvider(
+        client: githubMock(),
+        tokenStore: tokenStore,
+        store: store,
+      );
+      await firstProvider.connect();
+
+      // A new provider instance has an empty in-memory token mirror. Startup's
+      // isConnected check must hydrate it from secure storage.
+      final restoredProvider = buildProvider(
+        client: githubMock(),
+        tokenStore: tokenStore,
+        store: store,
+      );
+      expect(await restoredProvider.isConnected(), isTrue);
+      await restoredProvider.fetchProfile();
+
+      final request = requests.lastWhere((r) => r.url.path == '/user');
+      expect(request.headers['Authorization'], 'Bearer gho_test_token');
+    });
+
+    test(
       'fails with a configuration message when the client id is missing',
       () async {
         final provider = GitHubProvider(
@@ -212,7 +262,7 @@ void main() {
             client: githubMock(),
             clientId: '',
           ),
-          tokenStore: GitHubTokenStore(),
+          tokenStore: GitHubTokenStore(storage: createSecureStorage()),
           firebaseLinker: FakeGitHubFirebaseLinker(),
           connectionStoreFactory: () async => InMemoryConnectionStore(),
         );
@@ -230,6 +280,132 @@ void main() {
         expect(await provider.isConnected(), isFalse);
       },
     );
+
+    test(
+      'does not persist a token when cancelled while a poll is in flight',
+      () async {
+        final pollStarted = Completer<void>();
+        final pollResponse = Completer<http.Response>();
+        requests = [];
+        final client = MockClient((request) async {
+          requests.add(request);
+          if (request.url.path == '/login/device/code') {
+            return http.Response(
+              jsonEncode({
+                'device_code': 'device-1',
+                'user_code': 'WDJB-MJHT',
+                'verification_uri': 'https://github.com/login/device',
+                'expires_in': 900,
+                'interval': 1,
+              }),
+              200,
+            );
+          }
+          if (request.url.path == '/login/oauth/access_token') {
+            if (!pollStarted.isCompleted) pollStarted.complete();
+            return pollResponse.future;
+          }
+          return http.Response('not found', 404);
+        });
+        final tokenStore = GitHubTokenStore(storage: createSecureStorage());
+        final provider = buildProvider(client: client, tokenStore: tokenStore);
+
+        final connecting = provider.connect();
+        await pollStarted.future;
+        provider.cancelAuthorization();
+        pollResponse.complete(
+          http.Response(
+            jsonEncode({'access_token': 'gho_cancelled_token'}),
+            200,
+          ),
+        );
+
+        await expectLater(
+          connecting,
+          throwsA(
+            isA<AuthenticationFailed>().having(
+              (failure) => failure.detail,
+              'detail',
+              contains('cancelled'),
+            ),
+          ),
+        );
+        expect(await provider.isConnected(), isFalse);
+      },
+    );
+
+    test('clears a late token when cancelled during profile loading', () async {
+      final profileStarted = Completer<void>();
+      final profileResponse = Completer<http.Response>();
+      requests = [];
+      final client = MockClient((request) async {
+        requests.add(request);
+        switch (request.url.path) {
+          case '/login/device/code':
+            return http.Response(
+              jsonEncode({
+                'device_code': 'device-1',
+                'user_code': 'WDJB-MJHT',
+                'verification_uri': 'https://github.com/login/device',
+                'expires_in': 900,
+                'interval': 1,
+              }),
+              200,
+            );
+          case '/login/oauth/access_token':
+            return http.Response(
+              jsonEncode({'access_token': 'gho_cancelled_token'}),
+              200,
+            );
+          case '/user':
+            if (!profileStarted.isCompleted) profileStarted.complete();
+            return profileResponse.future;
+          default:
+            return http.Response('not found', 404);
+        }
+      });
+      final tokenStore = GitHubTokenStore(storage: createSecureStorage());
+      final store = InMemoryConnectionStore();
+      final linker = FakeGitHubFirebaseLinker();
+      final provider = buildProvider(
+        client: client,
+        tokenStore: tokenStore,
+        store: store,
+        linker: linker,
+      );
+
+      final connecting = provider.connect();
+      await profileStarted.future;
+      provider.cancelAuthorization();
+      profileResponse.complete(
+        http.Response(
+          jsonEncode({
+            'id': 1,
+            'login': 'octocat',
+            'name': 'The Octocat',
+            'avatar_url': '',
+            'html_url': 'https://github.com/octocat',
+            'public_repos': 8,
+            'followers': 100,
+          }),
+          200,
+        ),
+      );
+
+      await expectLater(
+        connecting,
+        throwsA(
+          isA<AuthenticationFailed>().having(
+            (failure) => failure.detail,
+            'detail',
+            contains('cancelled'),
+          ),
+        ),
+      );
+      expect(await provider.isConnected(), isFalse);
+      expect(store.record, isNull);
+      expect(linker.unlinkCalls, 1);
+    });
 
     test('stops polling when authorization is cancelled', () async {
       final client = githubMock(pollSuccessAfter: 100);
@@ -282,17 +458,20 @@ void main() {
       },
     );
 
-    test('fetchActivity maps /user/events/public with the limit', () async {
-      final activity = await provider.fetchActivity(limit: 10);
+    test(
+      'fetchActivity maps /users/{username}/events/public with the limit',
+      () async {
+        final activity = await provider.fetchActivity(limit: 10);
 
-      expect(activity, hasLength(1));
-      expect(activity.single.type, DeveloperActivityType.commitPushed);
-      expect(activity.single.commitCount, 2);
-      final request = requests.lastWhere(
-        (r) => r.url.path == '/user/events/public',
-      );
-      expect(request.url.queryParameters['per_page'], '10');
-    });
+        expect(activity, hasLength(1));
+        expect(activity.single.type, DeveloperActivityType.commitPushed);
+        expect(activity.single.commitCount, 2);
+        final request = requests.lastWhere(
+          (r) => r.url.path == '/users/octocat/events/public',
+        );
+        expect(request.url.queryParameters['per_page'], '10');
+      },
+    );
 
     test('fetchContributions maps the GraphQL contribution calendar', () async {
       final summary = await provider.fetchContributions();
@@ -326,6 +505,33 @@ void main() {
       expect(await provider.isConnected(), isFalse);
       expect(store.record, isNull);
       expect(linker.unlinkCalls, 1);
+    });
+
+    test('reports failure when secure credential deletion fails', () async {
+      final store = InMemoryConnectionStore();
+      final linker = FakeGitHubFirebaseLinker();
+      final tokenStore = GitHubTokenStore(
+        storage: createSecureStorage(failDelete: true),
+      );
+      final provider = buildProvider(
+        client: githubMock(),
+        linker: linker,
+        store: store,
+        tokenStore: tokenStore,
+      );
+
+      await provider.connect();
+
+      await expectLater(
+        provider.disconnect(),
+        throwsA(isA<UnknownProviderError>()),
+      );
+
+      expect(store.record, isNotNull);
+      expect(linker.unlinkCalls, 0);
+      // The token remains stored, but the tombstone blocks its restoration.
+      expect(await tokenStore.hasToken(), isFalse);
+      expect(await provider.isConnected(), isFalse);
     });
 
     test('is idempotent when nothing is connected', () async {

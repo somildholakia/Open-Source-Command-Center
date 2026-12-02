@@ -159,6 +159,7 @@ Expected manual flow:
 | `device_flow_disabled` | Device flow not enabled on the OAuth App | Enable it (section 1, step 5) |
 | `access_denied` | User rejected the request | Retry the connect flow |
 | `expired_token` / code expired | Device code lifetime elapsed | Tap **Connect** again for a fresh code |
+| Token rejected but cleanup fails | Secure storage cannot remove the saved credential | Resolve the device storage issue and retry disconnect; the app reports an error rather than claiming success |
 | `slow_down` | Polling too fast | Automatic — the app increases its interval and continues |
 | `rate_limited` with reset time | GitHub API limit reached | Wait until the shown reset time; the app shows the typed state |
 | Identity linking error (non-fatal) | Firebase GitHub provider not enabled | Section 3 (optional) |
@@ -175,6 +176,39 @@ with a confirmation dialog). Disconnecting:
 - Returns Dashboard, Activity, and Contributions to their sample-data preview
   states.
 
+If secure storage cannot confirm token deletion, the app reports a disconnect
+error instead of claiming success and preserves the local connection record
+and account context so the user can retry. When secure storage accepts the
+tombstone, automatic token restoration is blocked while cleanup is pending; a
+successful new authorization clears that marker. Resolve the device's
+secure-storage issue and retry; GitHub authorization on the website is not
+revoked by a local disconnect.
+
 The GitHub authorization itself remains on the user's GitHub account until they
 revoke it in **GitHub → Settings → Applications**; the app cannot revoke it
 server-side without a backend, which is a planned backend responsibility.
+
+
+## 9. Building a configured manual-test APK from GitHub Actions
+
+The feature-branch VPS workflow can build an APK with Firebase and GitHub
+integration enabled without committing local configuration files.
+
+In the repository, open **Settings → Secrets and variables → Actions** and add:
+
+- **Repository secret** `GOOGLE_SERVICES_JSON`: paste the complete contents of
+  your local `android/app/google-services.json` file as raw JSON. Do not commit
+  this file to Git.
+- **Repository variable** `GITHUB_OAUTH_CLIENT_ID`: the public Client ID of
+  your GitHub OAuth App, with Device Flow enabled. Never store a client secret
+  in this variable or in the Flutter app.
+
+Then rerun **Actions → Temporary VPS Flutter checks**. The workflow writes the
+Firebase config only into its temporary checkout (the file remains gitignored)
+and passes the public GitHub Client ID using `--dart-define`. It does not upload
+the raw Firebase config as an artifact. If either setting is missing, the APK
+still builds, but the corresponding authentication flow will not be fully
+configured; GitHub Actions will show a warning.
+
+The uploaded debug APK is a temporary manual-testing build, not a signed
+production release. Download it from the workflow run's **Artifacts** section.

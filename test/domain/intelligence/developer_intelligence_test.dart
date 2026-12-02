@@ -97,27 +97,31 @@ void main() {
       expect(metrics.starsReceived, 0);
     });
 
-    test('uses the provider contribution calendar as the contribution source',
-        () {
-      final metrics = compute().metrics;
+    test(
+      'uses the provider contribution calendar as the contribution source',
+      () {
+        final metrics = compute().metrics;
 
-      expect(metrics.totalContributions, 12); // calendar total
-      expect(metrics.contributionsToday, 3);
-      expect(metrics.eventsToday, 2);
-    });
+        expect(metrics.totalContributions, 12); // calendar total
+        expect(metrics.contributionsToday, 3);
+        expect(metrics.eventsToday, 2);
+      },
+    );
 
-    test('the weekly window includes Monday and excludes the previous Sunday',
-        () {
-      final intelligence = compute(
-        withActivities: const [],
-        withContributions: const ContributionSummary(
-          dailyCounts: {'2026-10-04': 5, '2026-10-05': 2, '2026-10-08': 1},
-        ),
-      );
+    test(
+      'the weekly window includes Monday and excludes the previous Sunday',
+      () {
+        final intelligence = compute(
+          withActivities: const [],
+          withContributions: const ContributionSummary(
+            dailyCounts: {'2026-10-04': 5, '2026-10-05': 2, '2026-10-08': 1},
+          ),
+        );
 
-      expect(intelligence.metrics.contributionsThisWeek, 3); // Mon + Thu
-      expect(intelligence.metrics.activeDaysThisWeek, 2);
-    });
+        expect(intelligence.metrics.contributionsThisWeek, 3); // Mon + Thu
+        expect(intelligence.metrics.activeDaysThisWeek, 2);
+      },
+    );
 
     test('derives streaks from the union of calendar and activity days', () {
       final metrics = compute().metrics;
@@ -127,13 +131,95 @@ void main() {
       expect(metrics.longestStreak, 6); // 10-01 .. 10-06
     });
 
+    test('an empty contribution calendar falls back to activity events', () {
+      final intelligence = compute(
+        withActivities: [
+          event(
+            id: 'commit-today',
+            type: DeveloperActivityType.commitPushed,
+            at: DateTime(2026, 10, 8, 9),
+            commitCount: 2,
+          ),
+          event(
+            id: 'merge-today',
+            type: DeveloperActivityType.pullRequestMerged,
+            at: DateTime(2026, 10, 8, 10),
+          ),
+          event(
+            id: 'star-today',
+            type: DeveloperActivityType.starred,
+            at: DateTime(2026, 10, 8, 11),
+          ),
+        ],
+        withContributions: const ContributionSummary(dailyCounts: {}),
+      );
+
+      expect(intelligence.metrics.totalContributions, 2);
+      expect(intelligence.metrics.contributionsToday, 2);
+      expect(intelligence.metrics.eventsToday, 3);
+    });
+
+    test('invalid and nonpositive calendar counts are ignored', () {
+      const malformedCalendar = ContributionSummary(
+        dailyCounts: {'2026-02-30': 50, '2026-10-07': -3, '2026-10-08': 2},
+      );
+      final intelligence = compute(
+        withActivities: const [],
+        withContributions: malformedCalendar,
+      );
+
+      expect(intelligence.metrics.totalContributions, 2);
+      expect(intelligence.metrics.contributionsToday, 2);
+      expect(intelligence.metrics.contributionsThisWeek, 2);
+      expect(intelligence.metrics.activeDays, 1);
+      expect(intelligence.metrics.activeDaysThisWeek, 1);
+    });
+
+    test('unknown push size does not count as one commit', () {
+      final intelligence = compute(
+        withActivities: [
+          event(
+            id: 'unknown-push',
+            type: DeveloperActivityType.commitPushed,
+            at: DateTime(2026, 10, 8, 9),
+          ),
+        ],
+        withContributions: null,
+      );
+
+      expect(intelligence.metrics.commits, 0);
+      expect(intelligence.metrics.totalContributions, 1);
+      expect(intelligence.metrics.activityEvents, 1);
+    });
+
+    test('a star-only day earns no streak or consistency XP', () {
+      final intelligence = compute(
+        withActivities: [
+          event(
+            id: 'star-only',
+            type: DeveloperActivityType.starred,
+            at: DateTime(2026, 10, 8, 9),
+          ),
+        ],
+        withContributions: null,
+      );
+
+      expect(intelligence.metrics.activityEvents, 1);
+      expect(intelligence.metrics.totalContributions, 0);
+      expect(intelligence.metrics.activeDays, 0);
+      expect(intelligence.metrics.activeDaysThisWeek, 0);
+      expect(intelligence.metrics.currentStreak, 0);
+      expect(intelligence.metrics.eventsToday, 1);
+      expect(intelligence.xp.activeDayXp, 0);
+      expect(intelligence.xp.xpFor(DeveloperActivityType.starred), 0);
+    });
+
     test('repository stars and counts come from the repository list', () {
       final metrics = compute(
-        repositories: [sampleRepository(stars: 42), sampleRepository(
-          id: '2',
-          name: 'second',
-          stars: 8,
-        )],
+        repositories: [
+          sampleRepository(stars: 42),
+          sampleRepository(id: '2', name: 'second', stars: 8),
+        ],
       ).metrics;
 
       expect(metrics.repositories, 2);
@@ -176,14 +262,15 @@ void main() {
   });
 
   group('XP and levels', () {
-    test('adds activity, consistency and achievement XP', () {
+    test('adds activity, consistency, achievement, and quest XP', () {
       final intelligence = compute();
       final xp = intelligence.xp;
 
       expect(xp.activityXp, 115); // 10 + 50 + 25 + 25 + 5
       expect(xp.activeDayXp, 80); // 8 active days * 10
       expect(xp.achievementXp, 115); // 25 + 40 + 50
-      expect(xp.totalXp, 310);
+      expect(xp.questXp, 185); // 25 + 20 + 60 + 80
+      expect(xp.totalXp, 495);
       expect(xp.eventsCounted, 5);
       expect(xp.xpFor(DeveloperActivityType.commitPushed), 15);
       expect(xp.xpFor(DeveloperActivityType.pullRequestMerged), 50);
@@ -196,11 +283,11 @@ void main() {
 
       expect(level.level, 3);
       expect(level.levelTitle, 'CONTRIBUTOR');
-      expect(level.totalXp, 310);
-      expect(level.xpIntoLevel, 10);
+      expect(level.totalXp, 495);
+      expect(level.xpIntoLevel, 195);
       expect(level.xpForNextLevel, 300);
-      expect(level.xpRemaining, 290);
-      expect(level.progress, closeTo(10 / 300, 0.0001));
+      expect(level.xpRemaining, 105);
+      expect(level.progress, closeTo(195 / 300, 0.0001));
     });
 
     test('star achievements fold their reward into total XP', () {
@@ -214,7 +301,8 @@ void main() {
         isTrue,
       );
       expect(intelligence.xp.achievementXp, 175); // + 60
-      expect(intelligence.xp.totalXp, 370);
+      expect(intelligence.xp.questXp, 185);
+      expect(intelligence.xp.totalXp, 555);
     });
   });
 
@@ -245,23 +333,22 @@ void main() {
         ),
       );
 
-      final merge = intelligence.achievements
-          .firstWhere((status) => status.id == 'first_merge');
+      final merge = intelligence.achievements.firstWhere(
+        (status) => status.id == 'first_merge',
+      );
       expect(merge.unlocked, isTrue);
       expect(merge.unlockedAt, unlockedAt);
-      expect(
-        intelligence.newlyUnlockedAchievementIds,
-        {'first_contribution', 'warm_up'},
-      );
+      expect(intelligence.newlyUnlockedAchievementIds, {
+        'first_contribution',
+        'warm_up',
+      });
       expect(intelligence.xp.achievementXp, 115);
     });
   });
 
   group('quests', () {
     test('evaluate the daily and weekly periods separately', () {
-      final quests = {
-        for (final quest in compute().quests) quest.id: quest,
-      };
+      final quests = {for (final quest in compute().quests) quest.id: quest};
 
       expect(quests['daily_contribution']!.isCompleted, isTrue);
       expect(quests['daily_commit']!.isCompleted, isTrue);
@@ -300,13 +387,12 @@ void main() {
         progression: progression,
       );
 
-      final quests = {
-        for (final quest in intelligence.quests) quest.id: quest,
-      };
+      final quests = {for (final quest in intelligence.quests) quest.id: quest};
       expect(quests['daily_review']!.isCompleted, isTrue);
       expect(quests['weekly_issues']!.isCompleted, isTrue);
       expect(quests['daily_commit']!.isCompleted, isFalse); // new period
       expect(intelligence.completedQuestCount, 3);
+      expect(intelligence.xp.questXp, 110); // persisted daily + weekly rewards
       expect(intelligence.newlyCompletedQuestKeys, isEmpty);
     });
   });

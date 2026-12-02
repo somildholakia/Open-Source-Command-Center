@@ -8,17 +8,20 @@ void main() {
   group('StreakEngine.dateKey', () {
     test('formats zero-padded calendar days', () {
       expect(StreakEngine.dateKey(DateTime(2026, 1, 9)), '2026-01-09');
-      expect(StreakEngine.dateKey(DateTime(2026, 12, 31, 23, 59)), '2026-12-31');
+      expect(
+        StreakEngine.dateKey(DateTime(2026, 12, 31, 23, 59)),
+        '2026-12-31',
+      );
     });
 
     test('round-trips through dateFromKey', () {
-      expect(
-        StreakEngine.dateFromKey('2026-10-05'),
-        DateTime(2026, 10, 5),
-      );
+      expect(StreakEngine.dateFromKey('2026-10-05'), DateTime(2026, 10, 5));
       expect(StreakEngine.dateFromKey('nope'), isNull);
       expect(StreakEngine.dateFromKey('2026-10'), isNull);
       expect(StreakEngine.dateFromKey('2026-xx-05'), isNull);
+      expect(StreakEngine.dateFromKey('2026-13-01'), isNull);
+      expect(StreakEngine.dateFromKey('2026-02-30'), isNull);
+      expect(StreakEngine.dateFromKey('2026-1-05'), isNull);
     });
   });
 
@@ -27,6 +30,16 @@ void main() {
       final keys = StreakEngine.activeDateKeys(
         contributions: const ContributionSummary(
           dailyCounts: {'2026-10-04': 0, '2026-10-05': 2},
+        ),
+      );
+
+      expect(keys, {'2026-10-05'});
+    });
+
+    test('ignores malformed calendar date keys', () {
+      final keys = StreakEngine.activeDateKeys(
+        contributions: const ContributionSummary(
+          dailyCounts: {'2026-02-30': 4, '2026-10-05': 2},
         ),
       );
 
@@ -51,6 +64,22 @@ void main() {
 
       expect(keys, {'2026-10-03', '2026-10-05'});
     });
+
+    test('stars alone do not count as an active contribution day', () {
+      final keys = StreakEngine.activeDateKeys(
+        activities: [
+          DeveloperActivity(
+            id: 'star',
+            type: DeveloperActivityType.starred,
+            repository: 'octocat/x',
+            title: 'star',
+            timestamp: DateTime(2026, 10, 8, 9),
+          ),
+        ],
+      );
+
+      expect(keys, isEmpty);
+    });
   });
 
   group('StreakEngine.fromActiveDateKeys', () {
@@ -65,11 +94,22 @@ void main() {
       expect(stats.lastActivityDayKey, isNull);
     });
 
+    test('malformed keys cannot inflate streak statistics', () {
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-08',
+        '2026-02-30',
+      }, now: DateTime(2026, 10, 8, 12));
+
+      expect(stats.currentStreak, 1);
+      expect(stats.longestStreak, 1);
+      expect(stats.activeDays, 1);
+      expect(stats.lastActivityDayKey, '2026-10-08');
+    });
+
     test('a single active day builds a streak of one', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {'2026-10-05'},
-        now: monday,
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-05',
+      }, now: monday);
 
       expect(stats.currentStreak, 1);
       expect(stats.longestStreak, 1);
@@ -79,10 +119,11 @@ void main() {
     });
 
     test('counts consecutive days ending today', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {'2026-10-03', '2026-10-04', '2026-10-05'},
-        now: monday,
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-03',
+        '2026-10-04',
+        '2026-10-05',
+      }, now: monday);
 
       expect(stats.currentStreak, 3);
       expect(stats.longestStreak, 3);
@@ -90,20 +131,21 @@ void main() {
     });
 
     test('keeps the streak alive when today has no activity yet', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {'2026-10-02', '2026-10-03', '2026-10-04'},
-        now: monday,
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-02',
+        '2026-10-03',
+        '2026-10-04',
+      }, now: monday);
 
       expect(stats.currentStreak, 3);
       expect(stats.activeToday, isFalse);
     });
 
     test('breaks the current streak after a full missed day', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {'2026-10-01', '2026-10-02'},
-        now: monday,
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-01',
+        '2026-10-02',
+      }, now: monday);
 
       expect(stats.currentStreak, 0);
       expect(stats.longestStreak, 2);
@@ -112,26 +154,24 @@ void main() {
     });
 
     test('longest streak can be older than the current one', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {
-          '2026-09-01',
-          '2026-09-02',
-          '2026-09-03',
-          '2026-09-04',
-          '2026-10-05',
-        },
-        now: monday,
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-09-01',
+        '2026-09-02',
+        '2026-09-03',
+        '2026-09-04',
+        '2026-10-05',
+      }, now: monday);
 
       expect(stats.currentStreak, 1);
       expect(stats.longestStreak, 4);
     });
 
     test('runs continue across month boundaries', () {
-      final stats = StreakEngine.fromActiveDateKeys(
-        {'2026-09-29', '2026-09-30', '2026-10-01'},
-        now: DateTime(2026, 10, 1, 8),
-      );
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-09-29',
+        '2026-09-30',
+        '2026-10-01',
+      }, now: DateTime(2026, 10, 1, 8));
 
       expect(stats.longestStreak, 3);
       expect(stats.currentStreak, 3);
@@ -172,8 +212,14 @@ void main() {
     });
 
     test('nextDay crosses month and year boundaries', () {
-      expect(StreakEngine.nextDay(DateTime(2026, 9, 30)), DateTime(2026, 10, 1));
-      expect(StreakEngine.nextDay(DateTime(2026, 12, 31)), DateTime(2027, 1, 1));
+      expect(
+        StreakEngine.nextDay(DateTime(2026, 9, 30)),
+        DateTime(2026, 10, 1),
+      );
+      expect(
+        StreakEngine.nextDay(DateTime(2026, 12, 31)),
+        DateTime(2027, 1, 1),
+      );
     });
   });
 }
