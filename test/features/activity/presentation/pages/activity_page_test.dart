@@ -14,6 +14,7 @@ import 'package:opensource_command_center/features/integrations/presentation/blo
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
+import '../../../../support/activity_feed_test_helpers.dart';
 import '../../../../support/fake_developer_provider.dart';
 import '../../../../support/in_memory_connection_store.dart';
 
@@ -102,7 +103,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(ActivityTimelinePlaceholder), findsOneWidget);
+      expect(
+        find.byType(ActivityTimelinePlaceholder, skipOffstage: false),
+        findsOneWidget,
+      );
       expect(find.text('Sample feed'), findsOneWidget);
       expect(find.text('Synced feed'), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -135,9 +139,17 @@ void main() {
       await settle(tester);
 
       expect(find.byType(ActivityTimeline), findsOneWidget);
-      expect(find.text('Add provider abstraction'), findsOneWidget);
-      expect(find.text('Pushed 3 commits to main'), findsOneWidget);
+      await revealActivityText(tester, 'Pushed 3 commits to main');
+      expect(
+        find.text('Pushed 3 commits to main').hitTestable(),
+        findsOneWidget,
+      );
       expect(find.text('Commit'), findsOneWidget);
+      await revealActivityText(tester, 'Add provider abstraction');
+      expect(
+        find.text('Add provider abstraction').hitTestable(),
+        findsOneWidget,
+      );
       expect(find.text('PR Opened'), findsOneWidget);
       expect(find.text('#42'), findsOneWidget);
       expect(find.byType(ActivityTimelinePlaceholder), findsNothing);
@@ -169,15 +181,14 @@ void main() {
       await settle(tester);
       await settle(tester);
 
-      expect(find.text('Add provider abstraction'), findsOneWidget);
+      expect(loadedActivityTitles(), contains('Add provider abstraction'));
 
       // Filter to commits only.
       await tester.ensureVisible(find.text('Commits'));
       await tester.tap(find.text('Commits'));
       await tester.pump();
 
-      expect(find.text('Pushed 3 commits to main'), findsOneWidget);
-      expect(find.text('Add provider abstraction'), findsNothing);
+      expect(loadedActivityTitles(), ['Pushed 3 commits to main']);
 
       // Filter with no matches shows an explicit empty message.
       await tester.ensureVisible(find.text('Issues'));
@@ -223,8 +234,7 @@ void main() {
         await tester.enterText(search, '  ORG/READER   #42  ');
         await tester.pumpAndSettle();
         expect(find.text('1 of 2 loaded activities'), findsOneWidget);
-        expect(find.text('Improve reader startup'), findsOneWidget);
-        expect(find.text('Reader startup diagnostic'), findsNothing);
+        expect(loadedActivityTitles(), ['Improve reader startup']);
         final issues = find.widgetWithText(ChoiceChip, 'Issues');
         await tester.ensureVisible(issues);
         await tester.tap(issues);
@@ -334,13 +344,13 @@ void main() {
           find.textContaining('No loaded public activity for this repository'),
           findsOneWidget,
         );
-        expect(find.text('Another loaded event'), findsNothing);
+        expect(loadedActivityTitles(), isEmpty);
 
         final clear = find.text('Clear repository filter');
         await tester.ensureVisible(clear);
         await tester.tap(clear);
         await tester.pumpAndSettle();
-        expect(find.text('Another loaded event'), findsOneWidget);
+        expect(loadedActivityTitles(), ['Another loaded event']);
         expect(clear, findsNothing);
       },
     );
@@ -364,7 +374,7 @@ void main() {
           ),
         );
         await settle(tester);
-        expect(find.text('Current account event'), findsOneWidget);
+        expect(loadedActivityTitles(), ['Current account event']);
         expect(find.textContaining('previous-account'), findsNothing);
         expect(find.text('Clear repository filter'), findsNothing);
       },
@@ -418,7 +428,8 @@ void main() {
       await settle(tester);
 
       expect(find.byType(ActivityPage), findsOneWidget);
-      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(activityFeedScrollable(), findsOneWidget);
     });
 
     testWidgets('tap Connect GitHub starts authorization', (tester) async {

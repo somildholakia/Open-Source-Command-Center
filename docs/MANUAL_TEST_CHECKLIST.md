@@ -115,9 +115,11 @@ fails, relaunch, filter saved calendar periods without an extra provider request
 check repository workload and Activity each keep their own saved/synced
 status, search saved Activity by title and repository without a request,
 manually retry, simulate Flutter background/foreground events, then disconnect
-and reconnect as a replacement identity. It verifies exactly one network-only
-foreground retry without touching rate-limited or mixed failures. The
-adapters are test-only and never contact either provider. This is
+and reconnect as a replacement identity. It also scrolls both the sample and
+a full 30-event loaded feed, checking that distant cards are not initially built
+and no extra requests occur while scrolling. It verifies one network-only
+foreground retry without touching rate-limited or mixed failures. The adapters
+are test-only and never contact either provider. This is
 not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
 ## GitHub and local-first data
