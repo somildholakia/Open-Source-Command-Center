@@ -14,3 +14,17 @@ provider call, permission, scheduled sync, or server-side storage is needed.
 To check the calendar transition behavior locally:
 
     TZ=America/New_York flutter test test/domain/intelligence/contribution_trend_test.dart
+
+
+## Calendar periods and history
+
+Last 12 Months, This Week and This Month filter the four calendar totals and the
+heatmap to the same date observations, without issuing a provider request.
+Weeks start on Monday. If only saved data is available, the end date remains
+the saved calendar's sync date instead of claiming activity up to today.
+The date bounds are shown above the calendar. A period without observations
+shows a missing-data state rather than a zero total. The annual heatmap
+opens on the most recent four weeks; Earlier/Later weeks page through the
+whole range independently of the period totals. The separate streak,
+current-week context and complete-week comparison appear in the annual view.
+The sample preview intentionally has no period controls.

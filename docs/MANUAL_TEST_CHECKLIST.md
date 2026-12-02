@@ -53,7 +53,8 @@ remain manual gates. To repeat on your own debug emulator:
 
 The same emulator also exercises the production routes and Android preferences
 plugin with synthetic Firebase and GitHub adapters: restore while the provider
-fails, relaunch, manually retry, disconnect, and reconnect as a replacement
+fails, relaunch, filter saved calendar periods without an extra provider request,
+manually retry, disconnect, and reconnect as a replacement
 identity. The adapters are test-only and never contact either provider. This is
 not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 

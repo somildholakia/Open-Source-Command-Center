@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/domain/domain.dart';
 
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_header.dart';
 
@@ -40,22 +41,40 @@ void main() {
       expect(find.text('SAMPLE DATA'), findsOneWidget);
     });
 
-    testWidgets('renders filter chips', (tester) async {
+    testWidgets('does not offer fake filters in preview', (tester) async {
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ContributionsHeader())),
+        MaterialApp(
+          home: Scaffold(body: ContributionsHeader(onPeriodChanged: (_) {})),
+        ),
       );
-
-      expect(find.text('All Time'), findsOneWidget);
-      expect(find.text('This Week'), findsOneWidget);
-      expect(find.text('This Month'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
     });
 
-    testWidgets('renders "All Time" chip as selected', (tester) async {
+    testWidgets('connected filter selection calls back and is reflected', (
+      tester,
+    ) async {
+      var selected = ContributionPeriod.lastYear;
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ContributionsHeader())),
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => ContributionsHeader(
+                isSample: false,
+                period: selected,
+                onPeriodChanged: (period) => setState(() => selected = period),
+              ),
+            ),
+          ),
+        ),
       );
-
-      expect(find.text('All Time'), findsOneWidget);
+      final year = find.widgetWithText(ChoiceChip, 'Last 12 Months');
+      final month = find.widgetWithText(ChoiceChip, 'This Month');
+      expect(tester.widget<ChoiceChip>(year).selected, isTrue);
+      await tester.tap(month);
+      await tester.pumpAndSettle();
+      expect(selected, ContributionPeriod.thisMonth);
+      expect(tester.widget<ChoiceChip>(month).selected, isTrue);
+      expect(tester.widget<ChoiceChip>(year).selected, isFalse);
     });
   });
 }

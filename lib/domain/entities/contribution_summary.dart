@@ -27,17 +27,18 @@ class ContributionSummary extends Equatable {
 
   /// Count on [date] (any time of day), or 0 when no data for that date.
   int countForDate(DateTime date) {
-    final key =
-        '${date.year.toString().padLeft(4, '0')}-'
-        '${date.month.toString().padLeft(2, '0')}-'
-        '${date.day.toString().padLeft(2, '0')}';
-    final count = dailyCounts[key];
+    final count = dailyCounts[contributionDateKey(date)];
     return count != null && count > 0 ? count : 0;
   }
 
   @override
   List<Object?> get props => [dailyCounts, fetchedAt];
 }
+
+String contributionDateKey(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
 
 bool isValidContributionDate(String key) {
   if (!_calendarKey.hasMatch(key)) return false;

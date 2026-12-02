@@ -5,6 +5,7 @@ import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -49,11 +50,18 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     avatarUrl: '',
     profileUrl: '',
   );
-  final now = DateTime.now();
-  final key =
-      '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-  ContributionSummary calendar(int value) =>
-      ContributionSummary(dailyCounts: {key: value}, fetchedAt: now);
+  // A fixed day within the previous month makes the week/month/year
+  // totals distinct on any runner, regardless of the current weekday.
+  final clock = DateTime.now();
+  final now = DateTime(clock.year, clock.month - 1, 15, 12);
+  ContributionSummary calendar(int value) => ContributionSummary(
+    dailyCounts: {
+      contributionDateKey(now): value,
+      contributionDateKey(ContributionWindow.shiftDay(now, -9)): 4,
+      contributionDateKey(DateTime(now.year, now.month - 1, 20)): 2,
+    },
+    fetchedAt: now,
+  );
   DeveloperProfile profile(String login) => DeveloperProfile(
     id: login,
     username: login,
@@ -103,6 +111,21 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   }
 
   bool visible(String text) => find.text(text).evaluate().isNotEmpty;
+  String? total() {
+    final view = find.byType(ContributionsOverview);
+    return view.evaluate().isEmpty
+        ? null
+        : tester.widget<ContributionsOverview>(view).stats?.first.value;
+  }
+
+  Future<void> checkPeriod(String label, int expected) async {
+    final chip = find.widgetWithText(ChoiceChip, label);
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+    expect(total(), '$expected');
+  }
 
   await launch();
   await openTab('Contributions');
@@ -110,7 +133,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => visible('SAVED') && visible('Retry'),
     'saved calendar while offline',
   );
-  expect(find.text('17'), findsWidgets);
+  expect(total(), '23');
   expect(find.text('LIVE'), findsNothing);
   expect(find.text('SAMPLE DATA'), findsNothing);
 
@@ -123,7 +146,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => visible('SAVED') && visible('Retry'),
     'same snapshot after offline relaunch',
   );
-  expect(find.text('17'), findsWidgets);
+  expect(total(), '23');
+
+  final requestsBeforeFilter = github.fetchContributionsCalls;
+  await checkPeriod('This Week', 17);
+  await checkPeriod('This Month', 21);
+  await checkPeriod('Last 12 Months', 23);
+  expect(github.fetchContributionsCalls, requestsBeforeFilter);
 
   github
     ..dataFailure = null
@@ -133,7 +162,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.ensureVisible(retry);
   await tester.tap(retry);
   await until(
-    () => visible('LIVE') && visible('23'),
+    () => visible('LIVE') && total() == '29',
     'fresh calendar after reconnect',
   );
   expect(find.text('SAVED'), findsNothing);
@@ -169,11 +198,10 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   await openTab('Contributions');
   await until(
-    () => visible('LIVE') && visible('31'),
+    () => visible('LIVE') && total() == '37',
     'replacement account calendar',
   );
-  expect(find.text('23'), findsNothing);
-  expect(find.text('17'), findsNothing);
+  expect(total(), '37');
   expect(
     tester
         .element(find.byType(MainShell))
