@@ -4,7 +4,7 @@ import 'services/firebase/firebase_service.dart';
 import 'services/progression/progression_store.dart';
 import 'app.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Initialize Firebase (safely handles missing configuration/secrets in dev)

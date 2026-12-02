@@ -7,11 +7,16 @@ on:
   pull_request:
     branches:
       - main
+      - feature/cartoon-local-first-redesign
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
 permissions:
   contents: read
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
 
 concurrency:
   group: flutter-quality-${{ github.workflow }}-${{ github.ref }}
@@ -41,7 +46,7 @@ jobs:
         run: flutter pub get
 
       - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
 
       - name: Analyze
         run: flutter analyze --no-pub
@@ -64,3 +69,46 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  android-preview:
+    name: Installed Android local preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          cache: true
+
+      - name: Prepare Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager --install 'platform-tools' 'emulator' "$image"
+          echo no | avdmanager create avd --force --name oscc-preview --package "$image"
+
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run installed preview smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd oscc-preview -port 5554 -accel on \
+            -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
+            > "$RUNNER_TEMP/oscc-emulator.log" 2>&1 &
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; tail -40 "$RUNNER_TEMP/oscc-emulator.log"' EXIT
+          timeout 240 adb -s emulator-5554 wait-for-device
+          timeout 240 bash -c 'until [[ $(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r") == 1 ]]; do sleep 2; done'
+          adb -s emulator-5554 shell input keyevent 82
+          # Compact Android viewport, representing an older 320 dp phone.
+          adb -s emulator-5554 shell wm size 720x1280
+          adb -s emulator-5554 shell wm density 360
+          flutter test --no-pub -d emulator-5554 --reporter expanded integration_test/preview_smoke_test.dart

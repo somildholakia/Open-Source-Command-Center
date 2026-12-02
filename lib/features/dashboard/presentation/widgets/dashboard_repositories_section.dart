@@ -28,7 +28,8 @@ class DashboardRepositoriesSection extends StatelessWidget {
           previous.failure != current.failure,
       builder: (context, state) {
         // Nothing to show until a provider is connected.
-        if (state.phase == IntegrationPhase.disconnected ||
+        if (state.phase == IntegrationPhase.preview ||
+            state.phase == IntegrationPhase.disconnected ||
             state.phase == IntegrationPhase.unknown ||
             state.phase == IntegrationPhase.connecting ||
             state.phase == IntegrationPhase.expired) {
