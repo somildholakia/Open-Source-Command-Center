@@ -27,7 +27,7 @@ local checkout or approved trusted runner using a dedicated Firebase test projec
      --build-number="$oscc_build_number" "${oscc_review_defines[@]}" \
      --dart-define="GITHUB_OAUTH_CLIENT_ID=<public-client-id>" &&
    python3 tool/verify_review_apk.py build/app/outputs/flutter-apk/app-debug.apk \
-     "$oscc_revision" "$oscc_version"
+     "$oscc_revision" "$oscc_version" > build/app/outputs/flutter-apk/build-evidence.txt
    ```
 
 4. Install the resulting debug APK and verify its revision in the app. Use
@@ -38,6 +38,34 @@ If using the repository's optional trusted VPS workflow, follow its own secret
 and variable setup; its default branch selector is not a substitute for building
 the specific review SHA. Keep Firebase config, signing keys, credentials, access
 tokens and device codes out of chat, Git history, and evidence screenshots.
+
+## Prepare a manual QA report
+
+The downloaded CI archive contains a blank `manual-android-qa.md` tied to its
+build receipt. You can verify the extracted files again and generate a fresh
+report without connecting a device:
+
+```bash
+python3 tool/prepare_android_qa.py --apk /path/to/extracted/app-debug.apk \
+  --receipt /path/to/extracted/build-evidence.txt \
+  --revision "<full-review-commit-from-GitHub>" > /path/to/qa-review.md
+```
+
+After you manually install that single APK, you can add
+`--serial "<selected-ADB-device>"` to the same command. Choose a device you
+control from your local `adb devices` list; never share the serial. The helper
+does not install or modify anything. It reads only the installed Command Center base APK path and
+SHA-256 via the device you explicitly selected; the report never includes its
+serial, file path, or account data. Split installs, an unreadable installed APK,
+or any revision/digest mismatch stop preflight instead of creating evidence.
+A report generated without ADB explicitly leaves installed bytes unchecked.
+A device match records a point-in-time file comparison, not device attestation.
+
+Fill in the physical device context and perform the manual gates below.
+Run preflight again if you reinstall or switch builds. A configured live-sign-in
+build has different bytes from the public CI APK, even at the same source
+revision; use a separate receipt and QA report. Avoid account identifiers,
+device serials and unredacted screenshots in any shared report.
 
 ## Install and launch
 
@@ -72,7 +100,9 @@ The read-only hosted Flutter quality workflow installs a debug integration APK
 on a fresh API 34 emulator at 320 logical pixels, with airplane mode on and Wi-Fi and mobile data disabled. It checks real app startup
 without Firebase configuration, the four destination tabs, absence of provider
 authorization actions in preview, stamped About details and Android clipboard,
-and return to the login screen on sign-out.
+return to the login screen on sign-out, and confirms the helper can match the
+installed integration APK's bytes on that emulator. CI does not complete any of
+the manual gates on the report.
 This does not replace a configured-device run: live GitHub authorization,
 airplane-mode cached refresh, screen-reader interaction, and release signing
 remain manual gates. To repeat on your own debug emulator:
