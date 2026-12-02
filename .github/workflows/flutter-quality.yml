@@ -186,7 +186,9 @@ jobs:
           adb -s emulator-5554 shell svc data disable
           test "$(adb -s emulator-5554 shell settings get global airplane_mode_on | tr -d '\r')" = 1
           test "$(adb -s emulator-5554 shell settings get global wifi_on | tr -d '\r')" = 0
-          flutter test --no-pub -d emulator-5554 --reporter expanded \
+          # Keep the APK installed until the read-only QA check below; the
+          # disposable emulator is still stopped by the EXIT trap.
+          flutter test --no-pub --no-uninstall -d emulator-5554 --reporter expanded \
             "${oscc_review_defines[@]}" \
             --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
             --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
