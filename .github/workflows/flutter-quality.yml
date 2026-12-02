@@ -31,7 +31,8 @@ env:
   DART_SUPPRESS_ANALYTICS: 'true'
 
 concurrency:
-  group: flutter-quality-${{ github.workflow }}-${{ github.ref }}
+  # A PR validation must not cancel the branch-push APK stamped with the review head.
+  group: flutter-quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
