@@ -1,7 +1,7 @@
 import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show Clipboard, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
@@ -90,6 +90,40 @@ void main() {
         );
         expect(await ThemePreference.getThemeMode(), mode);
         assertSelected('/profile', 'Profile');
+      }
+
+      const expectedRevision = String.fromEnvironment(
+        'OSCC_EXPECTED_REVIEW_REVISION',
+      );
+      const expectedVersion = String.fromEnvironment(
+        'OSCC_EXPECTED_REVIEW_VERSION',
+      );
+      final copy = find.widgetWithText(
+        OutlinedButton,
+        'Copy build fingerprint',
+      );
+      if (expectedRevision.isEmpty) {
+        expect(
+          find.textContaining('This build has no source stamp'),
+          findsOneWidget,
+        );
+        expect(copy, findsNothing);
+      } else {
+        expect(expectedRevision, matches(RegExp(r'^[0-9a-f]{40}$')));
+        expect(find.text('Version · $expectedVersion'), findsOneWidget);
+        final showcase = tester.widget<SelectableText>(
+          find.byType(SelectableText),
+        );
+        expect(showcase.data, expectedRevision);
+        await tester.ensureVisible(copy);
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+        final pasted = await Clipboard.getData(Clipboard.kTextPlain);
+        expect(
+          pasted?.text,
+          'Open Source Developer Command Center | version $expectedVersion | Git $expectedRevision',
+        );
+        expect(find.text('Build fingerprint copied.'), findsOneWidget);
       }
 
       await tester.tap(tab('/profile'));

@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/core/config/app_build_identity.dart';
+import 'package:opensource_command_center/features/settings/presentation/widgets/build_identity_section.dart';
+
+void main() {
+  const revision = '0efbc4d297267d87a606e777773d8829ad5aac12';
+  const identity = AppBuildIdentity(
+    sourceRevision: revision,
+    version: '1.6.2+9',
+  );
+  const screen = MaterialApp(
+    home: Scaffold(
+      body: Padding(
+        padding: EdgeInsets.all(16),
+        child: BuildIdentitySection(identity: identity),
+      ),
+    ),
+  );
+
+  final copy = find.widgetWithText(OutlinedButton, 'Copy build fingerprint');
+
+  testWidgets('copies the full fingerprint at 320 dp and 200% text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    String? contents;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        contents = (call.arguments as Map<Object?, Object?>)['text'] as String;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await tester.pumpWidget(screen);
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      revision,
+    );
+    expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(contents, identity.fingerprint);
+    expect(find.text('Build fingerprint copied.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('clipboard failure does not report a successful copy', (
+    tester,
+  ) async {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        throw PlatformException(code: 'restricted');
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    await tester.pumpWidget(screen);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(find.text('Build fingerprint copied.'), findsNothing);
+    expect(find.textContaining('Could not copy'), findsOneWidget);
+    expect(find.byType(SelectableText), findsOneWidget);
+  });
+}

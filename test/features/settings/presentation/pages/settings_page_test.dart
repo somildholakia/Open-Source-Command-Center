@@ -113,20 +113,31 @@ void main() {
       bloc.close();
     });
 
-    testWidgets('About section shows version and environment', (tester) async {
-      final bloc = authenticatedBloc(
-        const UserModel(uid: 'u3', email: 'dev@example.com'),
-      );
+    testWidgets(
+      'About shows unstamped builds honestly and labels the environment',
+      (tester) async {
+        final bloc = authenticatedBloc(
+          const UserModel(uid: 'u3', email: 'dev@example.com'),
+        );
 
-      await tester.pumpWidget(_wrap(bloc));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_wrap(bloc));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Version'), findsOneWidget);
-      expect(find.text('1.0.0'), findsOneWidget);
-      expect(find.text('Environment'), findsOneWidget);
+        const revision = String.fromEnvironment('OSCC_REVIEW_REVISION');
+        if (revision.isEmpty) {
+          expect(
+            find.textContaining('This build has no source stamp'),
+            findsOneWidget,
+          );
+          expect(find.text('Copy build fingerprint'), findsNothing);
+        } else {
+          expect(find.text('Copy build fingerprint'), findsOneWidget);
+        }
+        expect(find.text('Environment'), findsOneWidget);
 
-      bloc.close();
-    });
+        bloc.close();
+      },
+    );
 
     testWidgets('Notifications and Privacy are marked as not yet functional', (
       tester,
