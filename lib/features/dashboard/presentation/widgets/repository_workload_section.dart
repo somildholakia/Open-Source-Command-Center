@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../domain/repository_workload.dart';
 
@@ -49,6 +52,7 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
       child: BlocBuilder<IntegrationBloc, IntegrationState>(
         buildWhen: (previous, current) =>
             previous.phase != current.phase ||
+            previous.connection?.account != current.connection?.account ||
             previous.repositories != current.repositories ||
             previous.isBusy != current.isBusy ||
             previous.isRepositorySaved != current.isRepositorySaved,
@@ -56,6 +60,7 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
           if (!state.isConnected || state.connection?.providerId != 'github') {
             return const SizedBox.shrink();
           }
+          final account = state.connection?.account;
           final workload = RepositoryWorkload(state.repositories);
           final theme = Theme.of(context);
           final show = workload.active.take(_limit);
@@ -115,25 +120,57 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                           final target = RepositoryWorkload.githubRepositoryUrl(
                             repo,
                           );
-                          return Row(
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      repo.fullName,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                    Text('${repo.openIssues} open'),
-                                  ],
-                                ),
+                              Text(
+                                repo.fullName,
+                                style: theme.textTheme.bodyMedium,
                               ),
+                              Text('${repo.openIssues} open'),
                               if (target != null)
-                                IconButton(
-                                  tooltip: 'Open ${repo.fullName} on GitHub',
-                                  onPressed: () => _open(context, target),
-                                  icon: const Icon(Icons.open_in_new_rounded),
+                                Wrap(
+                                  spacing: AppSpacing.xs,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (account != null)
+                                      Tooltip(
+                                        message:
+                                            'View activity for ${repo.fullName}',
+                                        excludeFromSemantics: true,
+                                        child: TextButton.icon(
+                                          onPressed: () => context.go(
+                                            AppRouter.activity,
+                                            extra: RepositoryActivityScope(
+                                              repository: repo.fullName,
+                                              providerId: account.providerId,
+                                              username: account.username,
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.history_rounded,
+                                          ),
+                                          label: Text(
+                                            'View activity',
+                                            semanticsLabel:
+                                                'View activity for ${repo.fullName}',
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            minimumSize: const Size(48, 48),
+                                            tapTargetSize:
+                                                MaterialTapTargetSize.padded,
+                                          ),
+                                        ),
+                                      ),
+                                    IconButton(
+                                      tooltip:
+                                          'Open ${repo.fullName} on GitHub',
+                                      onPressed: () => _open(context, target),
+                                      icon: const Icon(
+                                        Icons.open_in_new_rounded,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                             ],
                           );

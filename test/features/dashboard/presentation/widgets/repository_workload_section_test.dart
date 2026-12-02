@@ -82,6 +82,10 @@ void main() {
       expect(find.text('Saved repository data'), findsOneWidget);
       expect(find.text('sample/one'), findsNothing);
       expect(opened, isEmpty);
+      final activity = find.byTooltip('View activity for sample/nine');
+      expect(activity, findsOneWidget);
+      expect(tester.getSize(activity).height, greaterThanOrEqualTo(48));
+      expect(find.byTooltip('View activity for sample/unknown'), findsNothing);
       final top = find.byTooltip('Open sample/nine on GitHub');
       await tester.ensureVisible(top);
       await tester.tap(top);
