@@ -29,14 +29,25 @@ class _FixtureGitHub extends FakeDeveloperProvider {
     required super.profile,
     required super.contributions,
     required super.repositories,
+    required super.activities,
   }) : super(connected: true);
 
   bool failActivity = false;
+  bool failContributions = false;
 
   @override
   Future<List<DeveloperActivity>> fetchActivity({int limit = 30}) async {
-    if (failActivity) throw const NetworkUnavailable();
+    if (failActivity) {
+      fetchActivityCalls++;
+      throw const NetworkUnavailable();
+    }
     return super.fetchActivity(limit: limit);
+  }
+
+  @override
+  Future<ContributionSummary> fetchContributions() async {
+    if (failContributions) throw const NetworkUnavailable();
+    return super.fetchContributions();
   }
 }
 
@@ -99,10 +110,45 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     },
     schemaVersion: 1,
   );
+  DeveloperActivity activity(
+    String owner,
+    String title,
+    DeveloperActivityType type,
+  ) => sampleActivity(
+    id: title,
+    title: title,
+    type: type,
+    repository: '$owner/demo-workload',
+  );
+  final savedActivities = [
+    activity(
+      'fixture-alice',
+      'Saved navigation fix',
+      DeveloperActivityType.pullRequestOpened,
+    ),
+    activity(
+      'fixture-alice',
+      'Saved review notes',
+      DeveloperActivityType.pullRequestReviewed,
+    ),
+  ];
+  await cache.write(
+    accountId: 'github:fixture-alice',
+    namespace: 'activity',
+    payload: {'items': ProviderSnapshotCodec.encodeActivities(savedActivities)},
+    schemaVersion: 1,
+  );
   final github = _FixtureGitHub(
     profile: profile('fixture-alice'),
     contributions: calendar(23),
     repositories: [repo('fixture-alice', 12)],
+    activities: [
+      activity(
+        'fixture-alice',
+        'Synced navigation fix',
+        DeveloperActivityType.pullRequestOpened,
+      ),
+    ],
   )..dataFailure = const NetworkUnavailable();
 
   Future<void> until(bool Function() ready, String description) async {
@@ -175,6 +221,24 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(total(), '23');
 
+  await openTab('Activity');
+  await until(
+    () => visible('Saved feed'),
+    'saved activity after offline relaunch',
+  );
+  expect(find.text('Synced feed'), findsNothing);
+  final activityRequests = github.fetchActivityCalls;
+  final search = find.byType(TextField);
+  await tester.ensureVisible(search);
+  await tester.enterText(search, '  NAVIGATION    fixture-alice  ');
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
+  expect(find.text('1 of 2 loaded activities'), findsOneWidget);
+  expect(find.text('Saved navigation fix'), findsOneWidget);
+  expect(find.text('Saved review notes'), findsNothing);
+  expect(github.fetchActivityCalls, activityRequests);
+
+  await openTab('Contributions');
   final requestsBeforeFilter = github.fetchContributionsCalls;
   await checkPeriod('This Week', 17);
   await checkPeriod('This Month', 21);
@@ -201,6 +265,21 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.text('Saved repository data'), findsNothing);
 
+  // Retry Activity even while the contribution endpoint now fails instead.
+  github
+    ..failActivity = false
+    ..failContributions = true;
+  await openTab('Activity');
+  final activityRetry = find.text('Retry');
+  await tester.ensureVisible(activityRetry);
+  await tester.tap(activityRetry);
+  await until(
+    () => visible('Synced feed'),
+    'fresh Activity despite calendar failure',
+  );
+  expect(find.text('Saved feed'), findsNothing);
+  expect(find.text('Synced navigation fix'), findsOneWidget);
+
   await openTab('Profile');
   final disconnect = find.text('Disconnect');
   await tester.ensureVisible(disconnect);
@@ -223,7 +302,15 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ..profile = profile('fixture-bob')
     ..contributions = calendar(31)
     ..repositories = [repo('fixture-bob', 3)]
-    ..failActivity = false;
+    ..activities = [
+      activity(
+        'fixture-bob',
+        'Replacement account commit',
+        DeveloperActivityType.commitPushed,
+      ),
+    ]
+    ..failActivity = false
+    ..failContributions = false;
   final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
   await tester.ensureVisible(connect);
   await tester.tap(connect);
@@ -255,6 +342,16 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('8 open issues and pull requests'), findsNothing);
   expect(find.text('12 open issues and pull requests'), findsNothing);
   expect(find.text('fixture-alice/demo-workload'), findsNothing);
+  await openTab('Activity');
+  await until(
+    () => visible('Replacement account commit'),
+    'replacement activity',
+  );
+  expect(
+    tester.widget<TextField>(find.byType(TextField)).controller!.text,
+    isEmpty,
+  );
+  expect(find.text('Synced navigation fix'), findsNothing);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox.shrink());
 }

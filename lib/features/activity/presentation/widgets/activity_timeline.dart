@@ -12,7 +12,12 @@ import 'activity_item.dart';
 class ActivityTimeline extends StatelessWidget {
   final List<ActivityItemData> items;
 
-  const ActivityTimeline({super.key, required this.items});
+  final bool isSample;
+  const ActivityTimeline({
+    super.key,
+    required this.items,
+    this.isSample = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +51,7 @@ class ActivityTimeline extends StatelessWidget {
                 ),
                 AppSpacing.vSpaceXs,
                 Text(
-                  'All caught up!',
+                  isSample ? 'End of sample feed' : 'End of loaded activities',
                   style: AppTypography.labelSmall.copyWith(
                     color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                   ),

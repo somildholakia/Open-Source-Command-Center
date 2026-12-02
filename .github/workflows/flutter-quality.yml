@@ -6,6 +6,7 @@ on:
       - main
       # This isolated, read-only review must also run when PR checks are unavailable.
       - improve/repository-workload
+      - improve/activity-offline-filters
   pull_request:
     branches:
       - main
@@ -16,6 +17,7 @@ on:
       - improve/accessible-navigation
       - improve/airplane-mode-startup
       - improve/contribution-periods
+      - improve/repository-workload
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

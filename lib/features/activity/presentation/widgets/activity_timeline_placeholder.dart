@@ -97,6 +97,6 @@ class ActivityTimelinePlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ActivityTimeline(items: sampleActivities);
+    return ActivityTimeline(items: sampleActivities, isSample: true);
   }
 }

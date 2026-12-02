@@ -54,8 +54,9 @@ remain manual gates. To repeat on your own debug emulator:
 The same emulator also exercises the production routes and Android preferences
 plugin with synthetic Firebase and GitHub adapters: restore while the provider
 fails, relaunch, filter saved calendar periods without an extra provider request,
-check saved repository workload and its independent freshness, manually retry,
-disconnect, and reconnect as a replacement
+check repository workload and Activity each keep their own saved/synced
+status, search saved Activity by title and repository without a request,
+manually retry, disconnect, and reconnect as a replacement
 identity. The adapters are test-only and never contact either provider. This is
 not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
@@ -65,6 +66,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
 - [ ] Refresh while online and confirm the UI remains responsive.
+- [ ] In Activity, search by title, repository, or issue/PR number and
+  combine that search with a type filter. Search only covers loaded public
+  events, does not query GitHub, and should not carry across account switches.
 - [ ] After a successful sync, enable airplane mode and refresh. Confirm cached data remains visible with a stale/offline notice rather than being replaced by fake live data.
 - [ ] Restart while offline and confirm cached data can be restored.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.

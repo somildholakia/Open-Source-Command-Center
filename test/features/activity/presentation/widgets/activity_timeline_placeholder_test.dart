@@ -28,7 +28,7 @@ void main() {
         ),
       );
 
-      expect(find.text('All caught up!'), findsOneWidget);
+      expect(find.text('End of sample feed'), findsOneWidget);
       expect(find.byIcon(Icons.check_circle_outline_rounded), findsNWidgets(2));
     });
 
