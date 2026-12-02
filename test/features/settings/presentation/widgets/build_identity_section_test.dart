@@ -12,7 +12,8 @@ void main() {
   );
   const screen = MaterialApp(
     home: Scaffold(
-      body: Padding(
+      // The production Settings route places About in a scrollable column.
+      body: SingleChildScrollView(
         padding: EdgeInsets.all(16),
         child: BuildIdentitySection(identity: identity),
       ),
@@ -50,10 +51,14 @@ void main() {
       revision,
     );
     expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+    await tester.ensureVisible(copy);
     await tester.tap(copy);
     await tester.pumpAndSettle();
     expect(contents, identity.fingerprint);
-    expect(find.text('Build fingerprint copied.'), findsOneWidget);
+    final copyFeedback = find.text('Build fingerprint copied.');
+    expect(copyFeedback, findsOneWidget);
+    await tester.ensureVisible(copyFeedback);
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
