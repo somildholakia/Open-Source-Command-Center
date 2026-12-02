@@ -68,7 +68,7 @@ void main() {
 
     test('resolved color tokens follow the configured brightness', () {
       // Pure token-resolution check: no ThemeData (and therefore no
-      // google_fonts network loading) is involved.
+      // asset font rendering) is involved.
       AppColors.configureForBrightness(Brightness.dark);
       expect(AppColors.brightness, Brightness.dark);
       expect(AppColors.surface, AppColors.surfaceDark);

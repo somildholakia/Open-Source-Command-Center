@@ -11,6 +11,7 @@ on:
       - feature/cartoon-local-first-redesign
       - review/command-center-release-gates
       - improve/offline-account-acceptance
+      - improve/accessible-navigation
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -51,6 +52,9 @@ jobs:
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test
 
+      - name: Verify bundled typefaces
+        run: cd assets/fonts && sha256sum -c SHA256SUMS
+
       - name: Analyze
         run: flutter analyze --no-pub
 
@@ -74,7 +78,7 @@ jobs:
           retention-days: 7
 
   android-preview:
-    name: Installed Android local preview
+    name: Installed Android airplane-mode preview
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -142,4 +146,10 @@ jobs:
           # Compact Android viewport, representing an older 320 dp phone.
           adb -s emulator-5554 shell wm size 720x1280
           adb -s emulator-5554 shell wm density 360
+          # Fresh emulator: the application has never fetched these fonts.
+          adb -s emulator-5554 shell cmd connectivity airplane-mode enable
+          adb -s emulator-5554 shell svc wifi disable
+          adb -s emulator-5554 shell svc data disable
+          test "$(adb -s emulator-5554 shell settings get global airplane_mode_on | tr -d '\r')" = 1
+          test "$(adb -s emulator-5554 shell settings get global wifi_on | tr -d '\r')" = 0
           flutter test --no-pub -d emulator-5554 --reporter expanded integration_test/preview_smoke_test.dart
