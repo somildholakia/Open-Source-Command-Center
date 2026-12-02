@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_milestones_card.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
@@ -122,7 +125,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   final savedActivities = [
     activity(
-      'fixture-alice',
+      'FIXTURE-ALICE',
       'Saved navigation fix',
       DeveloperActivityType.pullRequestOpened,
     ),
@@ -130,6 +133,11 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
       'fixture-alice',
       'Saved review notes',
       DeveloperActivityType.pullRequestReviewed,
+    ),
+    sampleActivity(
+      id: 'similar-name-event',
+      title: 'Similar repository event',
+      repository: 'fixture-alice/demo-workload-mirror',
     ),
   ];
   await cache.write(
@@ -195,12 +203,61 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     expect(total(), '$expected');
   }
 
+  IntegrationState currentIntegration() =>
+      tester.element(find.byType(MainShell)).read<IntegrationBloc>().state;
+
   await launch();
   await until(
-    () => visible('8 open issues and pull requests'),
-    'saved workload',
+    () =>
+        visible('8 open issues and pull requests') &&
+        currentIntegration().activityFailure != null &&
+        !currentIntegration().isBusy,
+    'saved workload and settled offline Activity restore',
   );
   expect(find.text('Saved repository data'), findsOneWidget);
+  final beforeShortcut = github.fetchActivityCalls;
+  final shortcut = find.byTooltip(
+    'View activity for fixture-alice/demo-workload',
+  );
+  await tester.ensureVisible(shortcut);
+  expect(tester.getSize(shortcut).height, greaterThanOrEqualTo(48));
+  await tester.tap(shortcut);
+  await until(
+    () => visible('Showing loaded activity for fixture-alice/demo-workload.'),
+    'repository scope from the dashboard',
+  );
+  final activityRoute = GoRouterState.of(
+    tester.element(find.byType(ActivityPage)),
+  ).uri;
+  expect(activityRoute.toString(), '/activity');
+  expect(find.text('Saved feed'), findsOneWidget);
+  expect(find.text('2 of 2 loaded activities'), findsOneWidget);
+  expect(find.text('Saved navigation fix'), findsOneWidget);
+  expect(find.text('Similar repository event'), findsNothing);
+  expect(find.byType(ActivityMilestonesCard), findsNothing);
+
+  final reviews = find.widgetWithText(ChoiceChip, 'Reviews');
+  await tester.ensureVisible(reviews);
+  await tester.tap(reviews);
+  await tester.pumpAndSettle();
+  expect(find.text('1 of 2 loaded activities'), findsOneWidget);
+  expect(find.text('Saved review notes'), findsOneWidget);
+  expect(find.text('Saved navigation fix'), findsNothing);
+
+  final clearRepo = find.text('Clear repository filter');
+  await tester.ensureVisible(clearRepo);
+  await tester.tap(clearRepo);
+  await tester.pumpAndSettle();
+  expect(find.text('1 of 3 loaded activities'), findsOneWidget);
+  expect(clearRepo, findsNothing);
+  expect(find.byType(ActivityMilestonesCard), findsOneWidget);
+  final all = find.widgetWithText(ChoiceChip, 'All');
+  await tester.ensureVisible(all);
+  await tester.tap(all);
+  await tester.pumpAndSettle();
+  expect(find.text('Similar repository event'), findsOneWidget);
+  expect(github.fetchActivityCalls, beforeShortcut);
+
   await openTab('Contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),
@@ -233,7 +290,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.enterText(search, '  NAVIGATION    fixture-alice  ');
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
-  expect(find.text('1 of 2 loaded activities'), findsOneWidget);
+  expect(find.text('1 of 3 loaded activities'), findsOneWidget);
   expect(find.text('Saved navigation fix'), findsOneWidget);
   expect(find.text('Saved review notes'), findsNothing);
   expect(github.fetchActivityCalls, activityRequests);
@@ -352,6 +409,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     isEmpty,
   );
   expect(find.text('Synced navigation fix'), findsNothing);
+  expect(find.text('Clear repository filter'), findsNothing);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox.shrink());
 }

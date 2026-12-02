@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../domain/entities/developer_activity.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/responsive_layout.dart';
@@ -11,6 +12,7 @@ import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
+import '../repository_activity_scope.dart';
 import '../widgets/activity_header.dart';
 import '../widgets/activity_item.dart';
 import '../widgets/activity_milestones_card.dart';
@@ -28,9 +30,11 @@ import '../widgets/activity_type_badge.dart';
 ///   sample timeline (Phase 1 preview never disappears, never masquerades)
 /// - connected with no matching data: explicit empty state
 ///
-/// Search and type filters operate only on loaded events and make no requests.
+/// Repository, search and type filters use only loaded events and never request more.
 class ActivityPage extends StatefulWidget {
-  const ActivityPage({super.key});
+  const ActivityPage({super.key, this.repositoryScope});
+
+  final RepositoryActivityScope? repositoryScope;
 
   @override
   State<ActivityPage> createState() => _ActivityPageState();
@@ -40,6 +44,16 @@ class _ActivityPageState extends State<ActivityPage> {
   ActivityFilter _filter = ActivityFilter.all;
   final _searchController = TextEditingController();
   String _query = '';
+  bool _scopeDismissed = false;
+
+  @override
+  void didUpdateWidget(covariant ActivityPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repositoryScope != widget.repositoryScope) {
+      _scopeDismissed = false;
+      _clearSearchAndType();
+    }
+  }
 
   @override
   void dispose() {
@@ -47,12 +61,25 @@ class _ActivityPageState extends State<ActivityPage> {
     super.dispose();
   }
 
-  void _resetFilters() {
+  void _clearSearchAndType() {
     _searchController.clear();
-    setState(() {
-      _query = '';
-      _filter = ActivityFilter.all;
-    });
+    _query = '';
+    _filter = ActivityFilter.all;
+  }
+
+  void _resetFilters() => setState(_clearSearchAndType);
+
+  void _clearRepository() => setState(() => _scopeDismissed = true);
+
+  RepositoryActivityScope? _scopeFor(IntegrationState state) {
+    final scope = widget.repositoryScope;
+    if (_scopeDismissed ||
+        !state.isConnected ||
+        scope == null ||
+        !scope.belongsTo(state.connection?.account)) {
+      return null;
+    }
+    return scope;
   }
 
   ActivityFeedSource _source(IntegrationState state) {
@@ -67,7 +94,9 @@ class _ActivityPageState extends State<ActivityPage> {
   static String? _activityAccount(IntegrationState state) {
     if (!state.isConnected) return null;
     final account = state.connection?.account;
-    return account == null ? null : '${account.providerId}:${account.username}';
+    return account == null
+        ? null
+        : '${account.providerId}:${account.username.toLowerCase()}';
   }
 
   @override
@@ -95,31 +124,52 @@ class _ActivityPageState extends State<ActivityPage> {
         child: BlocConsumer<IntegrationBloc, IntegrationState>(
           listenWhen: (previous, current) =>
               _activityAccount(previous) != _activityAccount(current),
-          listener: (_, _) => _resetFilters(),
+          listener: (_, state) => setState(() {
+            final account = state.isConnected
+                ? state.connection?.account
+                : null;
+            if (widget.repositoryScope?.belongsTo(account) == false) {
+              _scopeDismissed = true;
+            }
+            _clearSearchAndType();
+          }),
           builder: (context, state) {
+            final scope = _scopeFor(state);
+            final loaded = scope == null
+                ? state.activities
+                : state.activities
+                      .where(scope.includes)
+                      .toList(growable: false);
             return ResponsiveContainer(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const CartoonPageBanner(
-                      eyebrow: 'Your journey',
-                      title: 'Every commit tells a story',
-                      subtitle:
-                          'Pick up where your open-source adventure left off.',
-                      icon: Icons.rocket_launch_rounded,
-                      accent: Color(0xFF008F86),
-                    ),
+                    if (scope == null)
+                      const CartoonPageBanner(
+                        eyebrow: 'Your journey',
+                        title: 'Every commit tells a story',
+                        subtitle: 'Pick up where your open-source adventure left off.',
+                        icon: Icons.rocket_launch_rounded,
+                        accent: Color(0xFF008F86),
+                      )
+                    else
+                      StatusMessageCard(
+                        icon: Icons.folder_open_rounded,
+                        message:
+                            'Showing loaded activity for ${scope.repository}.',
+                        actionLabel: 'Clear repository filter',
+                        onAction: _clearRepository,
+                      ),
                     AppSpacing.vSpaceLg,
                     ActivityHeader(
                       source: _source(state),
                       selected: _filter,
-                      onChanged:
-                          state.activities.isNotEmpty && state.isConnected
+                      onChanged: loaded.isNotEmpty && state.isConnected
                           ? (filter) => setState(() => _filter = filter)
                           : null,
                     ),
-                    if (state.isConnected && state.activities.isNotEmpty) ...[
+                    if (state.isConnected && loaded.isNotEmpty) ...[
                       AppSpacing.vSpaceSm,
                       TextField(
                         controller: _searchController,
@@ -161,7 +211,7 @@ class _ActivityPageState extends State<ActivityPage> {
                       ),
                       AppSpacing.vSpaceMd,
                     ],
-                    ..._buildBody(context, state),
+                    ..._buildBody(context, state, loaded, scope: scope),
                     AppSpacing.vSpaceXl,
                   ],
                 ),
@@ -179,7 +229,12 @@ class _ActivityPageState extends State<ActivityPage> {
     );
   }
 
-  List<Widget> _buildBody(BuildContext context, IntegrationState state) {
+  List<Widget> _buildBody(
+    BuildContext context,
+    IntegrationState state,
+    List<DeveloperActivity> loaded, {
+    required RepositoryActivityScope? scope,
+  }) {
     if (!state.isConnected) {
       return _buildDisconnected(context, state);
     }
@@ -207,7 +262,17 @@ class _ActivityPageState extends State<ActivityPage> {
       ];
     }
 
-    if (state.activities.isEmpty) {
+    if (loaded.isEmpty) {
+      if (scope != null) {
+        return const [
+          StatusMessageCard(
+            icon: Icons.inbox_rounded,
+            message:
+                'No loaded public activity for this repository. '
+                'Only events from your recent activity sync are shown.',
+          ),
+        ];
+      }
       return [
         StatusMessageCard(
           icon: Icons.inbox_rounded,
@@ -225,7 +290,7 @@ class _ActivityPageState extends State<ActivityPage> {
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
-    final items = state.activities
+    final items = loaded
         .where((activity) {
           if (!_filter.matches(activityTypeFromDomain(activity.type))) {
             return false;
@@ -251,7 +316,9 @@ class _ActivityPageState extends State<ActivityPage> {
           message: terms.isEmpty
               ? 'No ${_filter.label} activity in your recent events. Try another filter.'
               : 'No loaded activities match your search and filters.',
-          actionLabel: 'Reset activity filters',
+          actionLabel: scope == null
+              ? 'Reset activity filters'
+              : 'Reset search and type',
           onAction: _resetFilters,
         ),
       ];
@@ -261,14 +328,16 @@ class _ActivityPageState extends State<ActivityPage> {
       Semantics(
         liveRegion: true,
         child: Text(
-          '${items.length} of ${state.activities.length} loaded '
-          '${state.activities.length == 1 ? 'activity' : 'activities'}',
+          '${items.length} of ${loaded.length} loaded '
+          '${loaded.length == 1 ? 'activity' : 'activities'}',
           style: AppTypography.bodySmall,
         ),
       ),
       AppSpacing.vSpaceMd,
-      const ActivityMilestonesCard(),
-      AppSpacing.vSpaceLg,
+      if (scope == null) ...[
+        const ActivityMilestonesCard(),
+        AppSpacing.vSpaceLg,
+      ],
       ActivityTimeline(items: items),
     ];
   }

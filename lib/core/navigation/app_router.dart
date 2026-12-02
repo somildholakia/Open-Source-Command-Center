@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 
 import '../../features/activity/presentation/pages/activity_page.dart';
+import '../../features/activity/presentation/repository_activity_scope.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/signup_page.dart';
 import '../../features/auth/presentation/pages/splash_page.dart';
@@ -51,8 +52,17 @@ class AppRouter {
           ),
           GoRoute(
             path: activity,
-            pageBuilder: (context, state) =>
-                const NoTransitionPage(child: ActivityPage()),
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              return NoTransitionPage(
+                key: state.pageKey,
+                child: ActivityPage(
+                  repositoryScope: extra is RepositoryActivityScope
+                      ? extra
+                      : null,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: contributions,

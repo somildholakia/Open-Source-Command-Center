@@ -127,6 +127,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
+- [ ] From **Home → Repository workload**, use **View activity** to open the
+  recent local feed for that exact repository. Similar names must not match.
+  Check saved data while offline; the shortcut should not fetch, populate the
+  repository's own full timeline, or carry over to a replacement account.
+  **Clear repository filter** returns to the account-wide feed.
 - [ ] After a successful sync, enable airplane mode and refresh. Confirm cached data remains visible with a stale/offline notice rather than being replaced by fake live data.
 - [ ] Restart while offline and confirm cached data can be restored.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.

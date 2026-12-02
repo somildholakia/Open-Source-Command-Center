@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
+import 'package:opensource_command_center/features/activity/presentation/repository_activity_scope.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_header.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline_placeholder.dart';
@@ -25,6 +26,7 @@ void main() {
     FakeDeveloperProvider? provider,
     InMemoryConnectionStore? store,
     Future<void> Function()? holdConnect,
+    RepositoryActivityScope? repositoryScope,
   }) {
     final fakeProvider = provider ?? FakeDeveloperProvider();
     if (holdConnect != null) {
@@ -47,7 +49,7 @@ void main() {
             create: (_) => IntelligenceBloc(InMemoryProgressionStore()),
           ),
         ],
-        child: const ActivityPage(),
+        child: ActivityPage(repositoryScope: repositoryScope),
       ),
     );
   }
@@ -301,6 +303,72 @@ void main() {
       expect(find.text('1 of 1 loaded activity'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'an empty repository scope stays clearable at 320dp and 200% text',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 640);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          activities: [sampleActivity(title: 'Another loaded event')],
+        );
+        await tester.pumpWidget(
+          createTestWidget(
+            provider: provider,
+            store: connectedStore(),
+            repositoryScope: const RepositoryActivityScope(
+              repository: 'octocat/missing-project',
+              providerId: 'github',
+              username: 'octocat',
+            ),
+          ),
+        );
+        await settle(tester);
+        expect(
+          find.textContaining('No loaded public activity for this repository'),
+          findsOneWidget,
+        );
+        expect(find.text('Another loaded event'), findsNothing);
+
+        final clear = find.text('Clear repository filter');
+        await tester.ensureVisible(clear);
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(find.text('Another loaded event'), findsOneWidget);
+        expect(clear, findsNothing);
+      },
+    );
+
+    testWidgets(
+      'a scope for a different connected account is never displayed',
+      (tester) async {
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          activities: [sampleActivity(title: 'Current account event')],
+        );
+        await tester.pumpWidget(
+          createTestWidget(
+            provider: provider,
+            store: connectedStore(),
+            repositoryScope: const RepositoryActivityScope(
+              repository: 'previous-account/private-project',
+              providerId: 'github',
+              username: 'previous-account',
+            ),
+          ),
+        );
+        await settle(tester);
+        expect(find.text('Current account event'), findsOneWidget);
+        expect(find.textContaining('previous-account'), findsNothing);
+        expect(find.text('Clear repository filter'), findsNothing);
+      },
+    );
 
     testWidgets('connected with no activity shows an explicit empty state', (
       tester,
