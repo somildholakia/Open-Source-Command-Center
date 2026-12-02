@@ -7,8 +7,9 @@ import 'package:go_router/go_router.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
-import 'package:opensource_command_center/features/activity/presentation/widgets/activity_milestones_card.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_item.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_milestones_card.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
@@ -19,6 +20,7 @@ import 'package:opensource_command_center/services/connection/connection_store.d
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'activity_feed_test_helpers.dart';
 import 'app_lifecycle_cycle.dart';
 import 'fake_developer_provider.dart';
 
@@ -213,9 +215,15 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         : tester.widget<ContributionsOverview>(view).stats?.first.value;
   }
 
+  Future<void> revealControl(Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+  }
+
   Future<void> checkPeriod(String label, int expected) async {
     final chip = find.widgetWithText(ChoiceChip, label);
-    await tester.ensureVisible(chip);
+    await revealControl(chip);
     await tester.tap(chip);
     await tester.pumpAndSettle();
     expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
@@ -240,7 +248,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final shortcut = find.byTooltip(
     'View activity for fixture-alice/demo-workload',
   );
-  await tester.ensureVisible(shortcut);
+  await revealControl(shortcut);
   expect(tester.getSize(shortcut).height, greaterThanOrEqualTo(48));
   await tester.tap(shortcut);
   await until(
@@ -253,30 +261,34 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(activityRoute.toString(), '/activity');
   expect(find.text('Saved feed'), findsOneWidget);
   expect(find.text('2 of 2 loaded activities'), findsOneWidget);
-  expect(find.text('Saved navigation fix'), findsOneWidget);
-  expect(find.text('Similar repository event'), findsNothing);
+  expect(loadedActivityTitles(), [
+    'Saved navigation fix',
+    'Saved review notes',
+  ]);
+  await revealActivityText(tester, 'Saved navigation fix');
+  expect(find.text('Saved navigation fix').hitTestable(), findsOneWidget);
   expect(find.byType(ActivityMilestonesCard), findsNothing);
 
+  await returnToActivityControls(tester);
   final reviews = find.widgetWithText(ChoiceChip, 'Reviews');
-  await tester.ensureVisible(reviews);
+  await revealControl(reviews);
   await tester.tap(reviews);
   await tester.pumpAndSettle();
   expect(find.text('1 of 2 loaded activities'), findsOneWidget);
-  expect(find.text('Saved review notes'), findsOneWidget);
-  expect(find.text('Saved navigation fix'), findsNothing);
+  expect(loadedActivityTitles(), ['Saved review notes']);
 
   final clearRepo = find.text('Clear repository filter');
-  await tester.ensureVisible(clearRepo);
+  await revealControl(clearRepo);
   await tester.tap(clearRepo);
   await tester.pumpAndSettle();
   expect(find.text('1 of 3 loaded activities'), findsOneWidget);
   expect(clearRepo, findsNothing);
   expect(find.byType(ActivityMilestonesCard), findsOneWidget);
   final all = find.widgetWithText(ChoiceChip, 'All');
-  await tester.ensureVisible(all);
+  await revealControl(all);
   await tester.tap(all);
   await tester.pumpAndSettle();
-  expect(find.text('Similar repository event'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Similar repository event'));
   expect(github.fetchActivityCalls, beforeShortcut);
 
   await openTab('Contributions');
@@ -307,13 +319,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Synced feed'), findsNothing);
   final activityRequests = github.fetchActivityCalls;
   final search = find.byType(TextField);
-  await tester.ensureVisible(search);
+  await revealControl(search);
   await tester.enterText(search, '  NAVIGATION    fixture-alice  ');
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
   expect(find.text('1 of 3 loaded activities'), findsOneWidget);
-  expect(find.text('Saved navigation fix'), findsOneWidget);
-  expect(find.text('Saved review notes'), findsNothing);
+  expect(loadedActivityTitles(), ['Saved navigation fix']);
   expect(github.fetchActivityCalls, activityRequests);
 
   await openTab('Contributions');
@@ -328,7 +339,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     // One failed panel must not label a newly fetched heatmap as saved.
     ..failActivity = true;
   final retry = find.text('Retry');
-  await tester.ensureVisible(retry);
+  await revealControl(retry);
   await tester.tap(retry);
   await until(
     () => visible('LIVE') && total() == '29',
@@ -350,20 +361,20 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ..failContributions = true;
   await openTab('Activity');
   final activityRetry = find.text('Retry');
-  await tester.ensureVisible(activityRetry);
+  await revealControl(activityRetry);
   await tester.tap(activityRetry);
   await until(
     () => visible('Synced feed'),
     'fresh Activity despite calendar failure',
   );
   expect(find.text('Saved feed'), findsNothing);
-  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
 
   // The explicit manual action is available while fresh, including when
   // reached through the repository scope. Two taps before the first frame
   // must not multiply any provider request.
   await openTab('Home');
-  await tester.ensureVisible(shortcut);
+  await revealControl(shortcut);
   await tester.tap(shortcut);
   await until(
     () =>
@@ -400,7 +411,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(tester.widget<IconButton>(inProgress).onPressed, isNull);
   await simulateForegroundReturn(tester);
   expect(requests(), [for (final count in previousRequests) count + 1]);
-  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
   expect(find.text('Clear repository filter'), findsOneWidget);
 
   gated.complete();
@@ -409,7 +420,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => visible('Saved feed') && refresh.evaluate().isNotEmpty,
     'manual refresh failure retains old Activity',
   );
-  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
   expect(find.text('Clear repository filter'), findsOneWidget);
 
   // An overlay may briefly report inactive. Only a full background return
@@ -427,7 +438,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'one foreground retry while still offline',
   );
   expect(requests(), [for (final count in beforeForeground) count + 1]);
-  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
   expect(find.text('Clear repository filter'), findsOneWidget);
   final afterForeground = requests();
   await simulateForegroundReturn(tester);
@@ -449,12 +460,17 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ];
   await tester.tap(refresh);
   await until(
-    () => visible('Synced feed') && visible('Recovered scoped event'),
+    () =>
+        visible('Synced feed') &&
+        loadedActivityTitles().contains('Recovered scoped event'),
     'manual sync success without leaving Activity',
   );
   expect(requests(), [for (final count in afterForeground) count + 1]);
-  expect(find.text('Synced navigation fix'), findsNothing);
-  expect(find.text('Another repository refreshed'), findsNothing);
+  expect(loadedActivityTitles(), isNot(contains('Synced navigation fix')));
+  expect(
+    loadedActivityTitles(),
+    isNot(contains('Another repository refreshed')),
+  );
   expect(find.text('Clear repository filter'), findsOneWidget);
 
   // A complete sync re-arms the budget, but returning while fresh is a no-op.
@@ -484,12 +500,14 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ];
   await simulateForegroundReturn(tester);
   await until(
-    () => visible('Synced feed') && visible('Foreground recovery event'),
+    () =>
+        visible('Synced feed') &&
+        loadedActivityTitles().contains('Foreground recovery event'),
     'successful foreground retry in the same scoped route',
   );
   expect(requests(), [for (final count in beforeRecovery) count + 1]);
   expect(find.text('Clear repository filter'), findsOneWidget);
-  expect(find.text('Recovered scoped event'), findsNothing);
+  expect(loadedActivityTitles(), isNot(contains('Recovered scoped event')));
 
   // Activity supplies the primary NetworkUnavailable error, but the rate
   // limit from the later contribution endpoint must veto automatic retry.
@@ -506,7 +524,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final beforeMixed = requests();
   await simulateForegroundReturn(tester);
   expect(requests(), beforeMixed);
-  expect(find.text('Foreground recovery event'), findsOneWidget);
+  expect(loadedActivityTitles(), contains('Foreground recovery event'));
   expect(find.text('Clear repository filter'), findsOneWidget);
   github
     ..failActivity = false
@@ -516,7 +534,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(syncOn(DashboardPage), findsOneWidget);
   await openTab('Profile');
   final disconnect = find.text('Disconnect');
-  await tester.ensureVisible(disconnect);
+  await revealControl(disconnect);
   await tester.tap(disconnect);
   await tester.pumpAndSettle();
   expect(find.text('Disconnect GitHub?'), findsOneWidget);
@@ -542,11 +560,17 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         'Replacement account commit',
         DeveloperActivityType.commitPushed,
       ),
+      for (var index = 2; index <= 30; index++)
+        activity(
+          'fixture-bob',
+          'Replacement activity $index',
+          DeveloperActivityType.commitPushed,
+        ),
     ]
     ..failActivity = false
     ..failContributions = false;
   final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
-  await tester.ensureVisible(connect);
+  await revealControl(connect);
   await tester.tap(connect);
   await until(
     () => connection.load()?.account?.username == 'fixture-bob',
@@ -578,15 +602,41 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('fixture-alice/demo-workload'), findsNothing);
   await openTab('Activity');
   await until(
-    () => visible('Replacement account commit'),
+    () => loadedActivityTitles().contains('Replacement account commit'),
     'replacement activity',
   );
   expect(
     tester.widget<TextField>(find.byType(TextField)).controller!.text,
     isEmpty,
   );
-  expect(find.text('Synced navigation fix'), findsNothing);
+  expect(loadedActivityTitles(), isNot(contains('Synced navigation fix')));
   expect(find.text('Clear repository filter'), findsNothing);
+
+  // Exercise a full provider page on the routed UI and installed emulator.
+  // Count mounted widgets explicitly, not just those hit-testable on screen.
+  expect(loadedActivityTitles().length, 30);
+  expect(
+    find.byType(ActivityItem, skipOffstage: false).evaluate().length,
+    lessThan(30),
+  );
+  const lastActivity = 'Replacement activity 30';
+  const footer = 'End of loaded activities';
+  expect(find.text(lastActivity, skipOffstage: false), findsNothing);
+  expect(find.text(footer, skipOffstage: false), findsNothing);
+  final requestsBeforeScroll = requests();
+  await revealActivityText(tester, 'Replacement account commit');
+  expect(find.text('Replacement account commit').hitTestable(), findsOneWidget);
+  await revealActivityText(tester, lastActivity);
+  expect(find.text(lastActivity).hitTestable(), findsOneWidget);
+  final lastCard = find.ancestor(
+    of: find.text(lastActivity),
+    matching: find.byType(ActivityItem),
+  );
+  expect(tester.widget<ActivityItem>(lastCard).isLast, isTrue);
+  await revealActivityText(tester, footer);
+  expect(find.text(footer).hitTestable(), findsOneWidget);
+  expect(find.text('End of sample feed'), findsNothing);
+  expect(requests(), requestsBeforeScroll);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox.shrink());
 }

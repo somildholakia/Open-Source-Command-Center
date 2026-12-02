@@ -142,81 +142,92 @@ class _ActivityPageState extends State<ActivityPage> {
                 : state.activities
                       .where(scope.includes)
                       .toList(growable: false);
+            final body = _buildBody(context, state, loaded, scope: scope);
             return ResponsiveContainer(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (scope == null)
-                      const CartoonPageBanner(
-                        eyebrow: 'Your journey',
-                        title: 'Every commit tells a story',
-                        subtitle: 'Pick up where your open-source adventure left off.',
-                        icon: Icons.rocket_launch_rounded,
-                        accent: Color(0xFF008F86),
-                      )
-                    else
-                      StatusMessageCard(
-                        icon: Icons.folder_open_rounded,
-                        message:
-                            'Showing loaded activity for ${scope.repository}.',
-                        actionLabel: 'Clear repository filter',
-                        onAction: _clearRepository,
-                      ),
-                    AppSpacing.vSpaceLg,
-                    ActivityHeader(
-                      source: _source(state),
-                      selected: _filter,
-                      onChanged: loaded.isNotEmpty && state.isConnected
-                          ? (filter) => setState(() => _filter = filter)
-                          : null,
-                    ),
-                    if (state.isConnected && loaded.isNotEmpty) ...[
-                      AppSpacing.vSpaceSm,
-                      TextField(
-                        controller: _searchController,
-                        maxLength: 100,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          labelText: 'Search loaded activities',
-                          hintText: 'Title, repository, or number',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          suffixIcon: _query.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear activity search',
-                                  onPressed: () {
-                                    _searchController.clear();
-                                    setState(() => _query = '');
-                                  },
-                                  icon: const Icon(Icons.clear_rounded),
-                                ),
-                          counterText: '',
+              child: CustomScrollView(
+                key: const ValueKey('activity-feed-viewport'),
+                semanticChildCount: body.eventCount,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (scope == null)
+                          const CartoonPageBanner(
+                            eyebrow: 'Your journey',
+                            title: 'Every commit tells a story',
+                            subtitle: 'Pick up where your open-source adventure left off.',
+                            icon: Icons.rocket_launch_rounded,
+                            accent: Color(0xFF008F86),
+                          )
+                        else
+                          StatusMessageCard(
+                            icon: Icons.folder_open_rounded,
+                            message:
+                                'Showing loaded activity for ${scope.repository}.',
+                            actionLabel: 'Clear repository filter',
+                            onAction: _clearRepository,
+                          ),
+                        AppSpacing.vSpaceLg,
+                        ActivityHeader(
+                          source: _source(state),
+                          selected: _filter,
+                          onChanged: loaded.isNotEmpty && state.isConnected
+                              ? (filter) => setState(() => _filter = filter)
+                              : null,
                         ),
-                        onChanged: (query) => setState(() => _query = query),
-                      ),
-                    ],
-                    AppSpacing.vSpaceLg,
-                    if (state.isConnected && state.isActivitySaved) ...[
-                      StatusMessageCard(
-                        icon: Icons.cloud_off_rounded,
-                        message: state.activityFailure == null
-                            ? 'Showing saved activity while checking for updates.'
-                            : '${failureMessage(state.activityFailure!)} Showing saved activity.',
-                        isError: state.activityFailure != null,
-                        actionLabel: state.isBusy
-                            ? null
-                            : state.activityFailure == null
-                            ? 'Refresh'
-                            : 'Retry',
-                        onAction: state.isBusy ? null : () => _refresh(context),
-                      ),
-                      AppSpacing.vSpaceMd,
-                    ],
-                    ..._buildBody(context, state, loaded, scope: scope),
-                    AppSpacing.vSpaceXl,
-                  ],
-                ),
+                        if (state.isConnected && loaded.isNotEmpty) ...[
+                          AppSpacing.vSpaceSm,
+                          TextField(
+                            controller: _searchController,
+                            maxLength: 100,
+                            textInputAction: TextInputAction.search,
+                            decoration: InputDecoration(
+                              labelText: 'Search loaded activities',
+                              hintText: 'Title, repository, or number',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              suffixIcon: _query.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear activity search',
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _query = '');
+                                      },
+                                      icon: const Icon(Icons.clear_rounded),
+                                    ),
+                              counterText: '',
+                            ),
+                            onChanged: (query) =>
+                                setState(() => _query = query),
+                          ),
+                        ],
+                        AppSpacing.vSpaceLg,
+                        if (state.isConnected && state.isActivitySaved) ...[
+                          StatusMessageCard(
+                            icon: Icons.cloud_off_rounded,
+                            message: state.activityFailure == null
+                                ? 'Showing saved activity while checking for updates.'
+                                : '${failureMessage(state.activityFailure!)} Showing saved activity.',
+                            isError: state.activityFailure != null,
+                            actionLabel: state.isBusy
+                                ? null
+                                : state.activityFailure == null
+                                ? 'Refresh'
+                                : 'Retry',
+                            onAction: state.isBusy
+                                ? null
+                                : () => _refresh(context),
+                          ),
+                          AppSpacing.vSpaceMd,
+                        ],
+                        ...body.details,
+                      ],
+                    ),
+                  ),
+                  ?body.timeline,
+                  SliverToBoxAdapter(child: AppSpacing.vSpaceXl),
+                ],
               ),
             );
           },
@@ -231,7 +242,7 @@ class _ActivityPageState extends State<ActivityPage> {
     );
   }
 
-  List<Widget> _buildBody(
+  _ActivityContent _buildBody(
     BuildContext context,
     IntegrationState state,
     List<DeveloperActivity> loaded, {
@@ -244,46 +255,54 @@ class _ActivityPageState extends State<ActivityPage> {
     // Connected: first load, failure with nothing cached, empty, or data.
     if (!state.hasActivitySnapshot &&
         (state.isBusy || state.activityFailure == null)) {
-      return const [
-        StatusMessageCard(
-          icon: Icons.stream_rounded,
-          message: 'Loading recent GitHub activity…',
-        ),
-      ];
+      return const _ActivityContent(
+        details: [
+          StatusMessageCard(
+            icon: Icons.stream_rounded,
+            message: 'Loading recent GitHub activity…',
+          ),
+        ],
+      );
     }
 
     if (!state.hasActivitySnapshot && state.activityFailure != null) {
-      return [
-        StatusMessageCard(
-          icon: Icons.error_outline_rounded,
-          message: failureMessage(state.activityFailure!),
-          isError: true,
-          actionLabel: 'Retry',
-          onAction: () => _refresh(context),
-        ),
-      ];
+      return _ActivityContent(
+        details: [
+          StatusMessageCard(
+            icon: Icons.error_outline_rounded,
+            message: failureMessage(state.activityFailure!),
+            isError: true,
+            actionLabel: 'Retry',
+            onAction: () => _refresh(context),
+          ),
+        ],
+      );
     }
 
     if (loaded.isEmpty) {
       if (scope != null) {
-        return const [
+        return const _ActivityContent(
+          details: [
+            StatusMessageCard(
+              icon: Icons.inbox_rounded,
+              message:
+                  'No loaded public activity for this repository. '
+                  'Only events from your recent activity sync are shown.',
+            ),
+          ],
+        );
+      }
+      return _ActivityContent(
+        details: [
           StatusMessageCard(
             icon: Icons.inbox_rounded,
-            message:
-                'No loaded public activity for this repository. '
-                'Only events from your recent activity sync are shown.',
+            message: state.isActivitySaved
+                ? 'No public activity was present at the last successful sync.'
+                : 'No recent public activity found. GitHub may still be '
+                      'processing your latest events.',
           ),
-        ];
-      }
-      return [
-        StatusMessageCard(
-          icon: Icons.inbox_rounded,
-          message: state.isActivitySaved
-              ? 'No public activity was present at the last successful sync.'
-              : 'No recent public activity found. GitHub may still be '
-                    'processing your latest events.',
-        ),
-      ];
+        ],
+      );
     }
 
     final terms = _query
@@ -312,58 +331,80 @@ class _ActivityPageState extends State<ActivityPage> {
         .toList(growable: false);
 
     if (items.isEmpty) {
-      return [
-        StatusMessageCard(
-          icon: Icons.filter_alt_off_rounded,
-          message: terms.isEmpty
-              ? 'No ${_filter.label} activity in your recent events. Try another filter.'
-              : 'No loaded activities match your search and filters.',
-          actionLabel: scope == null
-              ? 'Reset activity filters'
-              : 'Reset search and type',
-          onAction: _resetFilters,
-        ),
-      ];
+      return _ActivityContent(
+        details: [
+          StatusMessageCard(
+            icon: Icons.filter_alt_off_rounded,
+            message: terms.isEmpty
+                ? 'No ${_filter.label} activity in your recent events. Try another filter.'
+                : 'No loaded activities match your search and filters.',
+            actionLabel: scope == null
+                ? 'Reset activity filters'
+                : 'Reset search and type',
+            onAction: _resetFilters,
+          ),
+        ],
+      );
     }
 
-    return [
-      Semantics(
-        liveRegion: true,
-        child: Text(
-          '${items.length} of ${loaded.length} loaded '
-          '${loaded.length == 1 ? 'activity' : 'activities'}',
-          style: AppTypography.bodySmall,
+    return _ActivityContent(
+      details: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            '${items.length} of ${loaded.length} loaded '
+            '${loaded.length == 1 ? 'activity' : 'activities'}',
+            style: AppTypography.bodySmall,
+          ),
         ),
-      ),
-      AppSpacing.vSpaceMd,
-      if (scope == null) ...[
-        const ActivityMilestonesCard(),
-        AppSpacing.vSpaceLg,
+        AppSpacing.vSpaceMd,
+        if (scope == null) ...[
+          const ActivityMilestonesCard(),
+          AppSpacing.vSpaceLg,
+        ],
       ],
-      ActivityTimeline(items: items),
-    ];
+      timeline: ActivityTimeline(items: items),
+      eventCount: items.length,
+    );
   }
 
-  List<Widget> _buildDisconnected(
+  _ActivityContent _buildDisconnected(
     BuildContext context,
     IntegrationState state,
   ) {
     if (state.phase == IntegrationPhase.connecting) {
-      return const [GitHubAuthorizationPromptCard()];
+      return const _ActivityContent(details: [GitHubAuthorizationPromptCard()]);
     }
 
-    return [
-      const GithubConnectCallout(
-        title: 'CONNECT GITHUB',
-        message:
-            'Link your account to turn this preview into your real '
-            'contribution timeline.',
-        icon: Icons.timeline_rounded,
-      ),
-      AppSpacing.vSpaceMd,
-      const SampleDataBanner(),
-      AppSpacing.vSpaceMd,
-      const ActivityTimelinePlaceholder(),
-    ];
+    return _ActivityContent(
+      details: [
+        const GithubConnectCallout(
+          title: 'CONNECT GITHUB',
+          message:
+              'Link your account to turn this preview into your real '
+              'contribution timeline.',
+          icon: Icons.timeline_rounded,
+        ),
+        AppSpacing.vSpaceMd,
+        const SampleDataBanner(),
+        AppSpacing.vSpaceMd,
+      ],
+      timeline: const ActivityTimelinePlaceholder(),
+      eventCount: ActivityTimelinePlaceholder.sampleActivities.length,
+    );
   }
+}
+
+/// Static controls keep their normal box layout while the event rows live in
+/// the same scroll viewport as a separately lazy sliver.
+class _ActivityContent {
+  const _ActivityContent({
+    required this.details,
+    this.timeline,
+    this.eventCount = 0,
+  });
+
+  final List<Widget> details;
+  final Widget? timeline;
+  final int eventCount;
 }

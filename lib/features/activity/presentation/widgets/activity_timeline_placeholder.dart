@@ -4,7 +4,7 @@ import 'activity_item.dart';
 import 'activity_timeline.dart';
 import 'activity_type_badge.dart';
 
-/// Sample timeline shown while no provider is connected.
+/// Sample sliver shown while no provider is connected.
 ///
 /// Phase 2: this is **sample data** and is always rendered below an explicit
 /// "sample data" notice — never presented as the developer's real GitHub
@@ -14,7 +14,7 @@ class ActivityTimelinePlaceholder extends StatelessWidget {
   const ActivityTimelinePlaceholder({super.key});
 
   /// Sample activity items demonstrating varied event types.
-  static final List<ActivityItemData> sampleActivities = [
+  static const List<ActivityItemData> sampleActivities = [
     ActivityItemData(
       type: ActivityType.pullRequestMerged,
       title: 'Add responsive dashboard layout',

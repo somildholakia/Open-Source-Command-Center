@@ -1,127 +1,140 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline_placeholder.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_item.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline_placeholder.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_type_badge.dart';
+
+import '../../../../support/activity_feed_test_helpers.dart';
+
+const sampleScreen = MaterialApp(
+  home: Scaffold(
+    body: CustomScrollView(
+      key: ValueKey('activity-feed-viewport'),
+      slivers: [ActivityTimelinePlaceholder()],
+    ),
+  ),
+);
 
 void main() {
   group('ActivityTimelinePlaceholder', () {
-    testWidgets('renders multiple activity items', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
+    final sample = ActivityTimelinePlaceholder.sampleActivities;
 
-      // Should render 10 mock activities
-      expect(find.byType(ActivityItem), findsNWidgets(10));
+    testWidgets('lazily mounts the ten sample cards at 320dp and 200% text', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(sampleScreen);
+
+      expect(sample, hasLength(10));
+      final first = find.byType(ActivityItem).first;
+      expect(
+        find.byType(ActivityItem, skipOffstage: false).evaluate().length,
+        inInclusiveRange(1, 9),
+      );
+      expect(tester.widget<ActivityItem>(first).isFirst, isTrue);
+      expect(find.text(sample.last.title, skipOffstage: false), findsNothing);
+      await revealActivityText(tester, sample.last.title);
+      expect(find.text(sample.last.title).hitTestable(), findsOneWidget);
+      final last = find.ancestor(
+        of: find.text(sample.last.title),
+        matching: find.byType(ActivityItem),
+      );
+      expect(tester.widget<ActivityItem>(last).isLast, isTrue);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('renders end of timeline indicator', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
-
-      expect(find.text('End of sample feed'), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle_outline_rounded), findsNWidgets(2));
+    testWidgets('shows the sample-specific footer only at the end', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sampleScreen);
+      final footer = find.text('End of sample feed', skipOffstage: false);
+      expect(footer, findsNothing);
+      await revealActivityText(tester, 'End of sample feed');
+      expect(footer.hitTestable(), findsOneWidget);
+      expect(find.text('End of loaded activities'), findsNothing);
     });
 
-    testWidgets('renders varied activity types', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
-
-      // Check for different activity type labels
-      expect(find.text('PR Merged'), findsOneWidget);
-      expect(find.text('Review Request'), findsOneWidget);
-      expect(find.text('Commit'), findsOneWidget);
-      expect(find.text('PR Reviewed'), findsOneWidget);
-      expect(find.text('Issue Comment'), findsOneWidget);
-      expect(find.text('PR Opened'), findsOneWidget);
-      expect(find.text('Issue Opened'), findsOneWidget);
-      expect(find.text('Mention'), findsOneWidget);
-      expect(find.text('Issue Closed'), findsOneWidget);
-      expect(find.text('PR Closed'), findsOneWidget);
+    testWidgets('keeps the original activity types and renders a later type', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sampleScreen);
+      expect(sample.map((item) => item.type.label), [
+        'PR Merged',
+        'Review Request',
+        'Commit',
+        'PR Reviewed',
+        'Issue Comment',
+        'PR Opened',
+        'Issue Opened',
+        'Mention',
+        'Issue Closed',
+        'PR Closed',
+      ]);
+      await revealActivityText(tester, 'Mention');
+      expect(find.text('Mention').hitTestable(), findsOneWidget);
     });
 
     testWidgets('renders activity titles', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
-
-      // Check for some of the mock activity titles
-      expect(find.text('Add responsive dashboard layout'), findsOneWidget);
-      expect(
-        find.text('feat: add activity timeline component'),
-        findsOneWidget,
-      );
+      await tester.pumpWidget(sampleScreen);
+      for (final text in [
+        'Add responsive dashboard layout',
+        'feat: add activity timeline component',
+      ]) {
+        await revealActivityText(tester, text);
+        expect(find.text(text).hitTestable(), findsOneWidget);
+      }
     });
 
     testWidgets('renders repository names', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
-
-      // Check for repository names
-      expect(find.text('flutter/flutter'), findsOneWidget);
-      expect(find.text('firebase/flutterfire'), findsOneWidget);
-      expect(find.text('developer/command-center'), findsOneWidget);
+      await tester.pumpWidget(sampleScreen);
+      for (final text in [
+        'flutter/flutter',
+        'firebase/flutterfire',
+        'developer/command-center',
+      ]) {
+        await revealActivityText(tester, text);
+        expect(find.text(text).hitTestable(), findsOneWidget);
+      }
     });
 
     testWidgets('renders "2 hours ago" timestamp', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
-      );
-
-      // "2 hours ago" appears at least once
-      expect(find.text('2 hours ago'), findsWidgets);
+      await tester.pumpWidget(sampleScreen);
+      expect(find.text('2 hours ago').hitTestable(), findsOneWidget);
     });
 
-    testWidgets('renders "Yesterday" timestamp', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
+    testWidgets('renders "Yesterday" timestamps when scrolled into view', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sampleScreen);
+      expect(
+        sample.where((item) => item.timestamp == 'Yesterday'),
+        hasLength(2),
       );
-
-      // "Yesterday" appears twice in the mock data
-      expect(find.text('Yesterday'), findsNWidgets(2));
+      await revealActivityText(
+        tester,
+        sample.firstWhere((item) => item.timestamp == 'Yesterday').title,
+      );
+      expect(find.text('Yesterday').hitTestable(), findsWidgets);
     });
 
-    testWidgets('renders "2 days ago" timestamp', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: ActivityTimelinePlaceholder()),
-          ),
-        ),
+    testWidgets('renders older timestamps when scrolled into view', (
+      tester,
+    ) async {
+      await tester.pumpWidget(sampleScreen);
+      expect(
+        sample.where((item) => item.timestamp == '2 days ago'),
+        hasLength(2),
       );
-
-      expect(find.text('2 days ago'), findsNWidgets(2));
+      await revealActivityText(
+        tester,
+        sample.firstWhere((item) => item.timestamp == '2 days ago').title,
+      );
+      expect(find.text('2 days ago').hitTestable(), findsWidgets);
     });
   });
 }

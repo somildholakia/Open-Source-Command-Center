@@ -8,6 +8,7 @@ import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
+import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/offline_account_scenario.dart';
 
@@ -63,6 +64,12 @@ void main() {
           find.widgetWithText(FilledButton, 'Connect GitHub'),
           findsNothing,
         );
+        if (path == 'activity') {
+          final end = find.text('End of sample feed', skipOffstage: false);
+          expect(end, findsNothing);
+          await revealActivityText(tester, 'End of sample feed');
+          expect(end.hitTestable(), findsOneWidget);
+        }
       }
 
       final settings = find.text('Settings');

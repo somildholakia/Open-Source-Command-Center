@@ -29,7 +29,9 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 
 - Prefer native Flutter widgets and vector/cartoon painting over a real-time 3D engine.
 - Avoid adding large image/font/animation packages unless a measured need exists.
-- Use lazy lists for long timelines/repositories and bounded caches for derived data.
+- Use lazy lists for long timelines/repositories and bounded caches for derived
+  data. Activity builds rows as they approach a single scroll viewport; scrolling
+  the 30-item provider page never fetches additional data.
 - Keep BLoC rebuilds scoped with `buildWhen`/selectors; do not recalculate contribution history in every build.
 - No background timers or polling. A signed-in app with an existing GitHub
   connection may try one foreground recovery after a network-only failure. A
