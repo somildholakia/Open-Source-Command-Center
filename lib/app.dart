@@ -9,6 +9,7 @@ import 'core/theme/theme_preference.dart';
 import 'features/auth/presentation/bloc/auth.dart';
 import 'domain/domain.dart';
 import 'features/integrations/presentation/bloc/integration_bloc.dart';
+import 'features/integrations/presentation/widgets/github_foreground_sync.dart';
 import 'features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'services/firebase/auth_service.dart';
 import 'services/firebase/firebase_service.dart';
@@ -145,20 +146,22 @@ class _AppState extends State<App> {
 
             intelligenceBloc.add(_intelligenceSourceOf(state));
           },
-          child: ValueListenableBuilder<ThemeMode>(
-            valueListenable: ThemePreference.notifier,
-            builder: (context, themeMode, _) {
-              return MaterialApp.router(
-                title: 'Open Source Command Center',
-                debugShowCheckedModeBanner: false,
-                theme: AppTheme.lightTheme,
-                darkTheme: AppTheme.darkTheme,
-                themeMode: themeMode,
-                routerConfig: _router,
-                builder: (context, child) =>
-                    _ThemeSyncWidget(child: child ?? const SizedBox.shrink()),
-              );
-            },
+          child: GitHubForegroundSync(
+            child: ValueListenableBuilder<ThemeMode>(
+              valueListenable: ThemePreference.notifier,
+              builder: (context, themeMode, _) {
+                return MaterialApp.router(
+                  title: 'Open Source Command Center',
+                  debugShowCheckedModeBanner: false,
+                  theme: AppTheme.lightTheme,
+                  darkTheme: AppTheme.darkTheme,
+                  themeMode: themeMode,
+                  routerConfig: _router,
+                  builder: (context, child) =>
+                      _ThemeSyncWidget(child: child ?? const SizedBox.shrink()),
+                );
+              },
+            ),
           ),
         ),
       ),

@@ -12,6 +12,7 @@ import 'package:opensource_command_center/services/firebase/firebase_service.dar
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/app_lifecycle_cycle.dart';
 import 'support/fake_developer_provider.dart';
 
 void main() {
@@ -116,6 +117,9 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Connect GitHub'), findsNothing);
     }
 
+    await simulateForegroundReturn(tester);
+    expect(provider.fetchProfileCalls, 0);
+
     // Simulate accidental requests from a stale widget without allowing the
     // production GitHub provider (or its persisted record) to be touched.
     integration
@@ -124,6 +128,7 @@ void main() {
       ..add(const IntegrationAuthorizationResumeRequested())
       ..add(const IntegrationCancelConnectRequested())
       ..add(const IntegrationDataRefreshRequested())
+      ..add(const IntegrationForegroundResumeRequested())
       ..add(const IntegrationDisconnectRequested())
       ..add(const IntegrationResetRequested());
     await tester.pumpAndSettle();
@@ -141,6 +146,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Preview app (local demo)'), findsOneWidget);
     expect(integration.state.phase, IntegrationPhase.unknown);
+    await simulateForegroundReturn(tester);
+    expect(provider.fetchProfileCalls, 0);
     expect(store.load()?.account?.username, 'private-user');
     final saved = await snapshots.read(
       accountId: 'github:private-user',

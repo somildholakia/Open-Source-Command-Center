@@ -19,6 +19,7 @@ import 'package:opensource_command_center/services/connection/connection_store.d
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_lifecycle_cycle.dart';
 import 'fake_developer_provider.dart';
 
 class _FixtureAuth extends AuthService {
@@ -40,6 +41,7 @@ class _FixtureGitHub extends FakeDeveloperProvider {
 
   bool failActivity = false;
   bool failContributions = false;
+  ProviderFailure? contributionFailure;
 
   @override
   Future<List<DeveloperActivity>> fetchActivity({int limit = 30}) async {
@@ -52,6 +54,10 @@ class _FixtureGitHub extends FakeDeveloperProvider {
 
   @override
   Future<ContributionSummary> fetchContributions() async {
+    if (contributionFailure case final failure?) {
+      fetchContributionsCalls++;
+      throw failure;
+    }
     if (failContributions) throw const NetworkUnavailable();
     return super.fetchContributions();
   }
@@ -392,6 +398,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'manual refresh in flight',
   );
   expect(tester.widget<IconButton>(inProgress).onPressed, isNull);
+  await simulateForegroundReturn(tester);
   expect(requests(), [for (final count in previousRequests) count + 1]);
   expect(find.text('Synced navigation fix'), findsOneWidget);
   expect(find.text('Clear repository filter'), findsOneWidget);
@@ -404,6 +411,27 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.text('Synced navigation fix'), findsOneWidget);
   expect(find.text('Clear repository filter'), findsOneWidget);
+
+  // An overlay may briefly report inactive. Only a full background return
+  // gets one automatic attempt, and it may fail without replacing the feed.
+  expect(currentIntegration().canRetryNetworkOnResume, isTrue);
+  final beforeForeground = requests();
+  await simulateForegroundReturn(tester, backgrounded: false);
+  expect(requests(), beforeForeground);
+  await simulateForegroundReturn(tester);
+  await until(
+    () =>
+        requests()[2] == beforeForeground[2] + 1 &&
+        !currentIntegration().isBusy &&
+        visible('Saved feed'),
+    'one foreground retry while still offline',
+  );
+  expect(requests(), [for (final count in beforeForeground) count + 1]);
+  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+  final afterForeground = requests();
+  await simulateForegroundReturn(tester);
+  expect(requests(), afterForeground);
 
   github
     ..dataFailure = null
@@ -424,13 +452,67 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => visible('Synced feed') && visible('Recovered scoped event'),
     'manual sync success without leaving Activity',
   );
-  expect(requests(), [for (final count in previousRequests) count + 2]);
+  expect(requests(), [for (final count in afterForeground) count + 1]);
   expect(find.text('Synced navigation fix'), findsNothing);
   expect(find.text('Another repository refreshed'), findsNothing);
   expect(find.text('Clear repository filter'), findsOneWidget);
 
-  await openTab('Home');
+  // A complete sync re-arms the budget, but returning while fresh is a no-op.
   expect(currentIntegration().isStale, isFalse);
+  final afterManualRecovery = requests();
+  await simulateForegroundReturn(tester);
+  expect(requests(), afterManualRecovery);
+
+  github.failActivity = true;
+  await tester.tap(refresh);
+  await until(
+    () =>
+        currentIntegration().canRetryNetworkOnResume &&
+        !currentIntegration().isBusy &&
+        visible('Saved feed'),
+    'network-only failure in a new outage',
+  );
+  final beforeRecovery = requests();
+  github
+    ..failActivity = false
+    ..activities = [
+      activity(
+        'fixture-alice',
+        'Foreground recovery event',
+        DeveloperActivityType.issueOpened,
+      ),
+    ];
+  await simulateForegroundReturn(tester);
+  await until(
+    () => visible('Synced feed') && visible('Foreground recovery event'),
+    'successful foreground retry in the same scoped route',
+  );
+  expect(requests(), [for (final count in beforeRecovery) count + 1]);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+  expect(find.text('Recovered scoped event'), findsNothing);
+
+  // Activity supplies the primary NetworkUnavailable error, but the rate
+  // limit from the later contribution endpoint must veto automatic retry.
+  github
+    ..failActivity = true
+    ..contributionFailure = const RateLimited();
+  await tester.tap(refresh);
+  await until(
+    () => visible('Saved feed') && !currentIntegration().isBusy,
+    'mixed network and rate-limit failure',
+  );
+  expect(currentIntegration().failure, isA<NetworkUnavailable>());
+  expect(currentIntegration().canRetryNetworkOnResume, isFalse);
+  final beforeMixed = requests();
+  await simulateForegroundReturn(tester);
+  expect(requests(), beforeMixed);
+  expect(find.text('Foreground recovery event'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+  github
+    ..failActivity = false
+    ..contributionFailure = null;
+
+  await openTab('Home');
   expect(syncOn(DashboardPage), findsOneWidget);
   await openTab('Profile');
   final disconnect = find.text('Disconnect');

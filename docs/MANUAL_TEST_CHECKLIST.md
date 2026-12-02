@@ -114,8 +114,10 @@ plugin with synthetic Firebase and GitHub adapters: restore while the provider
 fails, relaunch, filter saved calendar periods without an extra provider request,
 check repository workload and Activity each keep their own saved/synced
 status, search saved Activity by title and repository without a request,
-manually retry, disconnect, and reconnect as a replacement
-identity. The adapters are test-only and never contact either provider. This is
+manually retry, simulate Flutter background/foreground events, then disconnect
+and reconnect as a replacement identity. It verifies exactly one network-only
+foreground retry without touching rate-limited or mixed failures. The
+adapters are test-only and never contact either provider. This is
 not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
 ## GitHub and local-first data
@@ -141,6 +143,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Re-enable networking, wait for it to connect, and tap refresh again without
   leaving the screen. Confirm the feed shows current data and any repository
   filter stays active.
+- [ ] With a signed-in, connected session, cause a network-only refresh
+  failure. Restore networking while the app is in the background, then return
+  and verify one recovery attempt without leaving Activity. During a separate
+  outage, confirm repeated returns do not poll and manual refresh stays usable.
+  Opening and closing a transient overlay while the app remains visible must
+  not count as a background return. Do not expect this in local preview or
+  after rate-limit, authorization, or mixed failures.
 - [ ] Restart while offline and confirm cached data can be restored.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.

@@ -31,7 +31,11 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Avoid adding large image/font/animation packages unless a measured need exists.
 - Use lazy lists for long timelines/repositories and bounded caches for derived data.
 - Keep BLoC rebuilds scoped with `buildWhen`/selectors; do not recalculate contribution history in every build.
-- Add no unbounded polling. Sync on explicit refresh, app resume where appropriate, and user-authorized intervals.
+- No background timers or polling. A signed-in app with an existing GitHub
+  connection may try one foreground recovery after a network-only failure. A
+  complete sync re-arms this recovery; repeated returns during the same outage,
+  mixed/rate-limit failures, and local preview do not retry. Explicit refresh
+  stays available.
 - Keep animations short and avoid shader-heavy effects on low-end devices.
 - Measure startup, frame jank, memory and scroll performance on a modest Android device before calling performance work complete.
 
