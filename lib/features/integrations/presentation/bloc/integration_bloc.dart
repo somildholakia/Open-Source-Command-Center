@@ -125,6 +125,9 @@ class IntegrationState extends Equatable {
   /// datasets can fail independently without making this calendar stale.
   final bool isContributionSaved;
 
+  /// The displayed repository list is from an older successful sync.
+  final bool isRepositorySaved;
+
   const IntegrationState({
     this.phase = IntegrationPhase.unknown,
     this.prompt,
@@ -138,6 +141,7 @@ class IntegrationState extends Equatable {
     this.failure,
     this.isStale = false,
     this.isContributionSaved = false,
+    this.isRepositorySaved = false,
   });
 
   bool get isConnected => phase == IntegrationPhase.connected;
@@ -160,6 +164,7 @@ class IntegrationState extends Equatable {
     bool clearFailure = false,
     bool? isStale,
     bool? isContributionSaved,
+    bool? isRepositorySaved,
   }) {
     return IntegrationState(
       phase: phase ?? this.phase,
@@ -176,6 +181,7 @@ class IntegrationState extends Equatable {
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
       isContributionSaved: isContributionSaved ?? this.isContributionSaved,
+      isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
     );
   }
 
@@ -193,6 +199,7 @@ class IntegrationState extends Equatable {
     failure,
     isStale,
     isContributionSaved,
+    isRepositorySaved,
   ];
 }
 
@@ -429,6 +436,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
             contributions: contributions,
             isStale: true,
             isContributionSaved: contributions != null,
+            isRepositorySaved: repositories != null,
           ),
         );
       }
@@ -958,6 +966,9 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRefreshing: false,
         failure: failure,
         isStale: failure != null,
+        isRepositorySaved:
+            repositories is! List<Repository> &&
+            (state.repositories.isNotEmpty || state.isRepositorySaved),
         isContributionSaved:
             contributions is! ContributionSummary &&
             state.contributions != null,

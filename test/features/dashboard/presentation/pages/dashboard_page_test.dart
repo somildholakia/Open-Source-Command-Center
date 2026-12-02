@@ -10,7 +10,7 @@ import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
-import 'package:opensource_command_center/features/dashboard/presentation/widgets/attention_feed_placeholder.dart';
+import 'package:opensource_command_center/features/dashboard/presentation/widgets/repository_workload_section.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/github_connect_hero_card.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/stats_overview_grid.dart';
@@ -133,8 +133,8 @@ void main() {
       expect(find.text('REPOSITORIES'), findsNothing);
 
       // No fake attention status is shown before GitHub is connected.
-      expect(find.byType(AttentionFeedPlaceholder), findsOneWidget);
-      expect(find.text('INBOX & CI STATUS'), findsNothing);
+      expect(find.byType(RepositoryWorkloadSection), findsOneWidget);
+      expect(find.text('Repository workload'), findsNothing);
       expect(find.text('All queues clear'), findsNothing);
     });
 
@@ -223,8 +223,11 @@ void main() {
       // Connected banner replaces the connect CTA.
       expect(find.text('@octocat'), findsOneWidget);
       expect(find.text('Connect GitHub Account'), findsNothing);
-      expect(find.text('INBOX & CI STATUS'), findsOneWidget);
-      expect(find.text('NOT SYNCED'), findsOneWidget);
+      expect(find.text('Repository workload'), findsOneWidget);
+      expect(
+        find.textContaining('review requests and CI checks are not synced'),
+        findsOneWidget,
+      );
       expect(find.text('All queues clear'), findsNothing);
 
       // Live telemetry counted from normalized activity.

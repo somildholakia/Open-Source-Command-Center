@@ -41,7 +41,8 @@ class Repository extends Equatable {
   /// Fork count. Null when unavailable.
   final int? forks;
 
-  /// Open issue count. Null when unavailable.
+  /// Provider-reported open work count. GitHub includes pull requests.
+  /// Null when not reported.
   final int? openIssues;
 
   /// Last updated timestamp. Null when unavailable.

@@ -8,7 +8,7 @@ import '../../../../core/widgets/cartoon_welcome_banner.dart';
 import '../../../../core/widgets/sample_data_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/widgets/cached_data_notice.dart';
-import '../widgets/attention_feed_placeholder.dart';
+import '../widgets/repository_workload_section.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_activity_summary.dart';
 import '../widgets/dashboard_repositories_section.dart';
@@ -80,8 +80,8 @@ class DashboardPage extends StatelessWidget {
                 const DashboardRepositoriesSection(),
                 AppSpacing.vSpaceLg,
 
-                // Needs Attention Live Stream Queue
-                const AttentionFeedPlaceholder(),
+                // Loaded-repository issue and pull-request counts.
+                const RepositoryWorkloadSection(),
                 AppSpacing.vSpaceXl,
               ],
             ),

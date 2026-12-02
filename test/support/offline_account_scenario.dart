@@ -25,8 +25,11 @@ class _FixtureAuth extends AuthService {
 }
 
 class _FixtureGitHub extends FakeDeveloperProvider {
-  _FixtureGitHub({required super.profile, required super.contributions})
-    : super(connected: true);
+  _FixtureGitHub({
+    required super.profile,
+    required super.contributions,
+    required super.repositories,
+  }) : super(connected: true);
 
   bool failActivity = false;
 
@@ -78,9 +81,28 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     payload: ProviderSnapshotCodec.encodeContributions(calendar(17)),
     schemaVersion: 1,
   );
+  Repository repo(String owner, int count) => Repository(
+    id: owner,
+    name: 'demo-workload',
+    fullName: '$owner/demo-workload',
+    owner: owner,
+    url: '',
+    openIssues: count,
+  );
+  await cache.write(
+    accountId: 'github:fixture-alice',
+    namespace: 'repositories',
+    payload: {
+      'items': ProviderSnapshotCodec.encodeRepositories([
+        repo('fixture-alice', 8),
+      ]),
+    },
+    schemaVersion: 1,
+  );
   final github = _FixtureGitHub(
     profile: profile('fixture-alice'),
     contributions: calendar(23),
+    repositories: [repo('fixture-alice', 12)],
   )..dataFailure = const NetworkUnavailable();
 
   Future<void> until(bool Function() ready, String description) async {
@@ -128,6 +150,11 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   }
 
   await launch();
+  await until(
+    () => visible('8 open issues and pull requests'),
+    'saved workload',
+  );
+  expect(find.text('Saved repository data'), findsOneWidget);
   await openTab('Contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),
@@ -167,6 +194,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.text('SAVED'), findsNothing);
 
+  await openTab('Home');
+  await until(
+    () => visible('12 open issues and pull requests'),
+    'fresh workload',
+  );
+  expect(find.text('Saved repository data'), findsNothing);
+
   await openTab('Profile');
   final disconnect = find.text('Disconnect');
   await tester.ensureVisible(disconnect);
@@ -188,6 +222,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   github
     ..profile = profile('fixture-bob')
     ..contributions = calendar(31)
+    ..repositories = [repo('fixture-bob', 3)]
     ..failActivity = false;
   final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
   await tester.ensureVisible(connect);
@@ -212,6 +247,14 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         ?.username,
     'fixture-bob',
   );
+  await openTab('Home');
+  await until(
+    () => visible('3 open issues and pull requests'),
+    'replacement workload',
+  );
+  expect(find.text('8 open issues and pull requests'), findsNothing);
+  expect(find.text('12 open issues and pull requests'), findsNothing);
+  expect(find.text('fixture-alice/demo-workload'), findsNothing);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox.shrink());
 }

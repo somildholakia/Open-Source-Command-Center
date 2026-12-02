@@ -13,6 +13,7 @@ on:
       - improve/offline-account-acceptance
       - improve/accessible-navigation
       - improve/airplane-mode-startup
+      - improve/contribution-periods
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
