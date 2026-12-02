@@ -50,12 +50,15 @@ class ContributionsOverview extends StatelessWidget {
 
   /// Derives honest aggregate stats from a provider contribution summary.
   ///
-  /// No deltas or trends are shown: the provider gives a single window (the
-  /// last year), so "+3 this week" style copy cannot be computed truthfully.
+  /// These aggregate cards are independent of the dated weekly comparison.
   static List<ContributionStatData> statsFromSummary(
     ContributionSummary summary,
   ) {
-    final counts = summary.dailyCounts.values;
+    final counts = summary.dailyCounts.entries
+        .where(
+          (entry) => isValidContributionDate(entry.key) && entry.value >= 0,
+        )
+        .map((entry) => entry.value);
     final activeDays = counts.where((count) => count > 0).length;
     final bestDay = counts.isEmpty ? 0 : counts.reduce(math.max);
     final average = activeDays == 0 ? 0.0 : summary.total / activeDays;

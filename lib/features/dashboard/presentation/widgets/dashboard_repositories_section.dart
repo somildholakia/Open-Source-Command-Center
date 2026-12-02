@@ -5,7 +5,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
-import '../../../repositories/presentation/widgets/repository_list.dart';
+import '../../../repositories/presentation/widgets/repository_explorer.dart';
 
 /// Dashboard section listing the developer's most recently updated
 /// repositories from the connected provider.
@@ -24,6 +24,8 @@ class DashboardRepositoriesSection extends StatelessWidget {
       buildWhen: (previous, current) =>
           previous.phase != current.phase ||
           previous.repositories != current.repositories ||
+          previous.connection?.account?.username !=
+              current.connection?.account?.username ||
           previous.isLoadingData != current.isLoadingData ||
           previous.failure != current.failure,
       builder: (context, state) {
@@ -114,7 +116,10 @@ class DashboardRepositoriesSection extends StatelessWidget {
       );
     }
 
-    return RepositoryList(repositories: state.repositories, maxItems: 3);
+    return RepositoryExplorer(
+      key: ValueKey(state.connection?.account?.username),
+      repositories: state.repositories,
+    );
   }
 }
 
