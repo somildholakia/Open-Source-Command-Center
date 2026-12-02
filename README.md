@@ -2,6 +2,13 @@
 
 A mobile-first Flutter app that turns open-source contribution into a personal developer adventure. Track GitHub activity, explore contribution history, and build momentum with locally calculated XP, levels, streaks, achievements, and quests.
 
+The dashboard's repository workload summarizes GitHub's combined open issue
+and pull-request counts for the loaded GitHub page (up to 30 owned repos). It works from
+saved repository snapshots, displays which totals were reported, and opens
+GitHub only when a repository shortcut is tapped. Repositories without a
+reported count are not counted as zero. It does not sync assigned
+tasks, notification inboxes, review requests, or CI checks.
+
 ## Product direction
 
 - **Playful, colorful UI:** original cartoon-inspired visuals, warm accent colors, friendly progression feedback, and responsive layouts.
@@ -16,6 +23,7 @@ A mobile-first Flutter app that turns open-source contribution into a personal d
 - Dark, light, and system appearance modes.
 - GitHub Device Authorization Flow integration.
 - Dashboard, Activity, Contributions, Progress, Profile, and Settings screens.
+- The dashboard previews three recent repositories. Use **Explore loaded repositories** to search by repository, owner, language, or description and sort by recent update, stars, or name. It searches the current GitHub page (up to 30 owned repositories), works with cached data offline, and does not query GitHub on every keystroke.
 - Local progression engine for XP, levels, streaks, achievements, and quests.
 - Responsive Flutter component and theme foundations.
 

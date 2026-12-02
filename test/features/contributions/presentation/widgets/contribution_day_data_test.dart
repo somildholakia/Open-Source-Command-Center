@@ -71,6 +71,21 @@ void main() {
       expect(weeks[1].last.count, 1);
     });
 
+    test('distinguishes missing, observed zero, and future days', () {
+      final weeks = ContributionDayData.weeksFromSummary(
+        const ContributionSummary(
+          dailyCounts: {'2026-10-01': 0, '2026-10-02': 7},
+        ),
+        now: DateTime(2026, 10, 1),
+      );
+      final days = weeks.last;
+      expect(days[2].status, ContributionDayStatus.missing);
+      expect(days[3].status, ContributionDayStatus.observed);
+      expect(days[3].count, 0);
+      expect(days[4].status, ContributionDayStatus.future);
+      expect(days[4].count, 0);
+    });
+
     test('zero-fills future days in the current week', () {
       final now = DateTime(2026, 10, 1); // Thursday
       final weeks = ContributionDayData.weeksFromSummary(

@@ -95,7 +95,11 @@ class _AppState extends State<App> {
             if (state.user.uid == 'local-demo') {
               // The local preview must not load or mutate a real GitHub session.
               _demoSessionActive = true;
+              integration.add(const IntegrationPreviewStarted());
             } else {
+              if (_demoSessionActive) {
+                integration.add(const IntegrationPreviewEnded());
+              }
               _demoSessionActive = false;
               integration.add(const IntegrationStarted());
             }
@@ -103,6 +107,9 @@ class _AppState extends State<App> {
             if (_demoSessionActive || !FirebaseService.instance.isInitialized) {
               // A local preview or unavailable Firebase setup has no Firebase
               // session whose sign-out should erase a stored GitHub connection.
+              if (_demoSessionActive) {
+                integration.add(const IntegrationPreviewEnded());
+              }
               _demoSessionActive = false;
             } else {
               integration.add(const IntegrationResetRequested());
@@ -168,6 +175,7 @@ IntelligenceSourceStatus _intelligenceStatusOf(IntegrationState state) {
       return IntelligenceSourceStatus.expired;
     case IntegrationPhase.error:
       return IntelligenceSourceStatus.failed;
+    case IntegrationPhase.preview:
     case IntegrationPhase.unknown:
     case IntegrationPhase.disconnected:
     case IntegrationPhase.connecting:

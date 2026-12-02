@@ -39,6 +39,7 @@ class ContributionStatCard extends StatelessWidget {
         ),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -58,21 +59,24 @@ class ContributionStatCard extends StatelessWidget {
                 ),
               ),
               if (subtext.isNotEmpty) ...[
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: 1,
-                  ),
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.1),
-                    borderRadius: AppSpacing.borderRadiusXs,
-                  ),
-                  child: Text(
-                    subtext,
-                    style: AppTypography.captionSmall.copyWith(
-                      color: accentColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 9,
+                AppSpacing.hSpaceXs,
+                Flexible(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: 1,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accentColor.withValues(alpha: 0.1),
+                      borderRadius: AppSpacing.borderRadiusXs,
+                    ),
+                    child: Text(
+                      subtext,
+                      style: AppTypography.captionSmall.copyWith(
+                        color: accentColor,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 9,
+                      ),
                     ),
                   ),
                 ),

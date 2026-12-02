@@ -12,7 +12,12 @@ import '../../core/config/app_config.dart';
 /// here so they can degrade gracefully when configuration is missing (for
 /// example, when `google-services.json` has not been provided yet).
 class FirebaseService {
-  FirebaseService._();
+  FirebaseService._() {
+    // Setup can fail before any Firebase-dependent service is listening.
+    // Keep the original failed future for opt-in callers without reporting
+    // an unhandled async error during an unconfigured debug startup.
+    _appCompleter.future.ignore();
+  }
 
   /// Global singleton.
   static final FirebaseService instance = FirebaseService._();

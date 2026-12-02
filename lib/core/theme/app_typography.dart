@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart'
+    show LicenseEntryWithLineBreaks, LicenseRegistry;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart' show rootBundle;
 
 import 'app_colors.dart';
 
@@ -10,7 +12,7 @@ import 'app_colors.dart';
 /// - Premium, game-like developer aesthetic
 /// - Clear visual hierarchy for mobile-first experience
 /// - Accessible font sizes and weights
-/// - Uses Google Fonts for custom typography
+/// - Bundles the existing fonts so first launch works offline
 ///
 /// Font Choices:
 /// - **Display/Headings:** Space Grotesk - Geometric, modern, tech-forward
@@ -47,14 +49,33 @@ class AppTypography {
   /// Popular developer font, great for XP/stats display
   static const String _monospaceFontFamily = 'JetBrains Mono';
 
+  static bool _licensesRegistered = false;
+
+  /// Makes the bundled typeface notices available to Flutter's license UI.
+  static void registerBundledLicenses() {
+    if (_licensesRegistered) return;
+    _licensesRegistered = true;
+    LicenseRegistry.addLicense(() async* {
+      for (final (name, file) in [
+        ('Inter', 'Inter-OFL.txt'),
+        ('JetBrains Mono', 'JetBrainsMono-OFL.txt'),
+        ('Space Grotesk', 'SpaceGrotesk-OFL.txt'),
+      ]) {
+        yield LicenseEntryWithLineBreaks([
+          name,
+        ], await rootBundle.loadString('assets/fonts/$file'));
+      }
+    });
+  }
+
   // ============================================================================
   // DISPLAY STYLES (Hero sections, splash screens)
   // ============================================================================
 
   /// Extra large display text - for splash screen, major hero sections
   /// 64px, Bold, Space Grotesk
-  static TextStyle displayLarge = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle displayLarge = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 64,
     fontWeight: FontWeight.w700,
     height: 1.1,
@@ -63,8 +84,8 @@ class AppTypography {
 
   /// Large display text - for major headings, feature titles
   /// 48px, Bold, Space Grotesk
-  static TextStyle displayMedium = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle displayMedium = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 48,
     fontWeight: FontWeight.w700,
     height: 1.15,
@@ -73,8 +94,8 @@ class AppTypography {
 
   /// Medium display text - for section headers
   /// 36px, Bold, Space Grotesk
-  static TextStyle displaySmall = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle displaySmall = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 36,
     fontWeight: FontWeight.w700,
     height: 1.2,
@@ -87,8 +108,8 @@ class AppTypography {
 
   /// H1 - Main screen titles
   /// 32px, Bold, Space Grotesk
-  static TextStyle headingXLarge = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle headingXLarge = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 32,
     fontWeight: FontWeight.w700,
     height: 1.25,
@@ -97,8 +118,8 @@ class AppTypography {
 
   /// H2 - Section headings
   /// 28px, Bold, Space Grotesk
-  static TextStyle headingLarge = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle headingLarge = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -107,8 +128,8 @@ class AppTypography {
 
   /// H3 - Subsection headings
   /// 24px, SemiBold, Space Grotesk
-  static TextStyle headingMedium = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle headingMedium = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.35,
@@ -117,8 +138,8 @@ class AppTypography {
 
   /// H4 - Card titles, list headers
   /// 20px, SemiBold, Space Grotesk
-  static TextStyle headingSmall = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle headingSmall = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -127,8 +148,8 @@ class AppTypography {
 
   /// H5 - Small headers, emphasized labels
   /// 18px, SemiBold, Space Grotesk
-  static TextStyle headingXSmall = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle headingXSmall = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -141,8 +162,8 @@ class AppTypography {
 
   /// Large title - for modal headers, feature names
   /// 22px, SemiBold, Inter
-  static TextStyle titleLarge = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle titleLarge = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 22,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -151,8 +172,8 @@ class AppTypography {
 
   /// Medium title - for tab labels, list section headers
   /// 18px, SemiBold, Inter
-  static TextStyle titleMedium = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle titleMedium = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -161,8 +182,8 @@ class AppTypography {
 
   /// Small title - for list item titles, card subtitles
   /// 16px, Medium, Inter
-  static TextStyle titleSmall = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle titleSmall = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -175,8 +196,8 @@ class AppTypography {
 
   /// Large body text - for important descriptions
   /// 18px, Regular, Inter
-  static TextStyle bodyLarge = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle bodyLarge = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -185,8 +206,8 @@ class AppTypography {
 
   /// Medium body text - primary body text
   /// 16px, Regular, Inter
-  static TextStyle bodyMedium = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle bodyMedium = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -195,8 +216,8 @@ class AppTypography {
 
   /// Small body text - for secondary content
   /// 14px, Regular, Inter
-  static TextStyle bodySmall = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle bodySmall = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -209,8 +230,8 @@ class AppTypography {
 
   /// Large label - for prominent labels, input labels
   /// 16px, Medium, Inter
-  static TextStyle labelLarge = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle labelLarge = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -219,8 +240,8 @@ class AppTypography {
 
   /// Medium label - for standard form labels, badges
   /// 14px, Medium, Inter
-  static TextStyle labelMedium = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle labelMedium = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -229,8 +250,8 @@ class AppTypography {
 
   /// Small label - for chips, tags, micro labels
   /// 12px, Medium, Inter
-  static TextStyle labelSmall = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle labelSmall = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -243,8 +264,8 @@ class AppTypography {
 
   /// Large caption - for metadata, timestamps
   /// 14px, Regular, Inter
-  static TextStyle captionLarge = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle captionLarge = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -253,8 +274,8 @@ class AppTypography {
 
   /// Medium caption - for helper text, hints
   /// 12px, Regular, Inter
-  static TextStyle captionMedium = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle captionMedium = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -263,8 +284,8 @@ class AppTypography {
 
   /// Small caption - for micro text, legal text
   /// 10px, Regular, Inter
-  static TextStyle captionSmall = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle captionSmall = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 10,
     fontWeight: FontWeight.w400,
     height: 1.4,
@@ -277,8 +298,8 @@ class AppTypography {
 
   /// Large button text - for primary CTAs
   /// 18px, SemiBold, Inter
-  static TextStyle buttonLarge = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle buttonLarge = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.2,
@@ -287,8 +308,8 @@ class AppTypography {
 
   /// Medium button text - for standard buttons
   /// 16px, SemiBold, Inter
-  static TextStyle buttonMedium = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle buttonMedium = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w600,
     height: 1.2,
@@ -297,8 +318,8 @@ class AppTypography {
 
   /// Small button text - for compact buttons
   /// 14px, SemiBold, Inter
-  static TextStyle buttonSmall = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle buttonSmall = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w600,
     height: 1.2,
@@ -311,8 +332,8 @@ class AppTypography {
 
   /// Large monospace - for prominent stats, XP displays
   /// 24px, Bold, JetBrains Mono
-  static TextStyle monoLarge = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle monoLarge = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -321,8 +342,8 @@ class AppTypography {
 
   /// Medium monospace - for stats, counters
   /// 18px, SemiBold, JetBrains Mono
-  static TextStyle monoMedium = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle monoMedium = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -331,8 +352,8 @@ class AppTypography {
 
   /// Small monospace - for inline code, small numbers
   /// 14px, Medium, JetBrains Mono
-  static TextStyle monoSmall = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle monoSmall = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.5,
@@ -345,8 +366,8 @@ class AppTypography {
 
   /// XP display - large, bold, energetic
   /// 48px, Bold, JetBrains Mono
-  static TextStyle xpDisplay = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle xpDisplay = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 48,
     fontWeight: FontWeight.w700,
     height: 1.1,
@@ -355,8 +376,8 @@ class AppTypography {
 
   /// Level display - prominent, game-like
   /// 36px, Bold, Space Grotesk
-  static TextStyle levelDisplay = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle levelDisplay = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 36,
     fontWeight: FontWeight.w700,
     height: 1.2,
@@ -365,8 +386,8 @@ class AppTypography {
 
   /// Streak counter - fiery, energetic
   /// 28px, Bold, JetBrains Mono
-  static TextStyle streakCounter = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle streakCounter = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 28,
     fontWeight: FontWeight.w700,
     height: 1.2,
@@ -375,8 +396,8 @@ class AppTypography {
 
   /// Achievement title - celebratory, prominent
   /// 24px, Bold, Space Grotesk
-  static TextStyle achievementTitle = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle achievementTitle = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -385,8 +406,8 @@ class AppTypography {
 
   /// Quest title - action-oriented
   /// 20px, SemiBold, Space Grotesk
-  static TextStyle questTitle = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle questTitle = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -395,8 +416,8 @@ class AppTypography {
 
   /// Stats label - for contribution stats, activity counts
   /// 16px, Medium, Inter
-  static TextStyle statsLabel = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle statsLabel = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -405,8 +426,8 @@ class AppTypography {
 
   /// Stats value - for numerical stats
   /// 20px, Bold, JetBrains Mono
-  static TextStyle statsValue = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle statsValue = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 20,
     fontWeight: FontWeight.w700,
     height: 1.3,
@@ -419,8 +440,8 @@ class AppTypography {
 
   /// Error message text
   /// 14px, Medium, Inter
-  static TextStyle errorText = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle errorText = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -429,8 +450,8 @@ class AppTypography {
 
   /// Success message text
   /// 14px, Medium, Inter
-  static TextStyle successText = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle successText = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -439,8 +460,8 @@ class AppTypography {
 
   /// Warning message text
   /// 14px, Medium, Inter
-  static TextStyle warningText = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle warningText = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -449,8 +470,8 @@ class AppTypography {
 
   /// Empty state heading
   /// 24px, SemiBold, Space Grotesk
-  static TextStyle emptyStateHeading = GoogleFonts.getFont(
-    _displayFontFamily,
+  static const TextStyle emptyStateHeading = TextStyle(
+    fontFamily: _displayFontFamily,
     fontSize: 24,
     fontWeight: FontWeight.w600,
     height: 1.3,
@@ -459,8 +480,8 @@ class AppTypography {
 
   /// Empty state message
   /// 16px, Regular, Inter
-  static TextStyle emptyStateMessage = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle emptyStateMessage = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w400,
     height: 1.5,
@@ -473,8 +494,8 @@ class AppTypography {
 
   /// Pull request title
   /// 18px, SemiBold, Inter
-  static TextStyle prTitle = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle prTitle = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -483,8 +504,8 @@ class AppTypography {
 
   /// Issue title
   /// 18px, SemiBold, Inter
-  static TextStyle issueTitle = GoogleFonts.getFont(
-    _bodyFontFamily,
+  static const TextStyle issueTitle = TextStyle(
+    fontFamily: _bodyFontFamily,
     fontSize: 18,
     fontWeight: FontWeight.w600,
     height: 1.4,
@@ -493,8 +514,8 @@ class AppTypography {
 
   /// Repository name
   /// 16px, Medium, JetBrains Mono
-  static TextStyle repoName = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle repoName = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 16,
     fontWeight: FontWeight.w500,
     height: 1.4,
@@ -503,8 +524,8 @@ class AppTypography {
 
   /// Commit message
   /// 14px, Regular, JetBrains Mono
-  static TextStyle commitMessage = GoogleFonts.getFont(
-    _monospaceFontFamily,
+  static const TextStyle commitMessage = TextStyle(
+    fontFamily: _monospaceFontFamily,
     fontSize: 14,
     fontWeight: FontWeight.w400,
     height: 1.5,

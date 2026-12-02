@@ -17,6 +17,16 @@ class IntegrationStarted extends IntegrationEvent {
   const IntegrationStarted();
 }
 
+/// Enter a debug-only preview without reading or updating a saved connection.
+class IntegrationPreviewStarted extends IntegrationEvent {
+  const IntegrationPreviewStarted();
+}
+
+/// Leave preview without deleting any previously saved account data.
+class IntegrationPreviewEnded extends IntegrationEvent {
+  const IntegrationPreviewEnded();
+}
+
 /// User tapped a "Connect GitHub" CTA.
 class IntegrationConnectRequested extends IntegrationEvent {
   const IntegrationConnectRequested();
@@ -49,6 +59,9 @@ class IntegrationResetRequested extends IntegrationEvent {
 
 /// Lifecycle phase of the provider connection.
 enum IntegrationPhase {
+  /// No live provider operations are allowed in local preview.
+  preview,
+
   /// Restoring the persisted connection state.
   unknown,
 
@@ -108,6 +121,13 @@ class IntegrationState extends Equatable {
   /// True when displayed provider data came from local cache or a refresh failed.
   final bool isStale;
 
+  /// The displayed calendar is from an earlier successful sync. Other
+  /// datasets can fail independently without making this calendar stale.
+  final bool isContributionSaved;
+
+  /// The displayed repository list is from an older successful sync.
+  final bool isRepositorySaved;
+
   const IntegrationState({
     this.phase = IntegrationPhase.unknown,
     this.prompt,
@@ -120,6 +140,8 @@ class IntegrationState extends Equatable {
     this.isRefreshing = false,
     this.failure,
     this.isStale = false,
+    this.isContributionSaved = false,
+    this.isRepositorySaved = false,
   });
 
   bool get isConnected => phase == IntegrationPhase.connected;
@@ -141,6 +163,8 @@ class IntegrationState extends Equatable {
     ProviderFailure? failure,
     bool clearFailure = false,
     bool? isStale,
+    bool? isContributionSaved,
+    bool? isRepositorySaved,
   }) {
     return IntegrationState(
       phase: phase ?? this.phase,
@@ -156,6 +180,8 @@ class IntegrationState extends Equatable {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
+      isContributionSaved: isContributionSaved ?? this.isContributionSaved,
+      isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
     );
   }
 
@@ -172,6 +198,8 @@ class IntegrationState extends Equatable {
     isRefreshing,
     failure,
     isStale,
+    isContributionSaved,
+    isRepositorySaved,
   ];
 }
 
@@ -191,15 +219,33 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
        _snapshotStoreFactory =
            snapshotStoreFactory ?? _defaultSnapshotStoreFactory,
        super(const IntegrationState()) {
-    on<IntegrationStarted>(_onStarted);
-    on<IntegrationConnectRequested>(_onConnectRequested);
-    on<IntegrationCancelConnectRequested>(_onCancelConnectRequested);
-    on<IntegrationAuthorizationResumeRequested>(
+    on<IntegrationPreviewStarted>((event, emit) {
+      _lifecycleGeneration++;
+      emit(const IntegrationState(phase: IntegrationPhase.preview));
+    });
+    on<IntegrationPreviewEnded>((event, emit) {
+      if (state.phase == IntegrationPhase.preview) {
+        emit(const IntegrationState());
+      }
+    });
+    _onLive<IntegrationStarted>(_onStarted);
+    _onLive<IntegrationConnectRequested>(_onConnectRequested);
+    _onLive<IntegrationCancelConnectRequested>(_onCancelConnectRequested);
+    _onLive<IntegrationAuthorizationResumeRequested>(
       _onAuthorizationResumeRequested,
     );
-    on<IntegrationDisconnectRequested>(_onDisconnectRequested);
-    on<IntegrationDataRefreshRequested>(_onDataRefreshRequested);
-    on<IntegrationResetRequested>(_onResetRequested);
+    _onLive<IntegrationDisconnectRequested>(_onDisconnectRequested);
+    _onLive<IntegrationDataRefreshRequested>(_onDataRefreshRequested);
+    _onLive<IntegrationResetRequested>(_onResetRequested);
+  }
+
+  void _onLive<E extends IntegrationEvent>(
+    Future<void> Function(E, Emitter<IntegrationState>) handler,
+  ) {
+    on<E>((event, emit) async {
+      if (state.phase == IntegrationPhase.preview) return;
+      await handler(event, emit);
+    });
   }
 
   /// Abstraction over persisted connection storage, injectable for tests.
@@ -389,6 +435,8 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
             activities: activities ?? const [],
             contributions: contributions,
             isStale: true,
+            isContributionSaved: contributions != null,
+            isRepositorySaved: repositories != null,
           ),
         );
       }
@@ -697,6 +745,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     // GitHub Device Flow does not redirect the browser back to the app.
     // On resume, check whether approval completed while the app was backgrounded.
     if (state.phase != IntegrationPhase.connecting) return;
+    final generation = _lifecycleGeneration;
 
     try {
       if (!await provider.isConnected()) return;
@@ -708,6 +757,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
 
     // A token is now stored. Let startup restoration rebuild the UI even if
     // the original connect flow was interrupted while the app was backgrounded.
+    if (generation != _lifecycleGeneration) return;
     _lifecycleGeneration++;
     add(const IntegrationStarted());
   }
@@ -916,6 +966,12 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRefreshing: false,
         failure: failure,
         isStale: failure != null,
+        isRepositorySaved:
+            repositories is! List<Repository> &&
+            (state.repositories.isNotEmpty || state.isRepositorySaved),
+        isContributionSaved:
+            contributions is! ContributionSummary &&
+            state.contributions != null,
       ),
     );
   }

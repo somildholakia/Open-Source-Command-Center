@@ -82,14 +82,16 @@ class LocalSnapshotStore {
     required int schemaVersion,
   }) async {
     final key = _key(accountId, namespace);
-    final encoded = _preferences.getString(key);
-    final snapshot = LocalSnapshot.fromJson(
-      encoded,
-      expectedSchemaVersion: schemaVersion,
-    );
+    final stored = _preferences.get(key);
+    if (stored == null) return null;
+    // Check the cheap code-unit bound before allocating UTF-8 bytes or
+    // decoding JSON. Preferences may contain legacy or corrupt values.
+    final snapshot = stored is String && _fits(stored)
+        ? LocalSnapshot.fromJson(stored, expectedSchemaVersion: schemaVersion)
+        : null;
 
     // Drop corrupt or incompatible entries so every subsequent read is clean.
-    if (encoded != null && snapshot == null) {
+    if (snapshot == null) {
       await _preferences.remove(key);
     }
     return snapshot;
@@ -108,10 +110,8 @@ class LocalSnapshotStore {
       schemaVersion: schemaVersion,
     );
     final encoded = jsonEncode(snapshot.toJson());
-    if (utf8.encode(encoded).length > maxSnapshotBytes) {
-      throw ArgumentError.value(
-        payload,
-        'payload',
+    if (!_fits(encoded)) {
+      throw ArgumentError(
         'Snapshot exceeds the 512 KiB local preference cache limit.',
       );
     }
@@ -133,6 +133,10 @@ class LocalSnapshotStore {
       await _preferences.remove(key);
     }
   }
+
+  static bool _fits(String encoded) =>
+      encoded.length <= maxSnapshotBytes &&
+      utf8.encode(encoded).length <= maxSnapshotBytes;
 
   String _key(String accountId, String namespace) =>
       '$_prefix${_encode(accountId)}:${_encode(namespace)}';

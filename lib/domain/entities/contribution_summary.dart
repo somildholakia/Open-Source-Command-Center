@@ -19,7 +19,7 @@ class ContributionSummary extends Equatable {
   int get total {
     var sum = 0;
     for (final entry in dailyCounts.entries) {
-      if (!_isValidDateKey(entry.key) || entry.value <= 0) continue;
+      if (!isValidContributionDate(entry.key) || entry.value <= 0) continue;
       sum += entry.value;
     }
     return sum;
@@ -27,29 +27,26 @@ class ContributionSummary extends Equatable {
 
   /// Count on [date] (any time of day), or 0 when no data for that date.
   int countForDate(DateTime date) {
-    final key =
-        '${date.year.toString().padLeft(4, '0')}-'
-        '${date.month.toString().padLeft(2, '0')}-'
-        '${date.day.toString().padLeft(2, '0')}';
-    return dailyCounts[key] ?? 0;
+    final count = dailyCounts[contributionDateKey(date)];
+    return count != null && count > 0 ? count : 0;
   }
 
   @override
   List<Object?> get props => [dailyCounts, fetchedAt];
 }
 
-bool _isValidDateKey(String key) {
-  final parts = key.split('-');
-  if (parts.length != 3 ||
-      parts[0].length != 4 ||
-      parts[1].length != 2 ||
-      parts[2].length != 2) {
-    return false;
-  }
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  final day = int.tryParse(parts[2]);
-  if (year == null || month == null || day == null) return false;
-  final date = DateTime(year, month, day);
+String contributionDateKey(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
+    '${date.month.toString().padLeft(2, '0')}-'
+    '${date.day.toString().padLeft(2, '0')}';
+
+bool isValidContributionDate(String key) {
+  if (!_calendarKey.hasMatch(key)) return false;
+  final year = int.parse(key.substring(0, 4));
+  final month = int.parse(key.substring(5, 7));
+  final day = int.parse(key.substring(8));
+  final date = DateTime.utc(year, month, day);
   return date.year == year && date.month == month && date.day == day;
 }
+
+final _calendarKey = RegExp(r'^\d{4}-\d{2}-\d{2}$');

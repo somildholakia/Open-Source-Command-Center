@@ -1,329 +1,311 @@
+import 'dart:ui' show SemanticsRole;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_spacing.dart';
-import '../theme/app_typography.dart';
 import '../utils/responsive_helper.dart';
 
-/// Main navigation shell with responsive bottom navigation / navigation rail.
-///
-/// Wraps all main app screens with persistent navigation.
-/// - Mobile (< 600dp): Bottom navigation bar
-/// - Tablet & Desktop (≥ 600dp): Side navigation rail
-/// Maintains state across tab switches.
-class MainShell extends StatelessWidget {
+/// Route navigation shared by compact phones, tablets, and desktops.
+class MainShell extends StatefulWidget {
   final Widget child;
 
   const MainShell({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+  State<MainShell> createState() => _MainShellState();
+}
 
-    if (context.isTabletOrLarger) {
-      return Scaffold(
-        body: Row(
-          children: [
-            const _SideNavRail(),
-            VerticalDivider(width: 1, thickness: 1, color: colorScheme.outline),
-            Expanded(child: child),
-          ],
-        ),
-      );
+class _MainShellState extends State<MainShell> {
+  final _contentFocus = FocusNode(debugLabel: 'Page content');
+  final _tabFocus = {
+    for (final tab in _destinations)
+      tab.path: FocusNode(debugLabel: 'Navigation: ${tab.label}'),
+  };
+
+  @override
+  void dispose() {
+    _contentFocus.dispose();
+    for (final node in _tabFocus.values) {
+      node.dispose();
     }
-
-    return Scaffold(body: child, bottomNavigationBar: const _BottomNavBar());
+    super.dispose();
   }
-}
 
-int _getCurrentIndex(BuildContext context) {
-  final location = GoRouterState.of(context).uri.path;
-  switch (location) {
-    case '/':
-      return 0;
-    case '/activity':
-      return 1;
-    case '/contributions':
-      return 2;
-    case '/progress':
-      return 3;
-    case '/profile':
-      return 4;
-    default:
-      return 0;
-  }
-}
-
-void _onNavTap(BuildContext context, int index) {
-  switch (index) {
-    case 0:
-      context.go('/');
-      break;
-    case 1:
-      context.go('/activity');
-      break;
-    case 2:
-      context.go('/contributions');
-      break;
-    case 3:
-      context.go('/progress');
-      break;
-    case 4:
-      context.go('/profile');
-      break;
-  }
-}
-
-class _BottomNavBar extends StatelessWidget {
-  const _BottomNavBar();
-
-  @override
-  Widget build(BuildContext context) {
-    final currentIndex = _getCurrentIndex(context);
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        border: Border(top: BorderSide(color: colorScheme.outlineVariant)),
-      ),
-      child: SafeArea(
-        child: SizedBox(
-          height: AppSpacing.bottomNavHeight,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _NavItem(
-                icon: Icons.home_rounded,
-                label: 'Home',
-                isSelected: currentIndex == 0,
-                onTap: () => _onNavTap(context, 0),
-              ),
-              _NavItem(
-                icon: Icons.list_rounded,
-                label: 'Activity',
-                isSelected: currentIndex == 1,
-                onTap: () => _onNavTap(context, 1),
-              ),
-              _NavItem(
-                icon: Icons.bar_chart_rounded,
-                label: 'Contributions',
-                isSelected: currentIndex == 2,
-                onTap: () => _onNavTap(context, 2),
-              ),
-              _NavItem(
-                icon: Icons.emoji_events_rounded,
-                label: 'Progress',
-                isSelected: currentIndex == 3,
-                onTap: () => _onNavTap(context, 3),
-              ),
-              _NavItem(
-                icon: Icons.person_rounded,
-                label: 'Profile',
-                isSelected: currentIndex == 4,
-                onTap: () => _onNavTap(context, 4),
-              ),
-            ],
-          ),
-        ),
-      ),
+  void _moveBetweenRegions() {
+    if (_tabFocus.values.any((node) => node.hasFocus)) {
+      _contentFocus.requestFocus();
+      return;
+    }
+    final destination = _tabFocus[_selectedPath(context)] ?? _tabFocus['/']!;
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      destination,
+      duration: const Duration(milliseconds: 180),
     );
   }
-}
-
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final color = isSelected
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant;
-
-    return Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: RoundedRectangleBorder(
-            borderRadius: AppSpacing.borderRadiusSm,
-          ),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              vertical: AppSpacing.bottomNavItemPadding,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, color: color, size: AppSpacing.iconSizeMedium),
-                SizedBox(height: AppSpacing.bottomNavIconLabelGap),
-                Text(
-                  label,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final content = Focus(
+      focusNode: _contentFocus,
+      skipTraversal: true,
+      includeSemantics: false,
+      child: widget.child,
     );
-  }
-}
 
-/// Tablet and desktop navigation rail.
-class _SideNavRail extends StatelessWidget {
-  const _SideNavRail();
-
-  @override
-  Widget build(BuildContext context) {
-    final currentIndex = _getCurrentIndex(context);
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      width: 96,
-      color: colorScheme.surface,
-      child: SafeArea(
-        child: Column(
-          children: [
-            AppSpacing.vSpaceLg,
-            // Mini Brand Icon
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.xs),
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.15),
-                borderRadius: AppSpacing.borderRadiusSm,
-              ),
-              child: Icon(
-                Icons.terminal_rounded,
-                color: colorScheme.primary,
-                size: AppSpacing.iconSizeMedium,
-              ),
-            ),
-            AppSpacing.vSpaceXl,
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+    return CallbackShortcuts(
+      bindings: {
+        // Route-local focus scopes can trap Tab in the page. F6 moves between
+        // the page and the global tab group, as in other keyboard-first apps.
+        const SingleActivator(LogicalKeyboardKey.f6): _moveBetweenRegions,
+        const SingleActivator(LogicalKeyboardKey.f6, shift: true):
+            _moveBetweenRegions,
+      },
+      child: context.isTabletOrLarger
+          ? Scaffold(
+              body: Row(
                 children: [
-                  _RailNavItem(
-                    icon: Icons.home_rounded,
-                    label: 'Home',
-                    isSelected: currentIndex == 0,
-                    onTap: () => _onNavTap(context, 0),
+                  _SideNavigation(focusNodes: _tabFocus),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: colorScheme.outline,
                   ),
-                  AppSpacing.vSpaceMd,
-                  _RailNavItem(
-                    icon: Icons.list_rounded,
-                    label: 'Activity',
-                    isSelected: currentIndex == 1,
-                    onTap: () => _onNavTap(context, 1),
-                  ),
-                  AppSpacing.vSpaceMd,
-                  _RailNavItem(
-                    icon: Icons.bar_chart_rounded,
-                    label: 'Contributions',
-                    isSelected: currentIndex == 2,
-                    onTap: () => _onNavTap(context, 2),
-                  ),
-                  AppSpacing.vSpaceMd,
-                  _RailNavItem(
-                    icon: Icons.emoji_events_rounded,
-                    label: 'Progress',
-                    isSelected: currentIndex == 3,
-                    onTap: () => _onNavTap(context, 3),
-                  ),
-                  AppSpacing.vSpaceMd,
-                  _RailNavItem(
-                    icon: Icons.person_rounded,
-                    label: 'Profile',
-                    isSelected: currentIndex == 4,
-                    onTap: () => _onNavTap(context, 4),
-                  ),
+                  Expanded(child: content),
                 ],
               ),
+            )
+          : Scaffold(
+              body: content,
+              bottomNavigationBar: _BottomNavigation(focusNodes: _tabFocus),
             ),
-          ],
+    );
+  }
+}
+
+typedef _Destination = ({String path, String label, IconData icon});
+
+const _destinations = <_Destination>[
+  (path: '/', label: 'Home', icon: Icons.home_rounded),
+  (path: '/activity', label: 'Activity', icon: Icons.list_rounded),
+  (
+    path: '/contributions',
+    label: 'Contributions',
+    icon: Icons.bar_chart_rounded,
+  ),
+  (path: '/progress', label: 'Progress', icon: Icons.emoji_events_rounded),
+  (path: '/profile', label: 'Profile', icon: Icons.person_rounded),
+];
+
+String _selectedPath(BuildContext context) {
+  final path = GoRouterState.of(context).uri.path;
+  // Settings is a child screen reached from Profile, not from Home.
+  return path == '/settings' ? '/profile' : path;
+}
+
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({required this.focusNodes});
+
+  final Map<String, FocusNode> focusNodes;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final selected = _selectedPath(context);
+    return Material(
+      color: colors.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: colors.outlineVariant)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final labelSize = MediaQuery.textScalerOf(context).scale(12);
+              // Avoid packing five large-text controls into a narrow row.
+              final split = constraints.maxWidth < 480 && labelSize >= 18;
+              Widget row(List<_Destination> entries) => IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final destination in entries)
+                      Expanded(
+                        child: _DestinationTile(
+                          destination: destination,
+                          focusNode: focusNodes[destination.path]!,
+                          selected: selected == destination.path,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+              return _NavigationSemantics(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    row(split ? _destinations.sublist(0, 3) : _destinations),
+                    if (split) row(_destinations.sublist(3)),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-class _RailNavItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
+class _SideNavigation extends StatelessWidget {
+  const _SideNavigation({required this.focusNodes});
 
-  const _RailNavItem({
-    required this.icon,
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
+  final Map<String, FocusNode> focusNodes;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final color = isSelected
-        ? colorScheme.primary
-        : colorScheme.onSurfaceVariant;
-
+    final colors = Theme.of(context).colorScheme;
+    final selected = _selectedPath(context);
     return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppSpacing.borderRadiusSm,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            vertical: AppSpacing.sm,
-            horizontal: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colorScheme.primary.withValues(alpha: 0.12)
-                : Colors.transparent,
-            borderRadius: AppSpacing.borderRadiusSm,
-            border: isSelected
-                ? Border.all(
-                    color: colorScheme.primary.withValues(alpha: 0.3),
-                    width: 1,
-                  )
-                : null,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: color, size: AppSpacing.iconSizeMedium),
-              AppSpacing.vSpaceXxs,
-              Text(
-                label,
-                style: AppTypography.labelSmall.copyWith(
-                  color: color,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  fontSize: 11,
+      color: colors.surface,
+      child: SizedBox(
+        width: 112,
+        child: SafeArea(
+          right: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: _NavigationSemantics(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final destination in _destinations)
+                        SizedBox(
+                          width: double.infinity,
+                          child: _DestinationTile(
+                            destination: destination,
+                            focusNode: focusNodes[destination.path]!,
+                            selected: selected == destination.path,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                textAlign: TextAlign.center,
               ),
-            ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavigationSemantics extends StatelessWidget {
+  const _NavigationSemantics({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => FocusTraversalGroup(
+    child: Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.tabBar,
+      label: 'Main navigation',
+      child: child,
+    ),
+  );
+}
+
+class _DestinationTile extends StatelessWidget {
+  const _DestinationTile({
+    required this.destination,
+    required this.selected,
+    required this.focusNode,
+  });
+
+  final _Destination destination;
+  final bool selected;
+  final FocusNode focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final foreground = selected
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
+    void activate() => context.go(destination.path);
+
+    return Semantics(
+      key: ValueKey('navigation-${destination.path}'),
+      container: true,
+      role: SemanticsRole.tab,
+      label: destination.label,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      onTap: activate,
+      child: Tooltip(
+        message: destination.label,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: activate,
+          focusNode: focusNode,
+          excludeFromSemantics: true,
+          focusColor: colors.secondaryContainer,
+          borderRadius: AppSpacing.borderRadiusSm,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? colors.primaryContainer
+                            : Colors.transparent,
+                        borderRadius: AppSpacing.borderRadiusFull,
+                        border: Border.all(
+                          color: selected ? colors.primary : Colors.transparent,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 1,
+                        ),
+                        child: Icon(
+                          destination.icon,
+                          color: foreground,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                    AppSpacing.vSpaceXxs,
+                    Text(
+                      destination.label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: selected
+                            ? colors.onSurface
+                            : colors.onSurfaceVariant,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
