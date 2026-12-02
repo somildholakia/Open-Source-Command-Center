@@ -8,6 +8,7 @@ import '../../../../core/widgets/cartoon_welcome_banner.dart';
 import '../../../../core/widgets/sample_data_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/widgets/cached_data_notice.dart';
+import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../widgets/repository_workload_section.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_activity_summary.dart';
@@ -34,6 +35,7 @@ class DashboardPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('Home', style: AppTypography.titleLarge),
         elevation: 0,
+        actions: const [GitHubSyncAction()],
       ),
       body: SafeArea(
         child: ResponsiveContainer(

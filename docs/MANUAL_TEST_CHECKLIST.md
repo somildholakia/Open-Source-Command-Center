@@ -123,7 +123,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] Start Connect GitHub and confirm a device code and verification link appear.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
-- [ ] Refresh while online and confirm the UI remains responsive.
+- [ ] Tap **Refresh GitHub data** in Home or Activity while online, including
+  when the feed is already current. During sync the action indicates progress
+  and is disabled; existing data remains usable. The app shares this refresh
+  across its tabs and does not start requests just because you change tabs.
+  The action is not available in local preview.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
@@ -132,7 +136,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Check saved data while offline; the shortcut should not fetch, populate the
   repository's own full timeline, or carry over to a replacement account.
   **Clear repository filter** returns to the account-wide feed.
-- [ ] After a successful sync, enable airplane mode and refresh. Confirm cached data remains visible with a stale/offline notice rather than being replaced by fake live data.
+- [ ] After a successful sync, enable airplane mode and tap the same refresh
+  action. Confirm cached data remains visible with a saved/offline notice.
+  Re-enable networking, wait for it to connect, and tap refresh again without
+  leaving the screen. Confirm the feed shows current data and any repository
+  filter stays active.
 - [ ] Restart while offline and confirm cached data can be restored.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.

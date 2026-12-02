@@ -12,6 +12,7 @@ import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
+import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../repository_activity_scope.dart';
 import '../widgets/activity_header.dart';
 import '../widgets/activity_item.dart';
@@ -119,6 +120,7 @@ class _ActivityPageState extends State<ActivityPage> {
       appBar: AppBar(
         title: Text('Activity', style: AppTypography.titleLarge),
         elevation: 0,
+        actions: const [GitHubSyncAction()],
       ),
       body: SafeArea(
         child: BlocConsumer<IntegrationBloc, IntegrationState>(
