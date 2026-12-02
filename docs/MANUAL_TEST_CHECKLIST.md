@@ -80,6 +80,13 @@ and text scale on an emulator or device.
 - [ ] Repeat key screens in Light and Dark themes.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
+The compact installed emulator check inspects the actual accessibility tree for
+labeled, actionable tabs and correct selection (including Settings under Profile),
+and switches and saves Light and Dark through the real UI. Widget tests exercise
+320 dp with 200% text, F6/Tab/Enter keyboard events, and the scrolling navigation rail
+at 640 × 304 dp. These checks do not replace stepping through the full product
+with TalkBack or testing a real device in both orientations.
+
 ## Results
 
 Record the device/Android version, APK commit SHA, passed checks, failures, and screenshots of any layout or functional issues. Manual device testing is not considered complete until the failed items are fixed and retested.
