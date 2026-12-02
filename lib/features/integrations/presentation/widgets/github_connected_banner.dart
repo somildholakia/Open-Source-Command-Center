@@ -12,8 +12,8 @@ import '../utils/failure_message.dart';
 /// Compact "GitHub connected" banner for screens that need a status strip
 /// rather than the full Profile connection card.
 ///
-/// Shows the connected account, last successful sync, and a refresh action.
-/// Data and actions are dispatched through [IntegrationBloc] only.
+/// Shows the connected account and its last successful sync. The deliberate
+/// refresh action lives in the Home AppBar.
 class GithubConnectedBanner extends StatelessWidget {
   const GithubConnectedBanner({super.key});
 
@@ -33,6 +33,13 @@ class GithubConnectedBanner extends StatelessWidget {
             account?.username ?? state.profile?.username ?? 'github';
         final avatarUrl = account?.avatarUrl ?? state.profile?.avatarUrl;
         final lastSyncedAt = state.connection?.lastSyncedAt;
+        final syncStatus = state.isBusy
+            ? 'Syncing GitHub data…'
+            : lastSyncedAt != null
+            ? 'Last synced ${formatTimeAgo(lastSyncedAt)}'
+            : state.failure != null
+            ? 'No complete sync yet'
+            : 'Connected to GitHub';
 
         return Container(
           padding: AppSpacing.cardPaddingInsets,
@@ -89,30 +96,13 @@ class GithubConnectedBanner extends StatelessWidget {
                           ],
                         ),
                         Text(
-                          lastSyncedAt == null
-                              ? 'Connected — syncing…'
-                              : 'Synced ${formatTimeAgo(lastSyncedAt)}',
+                          syncStatus,
                           style: AppTypography.captionSmall.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Refresh GitHub data',
-                    onPressed: state.isBusy
-                        ? null
-                        : () => context.read<IntegrationBloc>().add(
-                            const IntegrationDataRefreshRequested(),
-                          ),
-                    icon: state.isBusy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.sync_rounded),
                   ),
                 ],
               ),

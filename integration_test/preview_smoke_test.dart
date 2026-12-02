@@ -43,11 +43,13 @@ void main() {
       }
 
       assertSelected('/', 'Home');
+      expect(find.byTooltip('Refresh GitHub data'), findsNothing);
       for (final path in ['activity', 'contributions', 'progress', 'profile']) {
         await tester.tap(tab('/$path'));
         await tester.pumpAndSettle();
         final label = '${path[0].toUpperCase()}${path.substring(1)}';
         assertSelected('/$path', label);
+        expect(find.byTooltip('Refresh GitHub data'), findsNothing);
         if (path != 'progress') {
           expect(
             find.text('GitHub is disabled in local preview.'),

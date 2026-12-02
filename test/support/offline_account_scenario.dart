@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +11,7 @@ import 'package:opensource_command_center/features/activity/presentation/widgets
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
+import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -187,6 +190,16 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   }
 
   bool visible(String text) => find.text(text).evaluate().isNotEmpty;
+  Finder syncOn(Type screen, {bool busy = false}) => find.descendant(
+    of: find.byType(screen),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton &&
+          widget.tooltip ==
+              (busy ? 'Refreshing GitHub data' : 'Refresh GitHub data'),
+    ),
+  );
+
   String? total() {
     final view = find.byType(ContributionsOverview);
     return view.evaluate().isEmpty
@@ -215,6 +228,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'saved workload and settled offline Activity restore',
   );
   expect(find.text('Saved repository data'), findsOneWidget);
+  expect(find.text('No complete sync yet'), findsOneWidget);
+  expect(find.text('Syncing GitHub data…'), findsNothing);
   final beforeShortcut = github.fetchActivityCalls;
   final shortcut = find.byTooltip(
     'View activity for fixture-alice/demo-workload',
@@ -321,6 +336,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'fresh workload',
   );
   expect(find.text('Saved repository data'), findsNothing);
+  expect(syncOn(DashboardPage), findsOneWidget);
 
   // Retry Activity even while the contribution endpoint now fails instead.
   github
@@ -337,6 +353,85 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Saved feed'), findsNothing);
   expect(find.text('Synced navigation fix'), findsOneWidget);
 
+  // The explicit manual action is available while fresh, including when
+  // reached through the repository scope. Two taps before the first frame
+  // must not multiply any provider request.
+  await openTab('Home');
+  await tester.ensureVisible(shortcut);
+  await tester.tap(shortcut);
+  await until(
+    () =>
+        visible('Showing loaded activity for fixture-alice/demo-workload.') &&
+        visible('Synced feed'),
+    'fresh scoped Activity',
+  );
+  List<int> requests() => [
+    github.fetchProfileCalls,
+    github.fetchRepositoriesCalls,
+    github.fetchActivityCalls,
+    github.fetchContributionsCalls,
+  ];
+  final previousRequests = requests();
+  final gated = Completer<void>();
+  addTearDown(() {
+    if (!gated.isCompleted) gated.complete();
+  });
+  github
+    ..failContributions = false
+    ..dataFailure = const NetworkUnavailable()
+    ..onFetch = () => gated.future;
+  final refresh = syncOn(ActivityPage);
+  expect(tester.getSize(refresh).height, greaterThanOrEqualTo(48));
+  final tapTarget = tester.getCenter(refresh);
+  await tester.tapAt(tapTarget);
+  await tester.tapAt(tapTarget);
+  final inProgress = syncOn(ActivityPage, busy: true);
+  await until(
+    () =>
+        inProgress.evaluate().isNotEmpty && requests()[2] > previousRequests[2],
+    'manual refresh in flight',
+  );
+  expect(tester.widget<IconButton>(inProgress).onPressed, isNull);
+  expect(requests(), [for (final count in previousRequests) count + 1]);
+  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+
+  gated.complete();
+  github.onFetch = null;
+  await until(
+    () => visible('Saved feed') && refresh.evaluate().isNotEmpty,
+    'manual refresh failure retains old Activity',
+  );
+  expect(find.text('Synced navigation fix'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+
+  github
+    ..dataFailure = null
+    ..activities = [
+      activity(
+        'fixture-alice',
+        'Recovered scoped event',
+        DeveloperActivityType.issueOpened,
+      ),
+      sampleActivity(
+        id: 'unrelated-after-sync',
+        title: 'Another repository refreshed',
+        repository: 'fixture-alice/other-workload',
+      ),
+    ];
+  await tester.tap(refresh);
+  await until(
+    () => visible('Synced feed') && visible('Recovered scoped event'),
+    'manual sync success without leaving Activity',
+  );
+  expect(requests(), [for (final count in previousRequests) count + 2]);
+  expect(find.text('Synced navigation fix'), findsNothing);
+  expect(find.text('Another repository refreshed'), findsNothing);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+
+  await openTab('Home');
+  expect(currentIntegration().isStale, isFalse);
+  expect(syncOn(DashboardPage), findsOneWidget);
   await openTab('Profile');
   final disconnect = find.text('Disconnect');
   await tester.ensureVisible(disconnect);
