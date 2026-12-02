@@ -8,6 +8,7 @@ on:
       - improve/repository-workload
       - improve/activity-offline-filters
       - improve/android-build-identity
+      - improve/android-qa-evidence
   pull_request:
     branches:
       - main
@@ -20,6 +21,7 @@ on:
       - improve/contribution-periods
       - improve/repository-workload
       - improve/activity-offline-filters
+      - improve/android-build-identity
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -92,6 +94,9 @@ jobs:
           apk_dir=build/app/outputs/flutter-apk
           python3 tool/verify_review_apk.py "$apk_dir/app-debug.apk" "$oscc_revision" "$oscc_version" \
             | tee "$apk_dir/build-evidence.txt"
+          python3 tool/prepare_android_qa.py --apk "$apk_dir/app-debug.apk" \
+            --receipt "$apk_dir/build-evidence.txt" --revision "$oscc_revision" \
+            > "$apk_dir/manual-android-qa.md"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -100,6 +105,7 @@ jobs:
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/flutter-apk/build-evidence.txt
+            build/app/outputs/flutter-apk/manual-android-qa.md
           if-no-files-found: error
           retention-days: 7
 
@@ -185,3 +191,14 @@ jobs:
             --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
             --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
             integration_test/preview_smoke_test.dart
+
+          # Read the actual integration APK installed on this test emulator.
+          # This is separate from the artifact APK and not a physical-device test.
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          python3 tool/verify_review_apk.py "$apk" "$oscc_revision" "$oscc_version" \
+            > "$RUNNER_TEMP/installed-integration-receipt.txt"
+          python3 tool/prepare_android_qa.py --apk "$apk" \
+            --receipt "$RUNNER_TEMP/installed-integration-receipt.txt" \
+            --revision "$oscc_revision" --serial emulator-5554 \
+            > "$RUNNER_TEMP/emulator-qa.md"
+          grep -Fx -- '- Installed APK digest: matched on selected device (ADB).' "$RUNNER_TEMP/emulator-qa.md"
