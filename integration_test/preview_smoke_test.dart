@@ -1,6 +1,7 @@
 import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
@@ -24,6 +25,10 @@ void main() {
     await tester.tap(preview);
     await tester.pumpAndSettle();
     expect(find.text('LOCAL PREVIEW'), findsOneWidget);
+    for (final font in ['Inter-400', 'JetBrainsMono-500', 'SpaceGrotesk-700']) {
+      final bytes = await rootBundle.load('assets/fonts/$font.ttf');
+      expect(bytes.lengthInBytes, greaterThan(20000));
+    }
 
     final semantics = tester.ensureSemantics();
     try {

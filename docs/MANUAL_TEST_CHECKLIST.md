@@ -42,7 +42,7 @@ tokens and device codes out of chat, Git history, and evidence screenshots.
 ## Automated installed preview smoke
 
 The read-only hosted Flutter quality workflow installs a debug integration APK
-on a fresh API 34 emulator at 320 logical pixels. It checks real app startup
+on a fresh API 34 emulator at 320 logical pixels, with airplane mode on and Wi-Fi and mobile data disabled. It checks real app startup
 without Firebase configuration, the four destination tabs, absence of provider
 authorization actions in preview, and return to the login screen on sign-out.
 This does not replace a configured-device run: live GitHub authorization,
@@ -55,7 +55,7 @@ The same emulator also exercises the production routes and Android preferences
 plugin with synthetic Firebase and GitHub adapters: restore while the provider
 fails, relaunch, manually retry, disconnect, and reconnect as a replacement
 identity. The adapters are test-only and never contact either provider. This is
-not a real OAuth, Firebase, airplane-mode networking, or physical-device check.
+not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
 ## GitHub and local-first data
 
