@@ -115,6 +115,107 @@ void main() {
       );
     });
 
+    test(
+      'decodes UTF-8 JSON even when vendor content type omits charset',
+      () async {
+        final client = clientReturning(
+          (_) => http.Response.bytes(
+            utf8.encode(jsonEncode({'name': '東京 • café 🐙'})),
+            200,
+            headers: {'content-type': 'application/vnd.github+json'},
+          ),
+        );
+        expect((await client.getJson('/user'))['name'], '東京 • café 🐙');
+      },
+    );
+
+    test(
+      'uses retry-after on a secondary limit even with primary quota left',
+      () async {
+        final now = DateTime.now();
+        final client = clientReturning(
+          (_) => http.Response(
+            '{}',
+            403,
+            headers: {
+              'retry-after': '60',
+              'x-ratelimit-remaining': '28',
+              'x-ratelimit-reset': '4500000000',
+            },
+          ),
+        );
+        await expectLater(
+          client.getJson('/user'),
+          throwsA(
+            isA<RateLimited>().having(
+              (failure) => failure.resetAt?.difference(now).inSeconds,
+              'cooldown seconds',
+              inInclusiveRange(58, 62),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('maps secondary limit message even without timing headers', () async {
+      final client = clientReturning(
+        (_) => http.Response(
+          jsonEncode({'message': 'You have exceeded a secondary rate limit.'}),
+          403,
+        ),
+      );
+      await expectLater(client.getJson('/user'), throwsA(isA<RateLimited>()));
+    });
+
+    test('uses the later reset when both quotas are exhausted', () async {
+      final reset = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 300;
+      final client = clientReturning(
+        (_) => http.Response(
+          '{}',
+          429,
+          headers: {
+            'retry-after': '2',
+            'x-ratelimit-remaining': '0',
+            'x-ratelimit-reset': '$reset',
+          },
+        ),
+      );
+      await expectLater(
+        client.getJson('/user'),
+        throwsA(
+          isA<RateLimited>().having(
+            (failure) => failure.resetAt?.millisecondsSinceEpoch,
+            'resetAt',
+            reset * 1000,
+          ),
+        ),
+      );
+    });
+
+    test('429 with invalid timing still yields a typed rate limit', () async {
+      final client = clientReturning(
+        (_) => http.Response(
+          '{}',
+          429,
+          headers: {
+            'retry-after': '-8',
+            'x-ratelimit-remaining': '0',
+            'x-ratelimit-reset': '9223372036854775807',
+          },
+        ),
+      );
+      await expectLater(
+        client.getJson('/user'),
+        throwsA(
+          isA<RateLimited>().having(
+            (failure) => failure.resetAt,
+            'resetAt',
+            isNull,
+          ),
+        ),
+      );
+    });
+
     test('maps 404 to ProviderNotConnected', () async {
       final client = clientReturning((_) => http.Response('not found', 404));
 
