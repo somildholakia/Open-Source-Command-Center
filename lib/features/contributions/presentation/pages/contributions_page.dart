@@ -13,6 +13,7 @@ import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
+import '../widgets/contribution_trend_card.dart';
 import '../widgets/contributions_calendar.dart';
 import '../widgets/contributions_header.dart';
 import '../widgets/contributions_overview.dart';
@@ -185,6 +186,8 @@ class ContributionsPage extends StatelessWidget {
           );
         },
       ),
+      AppSpacing.vSpaceLg,
+      ContributionTrendCard(summary: summary),
     ];
   }
 }

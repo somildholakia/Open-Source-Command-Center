@@ -294,10 +294,15 @@ class GitHubMappers {
         final days = week['contributionDays'];
         if (days is! List) continue;
         for (final day in days.whereType<Map<String, dynamic>>()) {
-          final date = _parseDate(day['date'] as String?);
-          final count = (day['contributionCount'] as num?)?.toInt() ?? 0;
-          if (date == null) continue;
-          counts[_dateKey(date)] = count;
+          final key = day['date'];
+          final count = day['contributionCount'];
+          if (key is! String ||
+              !isValidContributionDate(key) ||
+              count is! int ||
+              count < 0) {
+            continue;
+          }
+          counts[key] = count;
         }
       }
     }
@@ -324,12 +329,6 @@ class GitHubMappers {
       default:
         return 'Issue opened';
     }
-  }
-
-  static String _dateKey(DateTime date) {
-    return '${date.year.toString().padLeft(4, '0')}-'
-        '${date.month.toString().padLeft(2, '0')}-'
-        '${date.day.toString().padLeft(2, '0')}';
   }
 
   static DateTime? _parseDate(String? iso) {
