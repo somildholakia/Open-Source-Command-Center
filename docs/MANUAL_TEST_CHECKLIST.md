@@ -14,9 +14,25 @@ local checkout or approved trusted runner using a dedicated Firebase test projec
 2. Set up a GitHub OAuth App with Device Flow enabled. Its public client ID is
    passed at build time as `--dart-define=GITHUB_OAUTH_CLIENT_ID=<public-client-id>`.
    No OAuth client secret belongs in the Flutter application or debug APK.
-3. Install the resulting debug APK on a test Android device and check the
-   build SHA. Use two consenting test identities to verify account switching.
-   The operator must approve the real GitHub device codes in their browser.
+3. Check out the full review commit reported by GitHub, with a clean source
+   tree. Run the following in Bash from the repository root. Use the expected
+   commit from the review (not an abbreviated identifier). The tool only reads
+   Git and `pubspec.yaml`; ignored local Firebase configuration is not part
+   of the source stamp.
+
+   ```bash
+   source tool/review_build_info.sh &&
+   oscc_prepare_review_build "<full-review-commit-from-GitHub>" &&
+   flutter build apk --debug --build-name="$oscc_build_name" \
+     --build-number="$oscc_build_number" "${oscc_review_defines[@]}" \
+     --dart-define="GITHUB_OAUTH_CLIENT_ID=<public-client-id>" &&
+   python3 tool/verify_review_apk.py build/app/outputs/flutter-apk/app-debug.apk \
+     "$oscc_revision" "$oscc_version"
+   ```
+
+4. Install the resulting debug APK and verify its revision in the app. Use
+   two consenting test identities to verify account switching. The operator
+   must approve real GitHub device codes in their browser.
 
 If using the repository's optional trusted VPS workflow, follow its own secret
 and variable setup; its default branch selector is not a substitute for building
@@ -25,9 +41,20 @@ tokens and device codes out of chat, Git history, and evidence screenshots.
 
 ## Install and launch
 
-- [ ] Download and extract the debug APK built from the expected commit.
+- [ ] Download and extract the debug APK built from the expected commit. For a
+  draft review head use the exact branch **push** build; a pull-request run
+  may build GitHub's test merge commit instead.
+- [ ] Read the accompanying `build-evidence.txt`; verify its source revision
+  against the expected full SHA and its APK SHA-256 against the downloaded
+  `app-debug.apk` (e.g. `sha256sum app-debug.apk` or `shasum -a 256 app-debug.apk`).
 - [ ] Install `app-debug.apk` on the Android device.
 - [ ] Launch the app and confirm the splash/login flow opens without a crash.
+- [ ] Under **Profile → Settings → About**, compare **Source revision** with
+  the full expected SHA. Use **Copy build fingerprint** to record the version
+  and Git revision in the QA report. This also works in offline local preview.
+  If the app reports no source stamp or the revision differs, do not attribute
+  results to that commit. The fingerprint does not identify a signature or
+  environment configuration; the receipt's hash identifies the APK bytes.
 - [ ] Close and reopen the app; confirm startup remains stable.
 
 ## Authentication and settings
@@ -44,7 +71,8 @@ tokens and device codes out of chat, Git history, and evidence screenshots.
 The read-only hosted Flutter quality workflow installs a debug integration APK
 on a fresh API 34 emulator at 320 logical pixels, with airplane mode on and Wi-Fi and mobile data disabled. It checks real app startup
 without Firebase configuration, the four destination tabs, absence of provider
-authorization actions in preview, and return to the login screen on sign-out.
+authorization actions in preview, stamped About details and Android clipboard,
+and return to the login screen on sign-out.
 This does not replace a configured-device run: live GitHub authorization,
 airplane-mode cached refresh, screen-reader interaction, and release signing
 remain manual gates. To repeat on your own debug emulator:

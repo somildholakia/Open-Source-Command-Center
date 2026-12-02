@@ -8,6 +8,7 @@ import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/core/config/app_build_identity.dart';
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/features/settings/presentation/widgets/settings_section_card.dart';
 import 'package:opensource_command_center/features/settings/presentation/widgets/theme_toggle.dart';
@@ -113,20 +114,30 @@ void main() {
       bloc.close();
     });
 
-    testWidgets('About section shows version and environment', (tester) async {
-      final bloc = authenticatedBloc(
-        const UserModel(uid: 'u3', email: 'dev@example.com'),
-      );
+    testWidgets(
+      'About shows unstamped builds honestly and labels the environment',
+      (tester) async {
+        final bloc = authenticatedBloc(
+          const UserModel(uid: 'u3', email: 'dev@example.com'),
+        );
 
-      await tester.pumpWidget(_wrap(bloc));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_wrap(bloc));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Version'), findsOneWidget);
-      expect(find.text('1.0.0'), findsOneWidget);
-      expect(find.text('Environment'), findsOneWidget);
+        if (!AppBuildIdentity.current.isStamped) {
+          expect(
+            find.textContaining('This build has no source stamp'),
+            findsOneWidget,
+          );
+          expect(find.text('Copy build fingerprint'), findsNothing);
+        } else {
+          expect(find.text('Copy build fingerprint'), findsOneWidget);
+        }
+        expect(find.text('Environment'), findsOneWidget);
 
-      bloc.close();
-    });
+        bloc.close();
+      },
+    );
 
     testWidgets('Notifications and Privacy are marked as not yet functional', (
       tester,

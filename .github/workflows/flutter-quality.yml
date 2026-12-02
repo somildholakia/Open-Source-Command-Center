@@ -7,6 +7,7 @@ on:
       # This isolated, read-only review must also run when PR checks are unavailable.
       - improve/repository-workload
       - improve/activity-offline-filters
+      - improve/android-build-identity
   pull_request:
     branches:
       - main
@@ -18,6 +19,7 @@ on:
       - improve/airplane-mode-startup
       - improve/contribution-periods
       - improve/repository-workload
+      - improve/activity-offline-filters
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -29,7 +31,8 @@ env:
   DART_SUPPRESS_ANALYTICS: 'true'
 
 concurrency:
-  group: flutter-quality-${{ github.workflow }}-${{ github.ref }}
+  # A PR validation must not cancel the branch-push APK stamped with the review head.
+  group: flutter-quality-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,7 +56,7 @@ jobs:
           dart --version
 
       - name: Resolve dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test integration_test
@@ -72,14 +75,31 @@ jobs:
       - name: Run tests
         run: flutter test --no-pub --reporter expanded
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Verify review-build guard
+        run: |
+          bash tool/test_review_build_info.sh
+          python3 -m unittest discover -s tool -p 'test_*.py'
+
+      - name: Build and verify stamped debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          source tool/review_build_info.sh
+          oscc_prepare_review_build "$GITHUB_SHA"
+          flutter build apk --debug --no-pub \
+            --build-name="$oscc_build_name" --build-number="$oscc_build_number" \
+            "${oscc_review_defines[@]}"
+          apk_dir=build/app/outputs/flutter-apk
+          python3 tool/verify_review_apk.py "$apk_dir/app-debug.apk" "$oscc_revision" "$oscc_version" \
+            | tee "$apk_dir/build-evidence.txt"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: open-source-command-center-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/build-evidence.txt
           if-no-files-found: error
           retention-days: 7
 
@@ -135,6 +155,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          source tool/review_build_info.sh
+          oscc_prepare_review_build "$GITHUB_SHA"
           "$ANDROID_HOME/emulator/emulator" -avd oscc-preview -port 5554 -accel on \
             -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
             > "$RUNNER_TEMP/oscc-emulator.log" 2>&1 &
@@ -158,4 +180,8 @@ jobs:
           adb -s emulator-5554 shell svc data disable
           test "$(adb -s emulator-5554 shell settings get global airplane_mode_on | tr -d '\r')" = 1
           test "$(adb -s emulator-5554 shell settings get global wifi_on | tr -d '\r')" = 0
-          flutter test --no-pub -d emulator-5554 --reporter expanded integration_test/preview_smoke_test.dart
+          flutter test --no-pub -d emulator-5554 --reporter expanded \
+            "${oscc_review_defines[@]}" \
+            --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
+            --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
+            integration_test/preview_smoke_test.dart

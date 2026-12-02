@@ -11,6 +11,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
+import '../widgets/build_identity_section.dart';
 import '../widgets/settings_section_card.dart';
 import '../widgets/theme_toggle.dart';
 
@@ -136,11 +137,11 @@ class SettingsPage extends StatelessWidget {
                         child: _PrivacyRow(),
                       ),
                       AppSpacing.vSpaceMd,
-                      // About — presentation-only
+                      // About and copyable review build details
                       const SettingsSectionCard(
                         icon: Icons.info_outline_rounded,
                         title: 'About',
-                        subtitle: 'Version, environment and project info',
+                        subtitle: 'Build details and project info',
                         child: _AboutContent(),
                       ),
                       AppSpacing.vSpaceXl,
@@ -528,8 +529,7 @@ class _PrivacyItem extends StatelessWidget {
 
 /// About content — app name, version and project context.
 ///
-/// Version and environment come from the existing architecture
-/// ([AppConfig]); no new dependencies or platform channels.
+/// Environment is app configuration; build provenance is compiled in.
 class _AboutContent extends StatelessWidget {
   const _AboutContent();
 
@@ -547,7 +547,7 @@ class _AboutContent extends StatelessWidget {
           ),
         ),
         AppSpacing.vSpaceXs,
-        _AboutRow(label: 'Version', value: '1.0.0'),
+        const BuildIdentitySection(),
         _AboutRow(label: 'Environment', value: AppConfig.environmentLabel),
         _AboutRow(label: 'Platform', value: 'GitHub · Progress (Phase 3)'),
         AppSpacing.vSpaceXs,
