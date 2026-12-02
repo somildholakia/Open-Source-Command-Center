@@ -4,16 +4,28 @@ Use this checklist only after downloading the debug APK artifact from the latest
 
 ## Build configuration preflight
 
-If the latest GitHub Actions build reports missing authentication configuration, configure these in the repository's **Settings → Secrets and variables → Actions** before testing sign-in and the live GitHub connection:
+The public CI debug APK deliberately has no live Firebase or GitHub identity
+configuration. It supports the local preview and the credential-free emulator
+regression only. For a live check, build the **exact review SHA** in a separate
+local checkout or approved trusted runner using a dedicated Firebase test project:
 
-- **Repository secret:** `GOOGLE_SERVICES_JSON` — the complete contents of your local `android/app/google-services.json` file.
-- **Repository variable:** `GITHUB_OAUTH_CLIENT_ID` — the public client ID for the GitHub OAuth App with Device Flow enabled.
+1. Enable Firebase email/password in that test project. Create a test account
+   and provide the matching Android `google-services.json` locally (gitignored).
+2. Set up a GitHub OAuth App with Device Flow enabled. Its public client ID is
+   passed at build time as `--dart-define=GITHUB_OAUTH_CLIENT_ID=<public-client-id>`.
+   No OAuth client secret belongs in the Flutter application or debug APK.
+3. Install the resulting debug APK on a test Android device and check the
+   build SHA. Use two consenting test identities to verify account switching.
+   The operator must approve the real GitHub device codes in their browser.
 
-Do not paste Firebase configuration, client secrets, access tokens, or signing keys into chat or commit them to the repository. After configuring these values, rerun the **Temporary VPS Flutter checks** workflow and use its newly uploaded APK. Without them, the app can launch but Firebase sign-in and the GitHub authorization flow are unavailable.
+If using the repository's optional trusted VPS workflow, follow its own secret
+and variable setup; its default branch selector is not a substitute for building
+the specific review SHA. Keep Firebase config, signing keys, credentials, access
+tokens and device codes out of chat, Git history, and evidence screenshots.
 
 ## Install and launch
 
-- [ ] Download and extract `open-source-command-center-vps-debug-apk`.
+- [ ] Download and extract the debug APK built from the expected commit.
 - [ ] Install `app-debug.apk` on the Android device.
 - [ ] Launch the app and confirm the splash/login flow opens without a crash.
 - [ ] Close and reopen the app; confirm startup remains stable.
@@ -38,6 +50,12 @@ airplane-mode cached refresh, screen-reader interaction, and release signing
 remain manual gates. To repeat on your own debug emulator:
 
     flutter test -d emulator-5554 integration_test/preview_smoke_test.dart
+
+The same emulator also exercises the production routes and Android preferences
+plugin with synthetic Firebase and GitHub adapters: restore while the provider
+fails, relaunch, manually retry, disconnect, and reconnect as a replacement
+identity. The adapters are test-only and never contact either provider. This is
+not a real OAuth, Firebase, airplane-mode networking, or physical-device check.
 
 ## GitHub and local-first data
 
