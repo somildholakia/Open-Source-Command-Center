@@ -10,6 +10,7 @@ on:
       # Validate stacked feature PRs on hosted runners without any secrets.
       - feature/cartoon-local-first-redesign
       - review/command-center-release-gates
+      - improve/offline-account-acceptance
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
