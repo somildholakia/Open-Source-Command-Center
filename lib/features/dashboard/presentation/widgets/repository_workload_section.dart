@@ -91,10 +91,15 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                       state.isBusy ? 'Loading repository totals…' : 'No open-work counts are available for the loaded repositories.',
                     )
                   else ...[
-                    Text(
-                      '${workload.total} open issues and pull requests',
-                      style: theme.textTheme.titleSmall,
-                      key: const ValueKey('repository-workload-total'),
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        workload.total == 1
+                            ? '1 open issue or pull request'
+                            : '${workload.total} open issues and pull requests',
+                        style: theme.textTheme.titleSmall,
+                        key: const ValueKey('repository-workload-total'),
+                      ),
                     ),
                     Text(
                       '${workload.reportedCount} of ${workload.loadedCount} loaded repositories reported counts.',
