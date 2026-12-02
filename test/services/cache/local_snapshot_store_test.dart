@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -89,6 +91,60 @@ void main() {
         isEmpty,
       );
     });
+
+    for (final value in <Object>[
+      3,
+      'x' * (LocalSnapshotStore.maxSnapshotBytes + 1),
+      // UTF-16 length is under the cap but UTF-8 size exceeds it.
+      LocalSnapshot(
+        payload: {'value': '界' * (LocalSnapshotStore.maxSnapshotBytes ~/ 3)},
+        cachedAt: DateTime.utc(2026),
+        schemaVersion: 1,
+      ),
+    ]) {
+      test(
+        'removes an invalid ${value.runtimeType} entry in isolation',
+        () async {
+          final prefs = await SharedPreferences.getInstance();
+          for (final who in ['alice', 'bob']) {
+            await store.write(
+              accountId: who,
+              namespace: 'profile',
+              schemaVersion: 1,
+              payload: {'who': who},
+            );
+          }
+          final key = prefs.getKeys().firstWhere(
+            (key) => prefs.getString(key)!.contains('alice'),
+          );
+          if (value is int) {
+            await prefs.setInt(key, value);
+          } else {
+            await prefs.setString(
+              key,
+              value is LocalSnapshot
+                  ? jsonEncode(value.toJson())
+                  : value as String,
+            );
+          }
+          expect(
+            await store.read(
+              accountId: 'alice',
+              namespace: 'profile',
+              schemaVersion: 1,
+            ),
+            isNull,
+          );
+          expect(prefs.containsKey(key), isFalse);
+          final other = await store.read(
+            accountId: 'bob',
+            namespace: 'profile',
+            schemaVersion: 1,
+          );
+          expect(other?.payload['who'], 'bob');
+        },
+      );
+    }
 
     test('marks stale snapshots without deleting them', () async {
       final old = LocalSnapshot(
