@@ -3,9 +3,10 @@
 A mobile-first Flutter app that turns open-source contribution into a personal developer adventure. Track GitHub activity, explore contribution history, and build momentum with locally calculated XP, levels, streaks, achievements, and quests.
 
 The dashboard's repository workload summarizes GitHub's combined open issue
-and pull-request counts for the repositories already loaded. It works from
-saved repository snapshots, shows the coverage of reported counts, and opens
-GitHub only when a repository shortcut is tapped. It does not sync assigned
+and pull-request counts for the loaded GitHub page (up to 30 owned repos). It works from
+saved repository snapshots, displays which totals were reported, and opens
+GitHub only when a repository shortcut is tapped. Repositories without a
+reported count are not counted as zero. It does not sync assigned
 tasks, notification inboxes, review requests, or CI checks.
 
 ## Product direction
