@@ -5,10 +5,26 @@
 class AppBuildIdentity {
   const AppBuildIdentity({required this.sourceRevision, required this.version});
 
-  static const current = AppBuildIdentity(
-    sourceRevision: String.fromEnvironment('OSCC_REVIEW_REVISION'),
-    version: String.fromEnvironment('OSCC_REVIEW_VERSION'),
+  static final current = AppBuildIdentity.fromStamp(
+    const String.fromEnvironment('OSCC_REVIEW_STAMP'),
   );
+
+  factory AppBuildIdentity.fromStamp(String stamp) {
+    // One complete, delimited record is also verified inside the shipped APK.
+    const unstamped = AppBuildIdentity(sourceRevision: '', version: '');
+    if (stamp.length > 132) return unstamped;
+    final parts = stamp.split('|');
+    if (parts.length != 4 ||
+        parts.first != 'OSCC_REVIEW_V1' ||
+        parts.last != 'END') {
+      return unstamped;
+    }
+    final identity = AppBuildIdentity(
+      sourceRevision: parts[1],
+      version: parts[2],
+    );
+    return identity.isStamped ? identity : unstamped;
+  }
 
   final String sourceRevision;
   final String version;

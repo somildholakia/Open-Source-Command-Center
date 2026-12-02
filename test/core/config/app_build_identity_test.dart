@@ -16,6 +16,20 @@ void main() {
     );
   });
 
+  test('only one complete delimited build record is interpreted', () {
+    const record = 'OSCC_REVIEW_V1|$revision|1.0.0+10|END';
+    expect(AppBuildIdentity.fromStamp(record).version, '1.0.0+10');
+    for (final invalid in [
+      '$record|more',
+      '${record}0',
+      record.replaceFirst('V1', 'V9'),
+      record.replaceFirst('+10', '+0'),
+      record.replaceFirst('END', ''),
+    ]) {
+      expect(AppBuildIdentity.fromStamp(invalid).fingerprint, isNull);
+    }
+  });
+
   test('missing or invalid build metadata can never look stamped', () {
     for (final revisionValue in [
       '',

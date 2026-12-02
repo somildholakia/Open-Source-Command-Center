@@ -19,7 +19,9 @@ def verify(apk_path: Path, revision: str, version: str) -> str:
     # Check the shipped archive rather than merely trusting the build command.
     with ZipFile(apk_path) as archive:
         kernel = archive.read("assets/flutter_assets/kernel_blob.bin")
-    if revision.encode("ascii") not in kernel or version.encode("ascii") not in kernel:
+    # Delimit the entire record so e.g. build 42 cannot match build 420.
+    stamp = f"OSCC_REVIEW_V1|{revision}|{version}|END".encode("ascii")
+    if stamp not in kernel:
         raise ValueError("Review source stamp was not found in the debug APK.")
 
     digest = hashlib.sha256()

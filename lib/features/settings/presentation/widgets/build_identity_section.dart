@@ -7,12 +7,9 @@ import '../../../../core/theme/app_typography.dart';
 
 /// Allows the operator to record the exact stamped source from an offline APK.
 class BuildIdentitySection extends StatelessWidget {
-  const BuildIdentitySection({
-    super.key,
-    this.identity = AppBuildIdentity.current,
-  });
+  const BuildIdentitySection({super.key, this.identity});
 
-  final AppBuildIdentity identity;
+  final AppBuildIdentity? identity;
 
   Future<void> _copy(BuildContext context, String fingerprint) async {
     var message = 'Build fingerprint copied.';
@@ -32,7 +29,8 @@ class BuildIdentitySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final fingerprint = identity.fingerprint;
+    final build = identity ?? AppBuildIdentity.current;
+    final fingerprint = build.fingerprint;
     if (fingerprint == null) {
       return Text(
         'This build has no source stamp. Use a stamped APK to record QA evidence.',
@@ -45,12 +43,12 @@ class BuildIdentitySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Version · ${identity.version}', style: AppTypography.labelMedium),
+        Text('Version · ${build.version}', style: AppTypography.labelMedium),
         AppSpacing.vSpaceXs,
         Text('Source revision', style: AppTypography.labelMedium),
         AppSpacing.vSpaceXxs,
         SelectableText(
-          identity.sourceRevision,
+          build.sourceRevision,
           style: AppTypography.monoSmall.copyWith(color: colorScheme.onSurface),
         ),
         AppSpacing.vSpaceXs,

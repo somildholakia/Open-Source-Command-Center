@@ -35,7 +35,6 @@ oscc_prepare_review_build() {
   oscc_revision="$revision"
   oscc_version="$version"
   oscc_review_defines=(
-    "--dart-define=OSCC_REVIEW_REVISION=$oscc_revision"
-    "--dart-define=OSCC_REVIEW_VERSION=$oscc_version"
+    "--dart-define=OSCC_REVIEW_STAMP=OSCC_REVIEW_V1|$oscc_revision|$oscc_version|END"
   )
 }

@@ -8,6 +8,7 @@ import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/core/config/app_build_identity.dart';
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/features/settings/presentation/widgets/settings_section_card.dart';
 import 'package:opensource_command_center/features/settings/presentation/widgets/theme_toggle.dart';
@@ -123,8 +124,7 @@ void main() {
         await tester.pumpWidget(_wrap(bloc));
         await tester.pumpAndSettle();
 
-        const revision = String.fromEnvironment('OSCC_REVIEW_REVISION');
-        if (revision.isEmpty) {
+        if (!AppBuildIdentity.current.isStamped) {
           expect(
             find.textContaining('This build has no source stamp'),
             findsOneWidget,

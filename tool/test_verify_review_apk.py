@@ -19,7 +19,7 @@ class ReviewApkVerifierTest(unittest.TestCase):
             with ZipFile(apk, "w") as archive:
                 archive.writestr(
                     "assets/flutter_assets/kernel_blob.bin",
-                    f"{self.revision}\0{self.version}",
+                    f"OSCC_REVIEW_V1|{self.revision}|{self.version}|END",
                 )
                 archive.writestr("other-entry", "also included in the receipt hash")
             self.assertEqual(
@@ -33,6 +33,8 @@ class ReviewApkVerifierTest(unittest.TestCase):
                     verify(apk, mismatched, self.version)
             with self.assertRaises(ValueError):
                 verify(apk, self.revision, "1.0.0-rc.2+805")
+            with self.assertRaises(ValueError):
+                verify(apk, self.revision, "1.0.0-rc.2+80")
 
     def test_missing_debug_kernel_is_not_reported_as_verified(self):
         with TemporaryDirectory() as scratch:

@@ -22,8 +22,7 @@ touch "$fixture/ignored.conf"
 oscc_prepare_review_build "$revision"
 [[ "$oscc_revision" == "$revision" && "$oscc_version" == "1.2.3-rc.1+42" ]]
 [[ "$oscc_build_name" == "1.2.3-rc.1" && "$oscc_build_number" == 42 ]]
-[[ "${oscc_review_defines[0]}" == "--dart-define=OSCC_REVIEW_REVISION=$revision" ]]
-[[ "${oscc_review_defines[1]}" == "--dart-define=OSCC_REVIEW_VERSION=1.2.3-rc.1+42" ]]
+[[ "${oscc_review_defines[0]}" == "--dart-define=OSCC_REVIEW_STAMP=OSCC_REVIEW_V1|$revision|1.2.3-rc.1+42|END" ]]
 
 refuse() {
   if oscc_prepare_review_build "$1" 2>/dev/null; then
