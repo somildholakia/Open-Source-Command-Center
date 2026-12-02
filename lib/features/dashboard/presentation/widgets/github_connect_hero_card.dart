@@ -28,6 +28,11 @@ class GithubConnectHeroCard extends StatelessWidget {
           previous.failure != current.failure,
       builder: (context, state) {
         switch (state.phase) {
+          case IntegrationPhase.preview:
+            return const _HeroShell(
+              title: 'LOCAL PREVIEW',
+              subtitle: 'GitHub is disabled in local preview. Saved account data stays private.',
+            );
           case IntegrationPhase.connected:
             return const GithubConnectedBanner();
           case IntegrationPhase.connecting:

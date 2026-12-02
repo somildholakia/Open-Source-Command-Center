@@ -104,15 +104,19 @@ class GitHubApiClient {
       case 200:
       case 201:
         try {
-          return jsonDecode(response.body);
+          return jsonDecode(utf8.decode(response.bodyBytes));
         } catch (_) {
           throw ApiUnavailable(statusCode: status);
         }
       case 401:
         throw const AuthorizationExpired();
       case 403:
-        if (response.headers['x-ratelimit-remaining'] == '0') {
-          throw RateLimited(resetAt: _parseResetHeader(response));
+      case 429:
+        if (status == 429 ||
+            response.headers['x-ratelimit-remaining'] == '0' ||
+            response.headers.containsKey('retry-after') ||
+            _isSecondaryLimit(response)) {
+          throw RateLimited(resetAt: _retryAt(response));
         }
         throw const PermissionDenied();
       case 404:
@@ -127,12 +131,39 @@ class GitHubApiClient {
     }
   }
 
-  DateTime? _parseResetHeader(http.Response response) {
-    final raw = response.headers['x-ratelimit-reset'];
-    if (raw == null) return null;
-    final seconds = int.tryParse(raw);
-    if (seconds == null) return null;
-    return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+  bool _isSecondaryLimit(http.Response response) {
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      final message = body is Map ? body['message'] : null;
+      return message is String &&
+          message.toLowerCase().contains('secondary rate limit');
+    } on FormatException {
+      return false;
+    }
+  }
+
+  DateTime? _retryAt(http.Response response) {
+    // GitHub documents retry-after in seconds. If both headers are present,
+    // an exhausted primary quota and a secondary cooldown must both elapse.
+    final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    const maxEpochSeconds = 8640000000000; // Dart DateTime's supported range.
+    final delay = int.tryParse(response.headers['retry-after'] ?? '');
+    int? until;
+    if (delay != null && delay >= 0 && delay <= maxEpochSeconds - nowSeconds) {
+      until = nowSeconds + delay;
+    }
+    if (response.headers['x-ratelimit-remaining'] == '0') {
+      final reset = int.tryParse(response.headers['x-ratelimit-reset'] ?? '');
+      if (reset != null &&
+          reset >= 0 &&
+          reset <= maxEpochSeconds &&
+          (until == null || reset > until)) {
+        until = reset;
+      }
+    }
+    return until == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(until * 1000);
   }
 
   /// Exposed for testing.

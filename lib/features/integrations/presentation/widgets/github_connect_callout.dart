@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/status_message_card.dart';
 import '../../../../domain/domain.dart';
 import '../bloc/integration_bloc.dart';
 import '../utils/failure_message.dart';
@@ -33,6 +34,12 @@ class GithubConnectCallout extends StatelessWidget {
           previous.phase != current.phase ||
           previous.failure != current.failure,
       builder: (context, state) {
+        if (state.phase == IntegrationPhase.preview) {
+          return const StatusMessageCard(
+            icon: Icons.lock_outline_rounded,
+            message: 'GitHub is disabled in local preview.',
+          );
+        }
         final failed = state.phase == IntegrationPhase.error;
         final expired = state.phase == IntegrationPhase.expired;
         final bodyText = failed && state.failure != null

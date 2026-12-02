@@ -37,21 +37,18 @@ class ContributionDayData {
   }) {
     final today = now ?? DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
-    // Monday of the current week.
-    final thisWeekStart = todayDate.subtract(
-      Duration(days: todayDate.weekday - DateTime.monday),
-    );
-    final firstWeekStart = thisWeekStart.subtract(
-      Duration(days: 7 * (weekCount - 1)),
-    );
-
+    final firstDay =
+        today.day - (today.weekday - DateTime.monday) - 7 * (weekCount - 1);
     return List.generate(weekCount, (weekIndex) {
-      final weekStart = firstWeekStart.add(Duration(days: 7 * weekIndex));
       return List.generate(7, (dayIndex) {
-        final date = weekStart.add(Duration(days: dayIndex));
+        final date = DateTime(
+          today.year,
+          today.month,
+          firstDay + 7 * weekIndex + dayIndex,
+        );
         return ContributionDayData(
           date: date,
-          count: summary.countForDate(date),
+          count: date.isAfter(todayDate) ? 0 : summary.countForDate(date),
         );
       });
     }, growable: false);
