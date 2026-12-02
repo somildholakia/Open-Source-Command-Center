@@ -53,7 +53,11 @@ class ContributionsPage extends StatelessWidget {
                       accent: Color(0xFF7C4DFF),
                     ),
                     AppSpacing.vSpaceLg,
-                    ContributionsHeader(isSample: !state.isConnected),
+                    ContributionsHeader(
+                      isSample: !state.isConnected,
+                      isSaved: state.isContributionSaved,
+                      hasCalendar: state.contributions != null,
+                    ),
                     AppSpacing.vSpaceLg,
                     if (state.isContributionSaved &&
                         state.failure != null &&
