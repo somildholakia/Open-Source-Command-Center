@@ -52,6 +52,11 @@ class IntegrationDataRefreshRequested extends IntegrationEvent {
   const IntegrationDataRefreshRequested();
 }
 
+/// A signed-in app returned from the background; retry eligible offline data.
+class IntegrationForegroundResumeRequested extends IntegrationEvent {
+  const IntegrationForegroundResumeRequested();
+}
+
 /// Firebase session ended (sign out) — drop in-memory connection state.
 class IntegrationResetRequested extends IntegrationEvent {
   const IntegrationResetRequested();
@@ -137,6 +142,10 @@ class IntegrationState extends Equatable {
   /// The displayed feed came from cache or an older successful request.
   final bool isActivitySaved;
 
+  /// At least one endpoint failed and none of the failures were other than
+  /// network unavailability. Not persisted or inferred from the banner error.
+  final bool canRetryNetworkOnResume;
+
   const IntegrationState({
     this.phase = IntegrationPhase.unknown,
     this.prompt,
@@ -154,6 +163,7 @@ class IntegrationState extends Equatable {
     this.hasActivitySnapshot = false,
     this.activityFailure,
     this.isActivitySaved = false,
+    this.canRetryNetworkOnResume = false,
   });
 
   bool get isConnected => phase == IntegrationPhase.connected;
@@ -181,6 +191,7 @@ class IntegrationState extends Equatable {
     ProviderFailure? activityFailure,
     bool clearActivityFailure = false,
     bool? isActivitySaved,
+    bool? canRetryNetworkOnResume,
   }) {
     return IntegrationState(
       phase: phase ?? this.phase,
@@ -203,6 +214,8 @@ class IntegrationState extends Equatable {
           ? null
           : (activityFailure ?? this.activityFailure),
       isActivitySaved: isActivitySaved ?? this.isActivitySaved,
+      canRetryNetworkOnResume:
+          canRetryNetworkOnResume ?? this.canRetryNetworkOnResume,
     );
   }
 
@@ -224,6 +237,7 @@ class IntegrationState extends Equatable {
     hasActivitySnapshot,
     activityFailure,
     isActivitySaved,
+    canRetryNetworkOnResume,
   ];
 }
 
@@ -234,6 +248,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
   final Future<LocalSnapshotStore> Function() _snapshotStoreFactory;
   static const int _snapshotSchemaVersion = 1;
   int _lifecycleGeneration = 0;
+  int? _resumeRetryGeneration;
 
   IntegrationBloc({
     required this.provider,
@@ -260,6 +275,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     );
     _onLive<IntegrationDisconnectRequested>(_onDisconnectRequested);
     _onLive<IntegrationDataRefreshRequested>(_onDataRefreshRequested);
+    _onLive<IntegrationForegroundResumeRequested>(_onForegroundResumeRequested);
     _onLive<IntegrationResetRequested>(_onResetRequested);
   }
 
@@ -847,6 +863,32 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     emit(const IntegrationState(phase: IntegrationPhase.disconnected));
   }
 
+  Future<void> _onForegroundResumeRequested(
+    IntegrationForegroundResumeRequested event,
+    Emitter<IntegrationState> emit,
+  ) async {
+    final record = state.connection;
+    final account = record?.account;
+    if (!state.isConnected ||
+        state.isBusy ||
+        !state.canRetryNetworkOnResume ||
+        provider.providerId != 'github' ||
+        record?.providerId != 'github' ||
+        account == null ||
+        account.username.trim().isEmpty ||
+        _resumeRetryGeneration == _lifecycleGeneration) {
+      return;
+    }
+
+    // One foreground retry per outage for this account lifecycle. Never enqueue
+    // an unscoped event that could run later for a replacement account.
+    _resumeRetryGeneration = _lifecycleGeneration;
+    await _onDataRefreshRequested(
+      const IntegrationDataRefreshRequested(),
+      emit,
+    );
+  }
+
   Future<void> _onDataRefreshRequested(
     IntegrationDataRefreshRequested event,
     Emitter<IntegrationState> emit,
@@ -868,6 +910,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isLoadingData: !hadData,
         isRefreshing: hadData,
         clearFailure: true,
+        canRetryNetworkOnResume: false,
       ),
     );
 
@@ -945,6 +988,11 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
       failure = contributions;
     }
 
+    final networkOnlyFailure =
+        failure != null &&
+        results.whereType<ProviderFailure>().every(
+          (error) => error is NetworkUnavailable,
+        );
     final updatedRecord = state.connection?.copyWith(
       lastSyncedAt: failure == null ? DateTime.now() : null,
     );
@@ -972,6 +1020,9 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
       }
     }
 
+    // Re-arm only after a complete sync. Further returns during the same
+    // outage leave retry to the explicit action.
+    if (failure == null) _resumeRetryGeneration = null;
     emit(
       state.copyWith(
         phase: IntegrationPhase.connected,
@@ -992,6 +1043,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRefreshing: false,
         failure: failure,
         isStale: failure != null,
+        canRetryNetworkOnResume: networkOnlyFailure,
         hasActivitySnapshot:
             activities is List<DeveloperActivity> || state.hasActivitySnapshot,
         clearActivityFailure: activities is! ProviderFailure,

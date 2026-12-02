@@ -8,6 +8,7 @@ import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
+import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/offline_account_scenario.dart';
 
 void main() {
@@ -43,6 +44,8 @@ void main() {
       }
 
       assertSelected('/', 'Home');
+      await simulateForegroundReturn(tester);
+      expect(find.text('LOCAL PREVIEW'), findsOneWidget);
       expect(find.byTooltip('Refresh GitHub data'), findsNothing);
       for (final path in ['activity', 'contributions', 'progress', 'profile']) {
         await tester.tap(tab('/$path'));
