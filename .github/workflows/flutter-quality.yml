@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+      # This isolated, read-only review must also run when PR checks are unavailable.
+      - improve/repository-workload
   pull_request:
     branches:
       - main
