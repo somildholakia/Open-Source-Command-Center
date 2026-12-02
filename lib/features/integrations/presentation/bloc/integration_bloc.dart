@@ -121,6 +121,10 @@ class IntegrationState extends Equatable {
   /// True when displayed provider data came from local cache or a refresh failed.
   final bool isStale;
 
+  /// The displayed calendar is from an earlier successful sync. Other
+  /// datasets can fail independently without making this calendar stale.
+  final bool isContributionSaved;
+
   const IntegrationState({
     this.phase = IntegrationPhase.unknown,
     this.prompt,
@@ -133,6 +137,7 @@ class IntegrationState extends Equatable {
     this.isRefreshing = false,
     this.failure,
     this.isStale = false,
+    this.isContributionSaved = false,
   });
 
   bool get isConnected => phase == IntegrationPhase.connected;
@@ -154,6 +159,7 @@ class IntegrationState extends Equatable {
     ProviderFailure? failure,
     bool clearFailure = false,
     bool? isStale,
+    bool? isContributionSaved,
   }) {
     return IntegrationState(
       phase: phase ?? this.phase,
@@ -169,6 +175,7 @@ class IntegrationState extends Equatable {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
+      isContributionSaved: isContributionSaved ?? this.isContributionSaved,
     );
   }
 
@@ -185,6 +192,7 @@ class IntegrationState extends Equatable {
     isRefreshing,
     failure,
     isStale,
+    isContributionSaved,
   ];
 }
 
@@ -420,6 +428,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
             activities: activities ?? const [],
             contributions: contributions,
             isStale: true,
+            isContributionSaved: contributions != null,
           ),
         );
       }
@@ -949,6 +958,9 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRefreshing: false,
         failure: failure,
         isStale: failure != null,
+        isContributionSaved:
+            contributions is! ContributionSummary &&
+            state.contributions != null,
       ),
     );
   }

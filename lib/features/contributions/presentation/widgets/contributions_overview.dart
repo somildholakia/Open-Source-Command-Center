@@ -35,6 +35,9 @@ class ContributionsOverview extends StatelessWidget {
   /// Whether the section shows sample preview data.
   final bool isSample;
 
+  /// Whether this chart comes from an earlier sync.
+  final bool isSaved;
+
   /// Stat cards to render; null uses the sample set.
   final List<ContributionStatData>? stats;
 
@@ -44,6 +47,7 @@ class ContributionsOverview extends StatelessWidget {
   const ContributionsOverview({
     super.key,
     this.isSample = true,
+    this.isSaved = false,
     this.stats,
     this.weeks,
   });
@@ -182,7 +186,7 @@ class ContributionsOverview extends StatelessWidget {
         AppSpacing.vSpaceXl,
 
         // Contribution heatmap/calendar
-        ContributionsCalendar(weeks: weeks),
+        ContributionsCalendar(weeks: weeks, isSaved: isSaved),
       ],
     );
   }

@@ -5,6 +5,8 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../domain/domain.dart';
 
+enum ContributionDayStatus { observed, missing, future }
+
 /// One day of contribution data for the heatmap.
 class ContributionDayData {
   /// Calendar date (local, midnight-normalized by callers).
@@ -13,7 +15,13 @@ class ContributionDayData {
   /// Contributions recorded on [date].
   final int count;
 
-  const ContributionDayData({required this.date, required this.count});
+  final ContributionDayStatus status;
+
+  const ContributionDayData({
+    required this.date,
+    required this.count,
+    this.status = ContributionDayStatus.observed,
+  });
 
   /// Heatmap intensity level (0-4) derived from [count].
   ///
@@ -46,9 +54,20 @@ class ContributionDayData {
           today.month,
           firstDay + 7 * weekIndex + dayIndex,
         );
+        final key =
+            '${date.year.toString().padLeft(4, '0')}-'
+            '${date.month.toString().padLeft(2, '0')}-'
+            '${date.day.toString().padLeft(2, '0')}';
+        final count = summary.dailyCounts[key];
+        final status = date.isAfter(todayDate)
+            ? ContributionDayStatus.future
+            : count == null || count < 0
+            ? ContributionDayStatus.missing
+            : ContributionDayStatus.observed;
         return ContributionDayData(
           date: date,
-          count: date.isAfter(todayDate) ? 0 : summary.countForDate(date),
+          count: status == ContributionDayStatus.observed ? count! : 0,
+          status: status,
         );
       });
     }, growable: false);
@@ -58,13 +77,16 @@ class ContributionDayData {
 /// Contribution heatmap/calendar.
 ///
 /// Renders four week rows (Mon-Sun columns):
-/// - [weeks] provided: real contribution data (LIVE badge, dated week labels)
+/// - [weeks] provided: real contribution data (LIVE or SAVED, dated week labels)
 /// - [weeks] null: Phase 1 sample grid, clearly marked SAMPLE
 class ContributionsCalendar extends StatelessWidget {
   /// Real contribution weeks, oldest first. Null renders the sample grid.
   final List<List<ContributionDayData>>? weeks;
 
-  const ContributionsCalendar({super.key, this.weeks});
+  /// Saved real data should never use the LIVE badge.
+  final bool isSaved;
+
+  const ContributionsCalendar({super.key, this.weeks, this.isSaved = false});
 
   /// Sample intensity levels for the preview grid (0-4).
   static const List<List<int>> _mockWeekData = [
@@ -112,7 +134,7 @@ class ContributionsCalendar extends StatelessWidget {
     'Sun',
   ];
 
-  bool get _isLive => weeks != null;
+  bool get _isLive => weeks != null && !isSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -208,9 +230,22 @@ class ContributionsCalendar extends StatelessWidget {
                           width: 0.5,
                         ),
                       ),
-                      child: Tooltip(
-                        message: rows[weekIndex][dayIndex].tooltip,
-                        child: const SizedBox.expand(),
+                      child: Semantics(
+                        container: true,
+                        excludeSemantics: true,
+                        label: rows[weekIndex][dayIndex].tooltip,
+                        child: Tooltip(
+                          message: rows[weekIndex][dayIndex].tooltip,
+                          excludeFromSemantics: true,
+                          child: Center(
+                            child: Text(
+                              rows[weekIndex][dayIndex].symbol,
+                              style: const TextStyle(fontSize: 10),
+                              maxLines: 1,
+                              overflow: TextOverflow.clip,
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -219,6 +254,15 @@ class ContributionsCalendar extends StatelessWidget {
           ),
         AppSpacing.vSpaceMd,
 
+        if (weeks != null) ...[
+          Text(
+            '? Missing data   ·   – Future date',
+            style: AppTypography.captionSmall.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          AppSpacing.vSpaceXxs,
+        ],
         // Legend
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -255,8 +299,7 @@ class ContributionsCalendar extends StatelessWidget {
     );
   }
 
-  /// Renders the SAMPLE badge for preview data or the LIVE badge for real
-  /// provider data, so the two are never confused.
+  /// Distinguishes sample, saved, and freshly synced calendars.
   Widget _buildBadge(BuildContext context) {
     final accent = _isLive ? AppColors.successAccent : AppColors.warningAccent;
     final background = _isLive
@@ -283,7 +326,11 @@ class ContributionsCalendar extends StatelessWidget {
           ),
           AppSpacing.hSpaceXxs,
           Text(
-            _isLive ? 'LIVE' : 'SAMPLE',
+            _isLive
+                ? 'LIVE'
+                : weeks != null
+                ? 'SAVED'
+                : 'SAMPLE',
             style: AppTypography.captionSmall.copyWith(
               color: accent,
               fontWeight: FontWeight.w700,
@@ -337,9 +384,20 @@ class ContributionsCalendar extends StatelessWidget {
                 final count = day.count;
                 return _Cell(
                   level: day.level,
-                  tooltip: count > 0
-                      ? '$count contribution${count == 1 ? '' : 's'} on $date'
-                      : 'No contributions on $date',
+                  symbol: switch (day.status) {
+                    ContributionDayStatus.missing => '?',
+                    ContributionDayStatus.future => '–',
+                    ContributionDayStatus.observed => '',
+                  },
+                  tooltip: switch (day.status) {
+                    ContributionDayStatus.missing =>
+                      'No contribution data for $date',
+                    ContributionDayStatus.future => '$date (future date)',
+                    ContributionDayStatus.observed =>
+                      count > 0
+                          ? '$count contribution${count == 1 ? '' : 's'} on $date'
+                          : 'No contributions on $date',
+                  },
                 );
               })
               .toList(growable: false),
@@ -352,6 +410,7 @@ class ContributionsCalendar extends StatelessWidget {
 class _Cell {
   final int level;
   final String tooltip;
+  final String symbol;
 
-  const _Cell({required this.level, required this.tooltip});
+  const _Cell({required this.level, required this.tooltip, this.symbol = ''});
 }

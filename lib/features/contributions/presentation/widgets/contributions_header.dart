@@ -16,7 +16,15 @@ class ContributionsHeader extends StatelessWidget {
   /// Whether preview sample data is being shown.
   final bool isSample;
 
-  const ContributionsHeader({super.key, this.isSample = true});
+  final bool isSaved;
+  final bool hasCalendar;
+
+  const ContributionsHeader({
+    super.key,
+    this.isSample = true,
+    this.isSaved = false,
+    this.hasCalendar = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +101,7 @@ class ContributionsHeader extends StatelessWidget {
           spacing: AppSpacing.xs,
           runSpacing: AppSpacing.xs,
           children: [
-            _buildDataLabel(),
+            if (isSample || hasCalendar) _buildDataLabel(),
             _buildFilterChip(label: 'All Time', isSelected: true),
             _buildFilterChip(
               label: 'This Week',
@@ -111,19 +119,19 @@ class ContributionsHeader extends StatelessWidget {
     );
   }
 
-  /// Builds the data-source label: SAMPLE DATA for previews, LIVE once real
-  /// provider contributions are rendered.
+  /// Distinguishes sample, saved, and freshly fetched calendar data.
   Widget _buildDataLabel() {
-    final accent = isSample ? AppColors.warningAccent : AppColors.successAccent;
+    final isLive = !isSample && !isSaved;
+    final accent = isLive ? AppColors.successAccent : AppColors.warningAccent;
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: AppSpacing.xxs,
       ),
       decoration: BoxDecoration(
-        color: isSample
-            ? AppColors.warningBackground
-            : accent.withValues(alpha: 0.12),
+        color: isLive
+            ? accent.withValues(alpha: 0.12)
+            : AppColors.warningBackground,
         borderRadius: AppSpacing.borderRadiusFull,
         border: Border.all(color: accent.withValues(alpha: 0.3)),
       ),
@@ -131,13 +139,17 @@ class ContributionsHeader extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            isSample ? Icons.schedule_rounded : Icons.public_rounded,
+            isLive ? Icons.public_rounded : Icons.schedule_rounded,
             size: 12,
             color: accent,
           ),
           AppSpacing.hSpaceXxs,
           Text(
-            isSample ? 'SAMPLE DATA' : 'LIVE',
+            isSample
+                ? 'SAMPLE DATA'
+                : isSaved
+                ? 'SAVED'
+                : 'LIVE',
             style: AppTypography.captionSmall.copyWith(
               color: accent,
               fontWeight: FontWeight.w700,

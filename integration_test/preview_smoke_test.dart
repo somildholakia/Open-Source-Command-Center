@@ -4,6 +4,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
+import '../test/support/offline_account_scenario.dart';
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,4 +45,10 @@ void main() {
     expect(preview, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+  testWidgets(
+    'stored account recovers offline and disconnect isolates the next account',
+    (tester) async {
+      await exerciseOfflineAccount(tester);
+    },
+  );
 }

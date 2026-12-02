@@ -53,9 +53,13 @@ class ContributionsPage extends StatelessWidget {
                       accent: Color(0xFF7C4DFF),
                     ),
                     AppSpacing.vSpaceLg,
-                    ContributionsHeader(isSample: !state.isConnected),
+                    ContributionsHeader(
+                      isSample: !state.isConnected,
+                      isSaved: state.isContributionSaved,
+                      hasCalendar: state.contributions != null,
+                    ),
                     AppSpacing.vSpaceLg,
-                    if (state.isStale &&
+                    if (state.isContributionSaved &&
                         state.failure != null &&
                         state.contributions != null) ...[
                       StatusMessageCard(
@@ -69,7 +73,7 @@ class ContributionsPage extends StatelessWidget {
                         ),
                       ),
                       AppSpacing.vSpaceMd,
-                    ] else if (state.isStale) ...[
+                    ] else if (state.isContributionSaved) ...[
                       StatusMessageCard(
                         icon: Icons.cloud_off_rounded,
                         message:
@@ -181,6 +185,7 @@ class ContributionsPage extends StatelessWidget {
 
           return ContributionsOverview(
             isSample: false,
+            isSaved: state.isContributionSaved,
             stats: stats,
             weeks: ContributionDayData.weeksFromSummary(summary),
           );
