@@ -128,6 +128,15 @@ class IntegrationState extends Equatable {
   /// The displayed repository list is from an older successful sync.
   final bool isRepositorySaved;
 
+  /// A cache read or provider sync completed, including a genuinely empty feed.
+  final bool hasActivitySnapshot;
+
+  /// The Activity endpoint's most recent request failed independently.
+  final ProviderFailure? activityFailure;
+
+  /// The displayed feed came from cache or an older successful request.
+  final bool isActivitySaved;
+
   const IntegrationState({
     this.phase = IntegrationPhase.unknown,
     this.prompt,
@@ -142,6 +151,9 @@ class IntegrationState extends Equatable {
     this.isStale = false,
     this.isContributionSaved = false,
     this.isRepositorySaved = false,
+    this.hasActivitySnapshot = false,
+    this.activityFailure,
+    this.isActivitySaved = false,
   });
 
   bool get isConnected => phase == IntegrationPhase.connected;
@@ -165,6 +177,10 @@ class IntegrationState extends Equatable {
     bool? isStale,
     bool? isContributionSaved,
     bool? isRepositorySaved,
+    bool? hasActivitySnapshot,
+    ProviderFailure? activityFailure,
+    bool clearActivityFailure = false,
+    bool? isActivitySaved,
   }) {
     return IntegrationState(
       phase: phase ?? this.phase,
@@ -182,6 +198,11 @@ class IntegrationState extends Equatable {
       isStale: isStale ?? this.isStale,
       isContributionSaved: isContributionSaved ?? this.isContributionSaved,
       isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
+      hasActivitySnapshot: hasActivitySnapshot ?? this.hasActivitySnapshot,
+      activityFailure: clearActivityFailure
+          ? null
+          : (activityFailure ?? this.activityFailure),
+      isActivitySaved: isActivitySaved ?? this.isActivitySaved,
     );
   }
 
@@ -200,6 +221,9 @@ class IntegrationState extends Equatable {
     isStale,
     isContributionSaved,
     isRepositorySaved,
+    hasActivitySnapshot,
+    activityFailure,
+    isActivitySaved,
   ];
 }
 
@@ -437,6 +461,8 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
             isStale: true,
             isContributionSaved: contributions != null,
             isRepositorySaved: repositories != null,
+            hasActivitySnapshot: activities != null,
+            isActivitySaved: activities != null,
           ),
         );
       }
@@ -835,7 +861,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     final hadData =
         state.profile != null ||
         state.repositories.isNotEmpty ||
-        state.activities.isNotEmpty ||
+        state.hasActivitySnapshot ||
         state.contributions != null;
     emit(
       state.copyWith(
@@ -966,6 +992,12 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRefreshing: false,
         failure: failure,
         isStale: failure != null,
+        hasActivitySnapshot:
+            activities is List<DeveloperActivity> || state.hasActivitySnapshot,
+        clearActivityFailure: activities is! ProviderFailure,
+        activityFailure: activities is ProviderFailure ? activities : null,
+        isActivitySaved:
+            activities is! List<DeveloperActivity> && state.hasActivitySnapshot,
         isRepositorySaved:
             repositories is! List<Repository> &&
             (state.repositories.isNotEmpty || state.isRepositorySaved),

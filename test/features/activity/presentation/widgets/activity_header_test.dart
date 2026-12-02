@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_header.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_type_badge.dart';
 
 void main() {
   group('ActivityHeader', () {
@@ -24,18 +25,31 @@ void main() {
       );
     });
 
-    testWidgets('renders live feed badge', (tester) async {
+    testWidgets('discloses the sample feed and omits nonfunctional filters', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ActivityHeader())),
       );
 
-      expect(find.text('LIVE FEED'), findsOneWidget);
-      expect(find.byIcon(Icons.stream_rounded), findsOneWidget);
+      expect(find.text('Sample feed'), findsOneWidget);
+      expect(find.text('Synced feed'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
     });
 
-    testWidgets('renders filter chips', (tester) async {
+    testWidgets('reviewable filters are accessible and selectable', (
+      tester,
+    ) async {
+      ActivityFilter? selection;
       await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ActivityHeader())),
+        MaterialApp(
+          home: Scaffold(
+            body: ActivityHeader(
+              source: ActivityFeedSource.saved,
+              onChanged: (filter) => selection = filter,
+            ),
+          ),
+        ),
       );
 
       expect(find.text('All'), findsOneWidget);
@@ -43,19 +57,12 @@ void main() {
       expect(find.text('Issues'), findsOneWidget);
       expect(find.text('Commits'), findsOneWidget);
       expect(find.text('Reviews'), findsOneWidget);
-    });
-
-    testWidgets('"All" filter is selected by default', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ActivityHeader())),
-      );
-
-      final allChip = find.ancestor(
-        of: find.text('All'),
-        matching: find.byType(Container),
-      );
-
-      expect(allChip, findsWidgets);
+      expect(find.text('Saved feed'), findsOneWidget);
+      final all = find.widgetWithText(ChoiceChip, 'All');
+      expect(tester.widget<ChoiceChip>(all).selected, isTrue);
+      expect(tester.getSize(all).height, greaterThanOrEqualTo(48));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Issues'));
+      expect(selection, ActivityFilter.issues);
     });
   });
 }

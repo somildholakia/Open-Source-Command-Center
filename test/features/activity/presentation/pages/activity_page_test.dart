@@ -101,6 +101,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(ActivityTimelinePlaceholder), findsOneWidget);
+      expect(find.text('Sample feed'), findsOneWidget);
+      expect(find.text('Synced feed'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('connected: renders real normalized activity', (tester) async {
@@ -167,6 +170,7 @@ void main() {
       expect(find.text('Add provider abstraction'), findsOneWidget);
 
       // Filter to commits only.
+      await tester.ensureVisible(find.text('Commits'));
       await tester.tap(find.text('Commits'));
       await tester.pump();
 
@@ -174,6 +178,7 @@ void main() {
       expect(find.text('Add provider abstraction'), findsNothing);
 
       // Filter with no matches shows an explicit empty message.
+      await tester.ensureVisible(find.text('Issues'));
       await tester.tap(find.text('Issues'));
       await tester.pump();
 
@@ -181,6 +186,120 @@ void main() {
         find.textContaining('No Issues activity in your recent events'),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+      'search matches multiple fields, composes with type and resets',
+      (tester) async {
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          profile: sampleProfile(),
+          activities: [
+            sampleActivity(
+              id: 'pr-a',
+              type: DeveloperActivityType.pullRequestOpened,
+              title: 'Improve reader startup',
+              repository: 'org/reader',
+              identifier: '#42',
+            ),
+            sampleActivity(
+              id: 'issue-a',
+              type: DeveloperActivityType.issueOpened,
+              title: 'Reader startup diagnostic',
+              repository: 'org/other',
+              identifier: '#142',
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        final requests = provider.fetchActivityCalls;
+        final search = find.byType(TextField);
+        await tester.ensureVisible(search);
+        await tester.enterText(search, '  ORG/READER   #42  ');
+        await tester.pumpAndSettle();
+        expect(find.text('1 of 2 loaded activities'), findsOneWidget);
+        expect(find.text('Improve reader startup'), findsOneWidget);
+        expect(find.text('Reader startup diagnostic'), findsNothing);
+        final issues = find.widgetWithText(ChoiceChip, 'Issues');
+        await tester.ensureVisible(issues);
+        await tester.tap(issues);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('No loaded activities match your search and filters.'),
+          findsOneWidget,
+        );
+        final reset = find.text('Reset activity filters');
+        await tester.ensureVisible(reset);
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+        expect(find.text('2 of 2 loaded activities'), findsOneWidget);
+        expect(provider.fetchActivityCalls, requests);
+      },
+    );
+
+    testWidgets(
+      'saved empty feed is distinguishable from a first failed sync',
+      (tester) async {
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          activities: const [],
+        );
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        expect(find.text('Synced feed'), findsOneWidget);
+        provider.dataFailure = const NetworkUnavailable();
+        tester
+            .element(find.byType(ActivityPage))
+            .read<IntegrationBloc>()
+            .add(const IntegrationDataRefreshRequested());
+        await settle(tester);
+        expect(find.text('Saved feed'), findsOneWidget);
+        expect(find.text('Feed unavailable'), findsNothing);
+        expect(
+          find.text(
+            'No public activity was present at the last successful sync.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('320dp and 200 percent text keeps filters and reset usable', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      final provider = FakeDeveloperProvider(
+        connected: true,
+        activities: [sampleActivity(title: 'Accessible search fixture')],
+      );
+      await tester.pumpWidget(
+        createTestWidget(provider: provider, store: connectedStore()),
+      );
+      await settle(tester);
+
+      final search = find.byType(TextField);
+      await tester.ensureVisible(search);
+      await tester.enterText(search, 'no matching activity');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      final reset = find.text('Reset activity filters');
+      await tester.ensureVisible(reset);
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 1 loaded activity'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('connected with no activity shows an explicit empty state', (
@@ -221,6 +340,8 @@ void main() {
       await settle(tester);
 
       expect(find.textContaining('GitHub rate limit reached'), findsOneWidget);
+      expect(find.text('Feed unavailable'), findsOneWidget);
+      expect(find.text('Saved feed'), findsNothing);
       expect(find.text('Retry'), findsOneWidget);
     });
 

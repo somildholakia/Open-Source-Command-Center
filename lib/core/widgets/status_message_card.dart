@@ -42,21 +42,37 @@ class StatusMessageCard extends StatelessWidget {
               : colorScheme.outline.withValues(alpha: 0.4),
         ),
       ),
-      child: Row(
-        children: [
-          Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
-          AppSpacing.hSpaceXs,
-          Expanded(
-            child: Text(
-              message,
-              style: AppTypography.bodySmall.copyWith(color: color),
-            ),
-          ),
-          if (actionLabel != null) ...[
-            AppSpacing.hSpaceXs,
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final action = actionLabel == null
+              ? null
+              : TextButton(onPressed: onAction, child: Text(actionLabel!));
+          final stackAction =
+              action != null &&
+              (constraints.maxWidth < 350 ||
+                  MediaQuery.textScalerOf(context).scale(14) >= 21);
+          final content = Row(
+            children: [
+              Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
+              AppSpacing.hSpaceXs,
+              Expanded(
+                child: Text(
+                  message,
+                  style: AppTypography.bodySmall.copyWith(color: color),
+                ),
+              ),
+              if (action != null && !stackAction) ...[
+                AppSpacing.hSpaceXs,
+                action,
+              ],
+            ],
+          );
+          if (!stackAction) return content;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [content, AppSpacing.vSpaceXs, action],
+          );
+        },
       ),
     );
   }
