@@ -27,6 +27,18 @@ Do not paste Firebase configuration, client secrets, access tokens, or signing k
 - [ ] Switch Dark, Light, and System themes; navigate between screens and restart the app to verify the preference persists.
 - [ ] Sign out and confirm the app returns to the login flow.
 
+## Automated installed preview smoke
+
+The read-only hosted Flutter quality workflow installs a debug integration APK
+on a fresh API 34 emulator at 320 logical pixels. It checks real app startup
+without Firebase configuration, the four destination tabs, absence of provider
+authorization actions in preview, and return to the login screen on sign-out.
+This does not replace a configured-device run: live GitHub authorization,
+airplane-mode cached refresh, screen-reader interaction, and release signing
+remain manual gates. To repeat on your own debug emulator:
+
+    flutter test -d emulator-5554 integration_test/preview_smoke_test.dart
+
 ## GitHub and local-first data
 
 - [ ] Start Connect GitHub and confirm a device code and verification link appear.

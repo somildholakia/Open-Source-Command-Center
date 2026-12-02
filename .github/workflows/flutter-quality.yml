@@ -7,11 +7,17 @@ on:
   pull_request:
     branches:
       - main
+      # Validate stacked feature PRs on hosted runners without any secrets.
+      - feature/cartoon-local-first-redesign
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
 permissions:
   contents: read
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
 
 concurrency:
   group: flutter-quality-${{ github.workflow }}-${{ github.ref }}
@@ -41,7 +47,7 @@ jobs:
         run: flutter pub get
 
       - name: Check Dart formatting
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
 
       - name: Analyze
         run: flutter analyze --no-pub
@@ -64,3 +70,74 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+  android-preview:
+    name: Installed Android local preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.2'
+          cache: true
+
+      - name: Prepare Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          tools="$sdk/cmdline-tools/latest/bin"
+          if [[ ! -x "$tools/sdkmanager" ]]; then
+            versioned=( "$sdk"/cmdline-tools/*/bin/sdkmanager )
+            if [[ ! -x "${versioned[0]}" ]]; then
+              echo "::error::Android command-line tools are missing from $sdk"
+              exit 1
+            fi
+            tools="$(dirname "${versioned[0]}")"
+          fi
+          # avdmanager and the emulator must use the same directory.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/oscc-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          {
+            echo "ANDROID_HOME=$sdk"
+            echo "ANDROID_USER_HOME=$ANDROID_USER_HOME"
+            echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME"
+          } >> "$GITHUB_ENV"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          "$tools/sdkmanager" --sdk_root="$sdk" --install 'platform-tools' 'emulator' "$image"
+          echo no | "$tools/avdmanager" create avd --force --name oscc-preview --package "$image"
+          "$sdk/emulator/emulator" -list-avds | grep -Fx oscc-preview
+
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run installed preview smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd oscc-preview -port 5554 -accel on \
+            -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect \
+            > "$RUNNER_TEMP/oscc-emulator.log" 2>&1 &
+          trap 'adb -s emulator-5554 emu kill >/dev/null 2>&1 || true; tail -40 "$RUNNER_TEMP/oscc-emulator.log"' EXIT
+          emulator_pid=$!
+          started=$SECONDS
+          until [[ $(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true) == 1 ]]; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null || (( SECONDS - started > 240 )); then
+              echo "::error::Android emulator did not become ready"
+              exit 1
+            fi
+            sleep 2
+          done
+          adb -s emulator-5554 shell input keyevent 82
+          # Compact Android viewport, representing an older 320 dp phone.
+          adb -s emulator-5554 shell wm size 720x1280
+          adb -s emulator-5554 shell wm density 360
+          flutter test --no-pub -d emulator-5554 --reporter expanded integration_test/preview_smoke_test.dart

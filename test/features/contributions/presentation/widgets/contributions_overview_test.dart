@@ -5,6 +5,30 @@ import 'package:opensource_command_center/features/contributions/presentation/wi
 
 void main() {
   group('ContributionsOverview', () {
+    testWidgets('compact statistics resize for large text without clipping', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ContributionsOverview()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Issues Resolved'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('renders overview header', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: ContributionsOverview())),

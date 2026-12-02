@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../domain/domain.dart';
 import 'contributions_calendar.dart';
 import 'contributions_stat_card.dart';
@@ -142,23 +141,40 @@ class ContributionsOverview extends StatelessWidget {
         AppSpacing.vSpaceMd,
 
         // Stats cards grid
-        ResponsiveGrid(
-          compactColumns: 2,
-          mobileColumns: 2,
-          tabletColumns: 4,
-          desktopColumns: 4,
-          spacing: AppSpacing.sm,
-          childAspectRatio: MediaQuery.sizeOf(context).width < 360 ? 0.9 : 1.3,
-          children: [
-            for (final card in cards)
-              ContributionStatCard(
-                label: card.label,
-                value: card.value,
-                icon: card.icon,
-                accentColor: card.accentColor,
-                subtext: card.subtext ?? '',
-              ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final compactText =
+                MediaQuery.textScalerOf(context).scale(14) <= 21;
+            final columns = switch (constraints.maxWidth) {
+              >= 560 when compactText => 4,
+              >= 280 when compactText => 2,
+              >= 560 => 2,
+              _ => 1,
+            };
+            final width =
+                (constraints.maxWidth - AppSpacing.sm * (columns - 1)) /
+                columns;
+            return Wrap(
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.sm,
+              children: [
+                for (final card in cards)
+                  SizedBox(
+                    width: width,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 112),
+                      child: ContributionStatCard(
+                        label: card.label,
+                        value: card.value,
+                        icon: card.icon,
+                        accentColor: card.accentColor,
+                        subtext: card.subtext ?? '',
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
         AppSpacing.vSpaceXl,
 

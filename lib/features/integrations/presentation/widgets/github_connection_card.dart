@@ -29,6 +29,12 @@ class GithubConnectionCard extends StatelessWidget {
     return BlocBuilder<IntegrationBloc, IntegrationState>(
       builder: (context, state) {
         switch (state.phase) {
+          case IntegrationPhase.preview:
+            return const _CardShell(
+              icon: Icons.lock_outline_rounded,
+              title: 'GitHub',
+              subtitle: 'GitHub is disabled in local preview.',
+            );
           case IntegrationPhase.unknown:
             // No indeterminate spinner here: this phase is a quick local
             // check, and an always-animating indicator would keep the screen
