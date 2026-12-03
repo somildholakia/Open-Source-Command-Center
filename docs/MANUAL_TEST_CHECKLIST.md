@@ -94,7 +94,10 @@ device serials and unredacted screenshots in any shared report.
 - [ ] Sign in with a valid Firebase email/password account.
 - [ ] Confirm invalid credentials and invalid form input show readable errors.
 - [ ] Request a password-reset email and confirm the UI reports success only when the request succeeds.
-- [ ] Switch Dark, Light, and System themes; navigate between screens and restart the app to verify the preference persists.
+- [ ] Switch Dark, Light, and System themes; navigate between screens and
+  fully stop/reopen the app to verify the preference persists. While System is
+  selected, switch Android's theme to Dark and back to Light in system settings.
+  The app should follow both changes without changing its saved selection.
 - [ ] Sign out and confirm the app returns to the login flow.
 
 ## Automated installed preview smoke
@@ -106,7 +109,10 @@ Wi-Fi and mobile data disabled. It checks real app startup
 without Firebase configuration, the four destination tabs, absence of provider
 authorization actions in preview, stamped About details and Android clipboard,
 return to the login screen on sign-out, and confirms the helper can match the
-installed integration APK's bytes on that emulator. CI does not complete any of
+installed integration APK's bytes on that emulator. Both profiles also switch
+Android's own day/night setting while the route is open: explicit Dark stays
+Dark, System follows Light and Dark, and a new Flutter app root reloads System
+from preferences. This does not stop or restart the entire Android process. CI does not complete any of
 the manual gates on the report.
 This does not replace a configured-device run: live GitHub authorization,
 airplane-mode cached refresh, screen-reader interaction, and release signing

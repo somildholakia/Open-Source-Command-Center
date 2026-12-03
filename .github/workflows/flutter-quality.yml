@@ -23,6 +23,7 @@ on:
       - improve/installed-android-landscape
       - improve/lazy-repository-explorer
       - improve/readable-heatmap-key
+      - improve/system-theme-acceptance
   pull_request:
     branches:
       - main
@@ -50,6 +51,7 @@ on:
       - improve/scoped-contribution-history
       - improve/installed-android-landscape
       - improve/lazy-repository-explorer
+      - improve/readable-heatmap-key
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -263,8 +265,10 @@ jobs:
             --dart-define="OSCC_EXPECT_VIEWPORT_WIDTH=$OSCC_ANDROID_WIDTH_DP" \
             --dart-define="OSCC_EXPECT_FONT_PERCENT=$OSCC_ANDROID_FONT_PERCENT" \
             --dart-define="OSCC_VERIFY_NATIVE_ROTATION=$OSCC_ANDROID_VERIFY_ROTATION" \
+            --dart-define="OSCC_VERIFY_SYSTEM_THEME=true" \
             integration_test/preview_smoke_test.dart \
-            | bash tool/drive_android_rotation.sh emulator-5554 "$OSCC_ANDROID_VERIFY_ROTATION" "$OSCC_ANDROID_DISPLAY"
+            | bash tool/drive_android_rotation.sh emulator-5554 "$OSCC_ANDROID_VERIFY_ROTATION" "$OSCC_ANDROID_DISPLAY" \
+            | bash tool/drive_android_system_theme.sh emulator-5554
 
           # Read the actual integration APK installed on this test emulator.
           # This is separate from the artifact APK and not a physical-device test.
