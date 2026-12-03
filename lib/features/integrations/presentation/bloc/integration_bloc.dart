@@ -129,6 +129,10 @@ class IntegrationState extends Equatable {
   /// True when displayed provider data came from local cache or a refresh failed.
   final bool isStale;
 
+  /// The Contributions endpoint's most recent completed request failed.
+  /// This is independent of the aggregate [failure] for the whole refresh.
+  final ProviderFailure? contributionFailure;
+
   /// The displayed calendar is from an earlier successful sync. Other
   /// datasets can fail independently without making this calendar stale.
   final bool isContributionSaved;
@@ -162,6 +166,7 @@ class IntegrationState extends Equatable {
     this.isDisconnecting = false,
     this.failure,
     this.isStale = false,
+    this.contributionFailure,
     this.isContributionSaved = false,
     this.isRepositorySaved = false,
     this.hasActivitySnapshot = false,
@@ -191,6 +196,8 @@ class IntegrationState extends Equatable {
     ProviderFailure? failure,
     bool clearFailure = false,
     bool? isStale,
+    ProviderFailure? contributionFailure,
+    bool clearContributionFailure = false,
     bool? isContributionSaved,
     bool? isRepositorySaved,
     bool? hasActivitySnapshot,
@@ -214,6 +221,9 @@ class IntegrationState extends Equatable {
       isDisconnecting: isDisconnecting ?? this.isDisconnecting,
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
+      contributionFailure: clearContributionFailure
+          ? null
+          : (contributionFailure ?? this.contributionFailure),
       isContributionSaved: isContributionSaved ?? this.isContributionSaved,
       isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
       hasActivitySnapshot: hasActivitySnapshot ?? this.hasActivitySnapshot,
@@ -240,6 +250,7 @@ class IntegrationState extends Equatable {
     isDisconnecting,
     failure,
     isStale,
+    contributionFailure,
     isContributionSaved,
     isRepositorySaved,
     hasActivitySnapshot,
@@ -930,6 +941,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isLoadingData: !hadData,
         isRefreshing: hadData,
         clearFailure: true,
+        clearContributionFailure: true,
         canRetryNetworkOnResume: false,
       ),
     );
@@ -1073,6 +1085,9 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isRepositorySaved:
             repositories is! List<Repository> &&
             (state.repositories.isNotEmpty || state.isRepositorySaved),
+        contributionFailure: contributions is ProviderFailure
+            ? contributions
+            : null,
         isContributionSaved:
             contributions is! ContributionSummary &&
             state.contributions != null,
