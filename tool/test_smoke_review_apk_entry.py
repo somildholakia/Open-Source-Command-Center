@@ -51,11 +51,26 @@ class ReviewEntryTest(unittest.TestCase):
         )
         self.assertEqual(entry.control_point(xml, "Dark"), (600, 530))
         self.assertIsNone(entry.control_point(xml, "Light"))
-        with self.assertRaisesRegex(entry.ReviewError, "more than one visible"):
+        with self.assertRaisesRegex(entry.ReviewError, "more than one distinct"):
             entry.control_point(
                 tree(control("Dark"), control("Dark", bounds="[12,34][56,78]")),
                 "Dark",
             )
+
+    def test_nested_control_bounds_intersect_but_disjoint_controls_are_rejected(self):
+        xml = tree(
+            control("Dark", bounds="[520,500][850,610]"),
+            control("Dark", bounds="[600,530][800,600]"),
+        )
+        self.assertEqual(entry.control_point(xml, "Dark"), (700, 565))
+        self.assertEqual(
+            entry.control_point(
+                tree(control("Dark", bounds="[20,500][240,560]"), control("Dark")),
+                "Dark",
+                right_half=True,
+            ),
+            (600, 530),
+        )
 
     def test_open_theme_settings_uses_the_app_route_and_scrolls_only_when_needed(self):
         profile = tree(control("This is your space", clickable="false"))
@@ -133,15 +148,16 @@ class ReviewEntryTest(unittest.TestCase):
 
     def test_rejects_old_pid_or_process_not_alive_after_the_login_tree(self):
         with (
-            patch.object(entry, "value", return_value="Status: ok"),
+            patch.object(entry, "adb") as start,
             patch.object(entry, "current_pid", return_value="123"),
             patch.object(entry, "login_visible") as login,
         ):
             with self.assertRaisesRegex(entry.ReviewError, "previous process"):
                 entry.launch_and_check(previous="123")
             login.assert_not_called()
+            start.assert_called_once_with("shell", "am", "start", "-n", entry.ACTIVITY)
         with (
-            patch.object(entry, "value", return_value="Status: ok"),
+            patch.object(entry, "adb"),
             patch.object(entry, "current_pid", side_effect=["200", None]),
             patch.object(entry, "login_visible", return_value=True),
         ):

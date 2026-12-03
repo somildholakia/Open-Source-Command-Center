@@ -131,8 +131,10 @@ def login_visible() -> bool:
     return is_login_tree(ui_tree())
 
 
-def control_point(xml: str, label: str) -> tuple[int, int] | None:
-    points = set()
+def control_point(
+    xml: str, label: str, *, right_half: bool = False
+) -> tuple[int, int] | None:
+    rectangles = set()
     for node in app_nodes(xml):
         if node.get("clickable") != "true" or node.get("enabled") != "true":
             continue
@@ -142,11 +144,22 @@ def control_point(xml: str, label: str) -> tuple[int, int] | None:
         if not match:
             continue
         left, top, right, bottom = map(int, match.groups())
-        if 0 <= left < right <= DISPLAY_WIDTH and 0 <= top < bottom <= DISPLAY_HEIGHT:
-            points.add(((left + right) // 2, (top + bottom) // 2))
-    if len(points) > 1:
-        raise ReviewError(f"Android reported more than one visible {label} control.")
-    return next(iter(points), None)
+        if not (0 <= left < right <= DISPLAY_WIDTH and 0 <= top < bottom <= DISPLAY_HEIGHT):
+            continue
+        if right_half and left + right < DISPLAY_WIDTH:
+            continue
+        rectangles.add((left, top, right, bottom))
+    if not rectangles:
+        return None
+    # Flutter and Android may expose nested nodes for a single control, with
+    # different bounds. Tap their common area; disjoint targets stay unsafe.
+    left = max(rect[0] for rect in rectangles)
+    top = max(rect[1] for rect in rectangles)
+    right = min(rect[2] for rect in rectangles)
+    bottom = min(rect[3] for rect in rectangles)
+    if left >= right or top >= bottom:
+        raise ReviewError(f"Android reported more than one distinct {label} control.")
+    return (left + right) // 2, (top + bottom) // 2
 
 
 def tap_point(point: tuple[int, int]) -> None:
@@ -175,27 +188,31 @@ def open_theme_settings() -> None:
     wait_for(lambda: "Theme" in app_labels(ui_tree()), "the actual Settings Theme row")
 
 
-def theme_menu_shows(label: str) -> bool:
+def theme_button(label: str) -> tuple[int, int] | None:
     xml = ui_tree()
-    # A still-open popup presents options, not the closed row's saved value.
-    return (
-        "Theme" in app_labels(xml)
-        and control_point(xml, label) is not None
-        and control_point(xml, "System") is None
-    )
+    labels = app_labels(xml)
+    # Check the closed row, not an identically named menu choice. Its menu
+    # button is to the right of the static Theme heading and value.
+    if "Theme" not in labels or "System" in labels:
+        return None
+    return control_point(xml, label, right_half=True)
+
+
+def theme_menu_shows(label: str) -> bool:
+    return theme_button(label) is not None
 
 
 def choose_light() -> None:
-    wait_for(lambda: theme_menu_shows("Dark"), "the initial Dark selection")
-    tap_control("Dark")
+    tap_point(wait_for(lambda: theme_button("Dark"), "the initial Dark selection"))
     tap_control("Light")
     wait_for(lambda: theme_menu_shows("Light"), "the saved Light selection")
 
 
 def launch_and_check(previous: str | None = None) -> str:
-    output = value("shell", "am", "start", "-W", "-n", ACTIVITY)
-    if "Status: ok" not in output.splitlines():
-        raise ReviewError("Android did not start Command Center's launcher activity.")
+    # Android's optional wait-for-launch report can time out on a busy runner.
+    # Start the exact Activity once; the PID and app hierarchy below are the
+    # bounded proof that it actually opened.
+    adb("shell", "am", "start", "-n", ACTIVITY)
     pid = wait_for(current_pid, "the Command Center process")
     if pid == previous:
         raise ReviewError("Android returned the previous process instead of a cold restart.")
