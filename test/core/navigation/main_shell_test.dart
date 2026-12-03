@@ -121,6 +121,38 @@ void main() {
     }
   });
 
+  testWidgets(
+    'reduced motion reveals the focused rail tab without a scroll animation',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final router = await showShell(tester, const Size(640, 240));
+      router.go('/profile');
+      await tester.pumpAndSettle();
+
+      final rail = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(rail.maxScrollExtent, greaterThan(0));
+      expect(rail.pixels, 0);
+      expect(tab('/profile').hitTestable(), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f6);
+      // No elapsed time to finish an animation; the reveal must be immediate.
+      await tester.pump();
+      expect(rail.pixels, greaterThan(0));
+      expect(tab('/profile').hitTestable(), findsOneWidget);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Navigation: Profile',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('short landscape rail scrolls instead of clipping Profile', (
     tester,
   ) async {

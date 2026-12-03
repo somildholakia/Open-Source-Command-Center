@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,9 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _fadeIn;
   late final Animation<double> _scale;
   late final Animation<double> _glowPulse;
+  Timer? _normalAuthDelay;
+  bool? _reduceMotion;
+  bool _authChecked = false;
 
   @override
   void initState() {
@@ -51,19 +56,43 @@ class _SplashPageState extends State<SplashPage>
         curve: const Interval(0.4, 1.0, curve: Curves.easeInOut),
       ),
     );
+  }
 
-    _controller.forward();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final firstLayout = _reduceMotion == null;
+    if (_reduceMotion == reduceMotion) return;
+    _reduceMotion = reduceMotion;
 
-    // Trigger auth check after animation starts
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        context.read<AuthBloc>().add(const AuthCheckRequested());
+    if (reduceMotion) {
+      // Show the completed artwork without a fade, scale, or glow pulse.
+      _controller.value = 1;
+      _normalAuthDelay?.cancel();
+      // Give the authentication listener one frame to subscribe, but skip
+      // the decorative startup delay.
+      if (!_authChecked) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
       }
-    });
+    } else if (firstLayout) {
+      _controller.forward();
+      _normalAuthDelay = Timer(
+        const Duration(milliseconds: 500),
+        _checkSession,
+      );
+    }
+  }
+
+  void _checkSession() {
+    if (!mounted || _authChecked) return;
+    _authChecked = true;
+    context.read<AuthBloc>().add(const AuthCheckRequested());
   }
 
   @override
   void dispose() {
+    _normalAuthDelay?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -169,21 +198,29 @@ class _SplashPageState extends State<SplashPage>
                         ),
                       ),
                       AppSpacing.vSpaceXxl,
-                      // Loading indicator
-                      SizedBox(
-                        width: 40,
-                        child: ClipRRect(
-                          borderRadius: AppSpacing.borderRadiusFull,
-                          child: LinearProgressIndicator(
-                            backgroundColor: colorScheme.surface,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              AppColors.primary.withValues(
-                                alpha: _glowPulse.value,
+                      if (_reduceMotion == true)
+                        Text(
+                          'Checking your session…',
+                          style: AppTypography.bodyMedium.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          width: 40,
+                          child: ClipRRect(
+                            borderRadius: AppSpacing.borderRadiusFull,
+                            child: LinearProgressIndicator(
+                              semanticsLabel: 'Checking your session',
+                              backgroundColor: colorScheme.surface,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary.withValues(
+                                  alpha: _glowPulse.value,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

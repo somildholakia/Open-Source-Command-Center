@@ -41,7 +41,9 @@ class _MainShellState extends State<MainShell> {
     final destination = _tabFocus[_selectedPath(context)] ?? _tabFocus['/']!;
     FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
       destination,
-      duration: const Duration(milliseconds: 180),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
     );
   }
 
