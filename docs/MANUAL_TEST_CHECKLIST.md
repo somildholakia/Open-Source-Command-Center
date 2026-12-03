@@ -212,6 +212,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   not count as a background return. Do not expect this in local preview or
   after rate-limit, authorization, or mixed failures.
 - [ ] Restart while offline and confirm cached data can be restored.
+- [ ] In **Progress**, use **Copy progress summary** while viewing saved
+  data. Confirm the text reports that refresh is incomplete and includes the
+  last complete sync when known. Refresh successfully without leaving the
+  screen and copy again; it should include the newly displayed numbers
+  and no stale warning. Copy must be unavailable during a disconnect.
+  The installed offline test uses Android's clipboard and synthetic data only.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots,
   and account-scoped progression history are cleared. Profile announces
   **Disconnecting GitHub…** until local removal finishes. If credential removal
