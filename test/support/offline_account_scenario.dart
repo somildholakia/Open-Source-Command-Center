@@ -189,12 +189,14 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     );
   }
 
-  Future<void> openTab(String label) async {
-    final targets = find.descendant(
-      of: find.byType(MainShell),
-      matching: find.text(label),
-    );
-    await tester.tap(targets.last);
+  Future<void> openTab(String path) async {
+    // Rail tabs precede the page in the tree; matching the visible label can
+    // accidentally select the page title instead of a navigation control.
+    final tab = find.byKey(ValueKey('navigation-$path'));
+    await tester.ensureVisible(tab);
+    await tester.pumpAndSettle();
+    expect(tab.hitTestable(), findsOneWidget);
+    await tester.tap(tab);
     await tester.pumpAndSettle();
   }
 
@@ -293,7 +295,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(loadedActivityTitles(), contains('Similar repository event'));
   expect(github.fetchActivityCalls, beforeShortcut);
 
-  await openTab('Contributions');
+  await openTab('/contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),
     'saved calendar while offline',
@@ -306,14 +308,14 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpAndSettle();
   await launch();
-  await openTab('Contributions');
+  await openTab('/contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),
     'same snapshot after offline relaunch',
   );
   expect(total(), '23');
 
-  await openTab('Activity');
+  await openTab('/activity');
   await until(
     () => visible('Saved feed'),
     'saved activity after offline relaunch',
@@ -329,7 +331,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(loadedActivityTitles(), ['Saved navigation fix']);
   expect(github.fetchActivityCalls, activityRequests);
 
-  await openTab('Contributions');
+  await openTab('/contributions');
   final requestsBeforeFilter = github.fetchContributionsCalls;
   await checkPeriod('This Week', 17);
   await checkPeriod('This Month', 21);
@@ -349,7 +351,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.text('SAVED'), findsNothing);
 
-  await openTab('Home');
+  await openTab('/');
   await until(
     () => visible('12 open issues and pull requests'),
     'fresh workload',
@@ -361,7 +363,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   github
     ..failActivity = false
     ..failContributions = true;
-  await openTab('Activity');
+  await openTab('/activity');
   final activityRetry = find.text('Retry');
   await revealControl(activityRetry);
   await tester.tap(activityRetry);
@@ -375,7 +377,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   // The explicit manual action is available while fresh, including when
   // reached through the repository scope. Two taps before the first frame
   // must not multiply any provider request.
-  await openTab('Home');
+  await openTab('/');
   await revealControl(shortcut);
   await tester.tap(shortcut);
   await until(
@@ -532,9 +534,9 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ..failActivity = false
     ..contributionFailure = null;
 
-  await openTab('Home');
+  await openTab('/');
   expect(syncOn(DashboardPage), findsOneWidget);
-  await openTab('Profile');
+  await openTab('/profile');
   final disconnect = find.text('Disconnect');
   await revealControl(disconnect);
   await tester.tap(disconnect);
@@ -578,7 +580,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => connection.load()?.account?.username == 'fixture-bob',
     'replacement account',
   );
-  await openTab('Contributions');
+  await openTab('/contributions');
   await until(
     () => visible('LIVE') && total() == '37',
     'replacement account calendar',
@@ -594,7 +596,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         ?.username,
     'fixture-bob',
   );
-  await openTab('Home');
+  await openTab('/');
   await until(
     () => visible('3 open issues and pull requests'),
     'replacement workload',
@@ -602,7 +604,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('8 open issues and pull requests'), findsNothing);
   expect(find.text('12 open issues and pull requests'), findsNothing);
   expect(find.text('fixture-alice/demo-workload'), findsNothing);
-  await openTab('Activity');
+  await openTab('/activity');
   await until(
     () => loadedActivityTitles().contains('Replacement account commit'),
     'replacement activity',

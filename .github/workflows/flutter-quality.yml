@@ -16,6 +16,7 @@ on:
       - improve/reduced-motion
       - improve/responsive-route-acceptance
       - improve/readable-activity-status
+      - improve/installed-android-tablet
   pull_request:
     branches:
       - main
@@ -36,6 +37,7 @@ on:
       - improve/lazy-activity-timeline
       - improve/reduced-motion
       - improve/responsive-route-acceptance
+      - improve/readable-activity-status
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -124,9 +126,31 @@ jobs:
           retention-days: 7
 
   android-preview:
-    name: Installed Android airplane-mode preview
+    name: ${{ matrix.checkName }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - checkName: Installed Android airplane-mode preview
+            display: 720x1280
+            density: 360
+            widthDp: 320
+            fontScale: '1.0'
+            fontPercent: 100
+          - checkName: Installed Android tablet airplane-mode preview
+            display: 1200x1650
+            density: 240
+            widthDp: 800
+            fontScale: '1.3'
+            fontPercent: 130
+    env:
+      OSCC_ANDROID_DISPLAY: ${{ matrix.display }}
+      OSCC_ANDROID_DENSITY: ${{ matrix.density }}
+      OSCC_ANDROID_WIDTH_DP: ${{ matrix.widthDp }}
+      OSCC_ANDROID_FONT_SCALE: ${{ matrix.fontScale }}
+      OSCC_ANDROID_FONT_PERCENT: ${{ matrix.fontPercent }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -191,9 +215,14 @@ jobs:
             sleep 2
           done
           adb -s emulator-5554 shell input keyevent 82
-          # Compact Android viewport, representing an older 320 dp phone.
-          adb -s emulator-5554 shell wm size 720x1280
-          adb -s emulator-5554 shell wm density 360
+          # Android, not a test-only Flutter view override, sets the geometry
+          # and font preference before the app is installed and launched.
+          adb -s emulator-5554 shell wm size "$OSCC_ANDROID_DISPLAY"
+          adb -s emulator-5554 shell wm density "$OSCC_ANDROID_DENSITY"
+          adb -s emulator-5554 shell settings put system font_scale "$OSCC_ANDROID_FONT_SCALE"
+          adb -s emulator-5554 shell wm size
+          adb -s emulator-5554 shell wm density
+          test "$(adb -s emulator-5554 shell settings get system font_scale | tr -d '\r')" = "$OSCC_ANDROID_FONT_SCALE"
           # Flutter on Android maps the OS transition scale to reduce motion.
           adb -s emulator-5554 shell settings put global transition_animation_scale 0
           test "$(adb -s emulator-5554 shell settings get global transition_animation_scale | tr -d '\r')" = 0
@@ -210,6 +239,8 @@ jobs:
             --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
             --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
             --dart-define=OSCC_EXPECT_REDUCED_MOTION=true \
+            --dart-define="OSCC_EXPECT_VIEWPORT_WIDTH=$OSCC_ANDROID_WIDTH_DP" \
+            --dart-define="OSCC_EXPECT_FONT_PERCENT=$OSCC_ANDROID_FONT_PERCENT" \
             integration_test/preview_smoke_test.dart
 
           # Read the actual integration APK installed on this test emulator.

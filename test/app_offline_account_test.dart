@@ -5,14 +5,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/offline_account_scenario.dart';
 
 void main() {
-  testWidgets('offline startup, relaunch, retry, and account replacement', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(320, 568);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues({});
-    await exerciseOfflineAccount(tester);
-  });
+  for (final profile in [
+    (label: 'compact phone', size: const Size(320, 568), textScale: 1.0),
+    (label: 'tablet rail', size: const Size(800, 1100), textScale: 1.3),
+  ]) {
+    testWidgets(
+      'offline startup, relaunch, retry, and account replacement on ${profile.label}',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = profile.size;
+        tester.platformDispatcher.textScaleFactorTestValue = profile.textScale;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        SharedPreferences.setMockInitialValues({});
+        await exerciseOfflineAccount(tester);
+      },
+    );
+  }
 }

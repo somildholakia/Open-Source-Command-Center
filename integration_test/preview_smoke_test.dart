@@ -6,12 +6,43 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
+import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/offline_account_scenario.dart';
+
+const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
+const _expectedFontPercent = int.fromEnvironment('OSCC_EXPECT_FONT_PERCENT');
+
+void _expectNativeViewport(WidgetTester tester, Finder target) {
+  final context = tester.element(target);
+  final size = MediaQuery.sizeOf(context);
+  final fontScale = tester.platformDispatcher.textScaleFactor;
+  final scaledBody = MediaQuery.textScalerOf(context).scale(14);
+  if (_expectedWidth > 0) {
+    expect(
+      size.width,
+      closeTo(_expectedWidth, 1),
+      reason: 'Android width in dp',
+    );
+  }
+  if (_expectedFontPercent > 0) {
+    expect(fontScale, closeTo(_expectedFontPercent / 100, 0.02));
+    // Android's font scaling can be nonlinear; check the preference reaches
+    // this widget without assuming a linear factor for every point size.
+    if (_expectedFontPercent > 100) {
+      expect(scaledBody, greaterThan(14));
+    }
+  }
+  debugPrint(
+    'OSCC Android viewport: ${size.width} × ${size.height} dp; '
+    'OS text scale ${fontScale.toStringAsFixed(2)}, '
+    '14sp measures ${scaledBody.toStringAsFixed(2)}.',
+  );
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +55,7 @@ void main() {
 
     final preview = find.text('Preview app (local demo)');
     expect(preview, findsOneWidget);
+    _expectNativeViewport(tester, preview);
     if (const bool.fromEnvironment('OSCC_EXPECT_REDUCED_MOTION')) {
       // Read the actual Android preference as seen by the installed app.
       // The emulator is configured by ADB; the Dart flag only requires it.
@@ -51,6 +83,32 @@ void main() {
       }
 
       assertSelected('/', 'Home');
+      if (_expectedWidth > 0) {
+        final home = tester.getRect(tab('/'));
+        final activity = tester.getRect(tab('/activity'));
+        final content = tester.getRect(find.byType(DashboardPage));
+        for (final path in [
+          '/',
+          '/activity',
+          '/contributions',
+          '/progress',
+          '/profile',
+        ]) {
+          expect(tab(path).hitTestable(), findsOneWidget);
+          expect(tester.getSize(tab(path)).width, greaterThanOrEqualTo(48));
+          expect(tester.getSize(tab(path)).height, greaterThanOrEqualTo(48));
+        }
+        if (_expectedWidth >= 600) {
+          expect(home.left, closeTo(activity.left, 1));
+          expect(activity.top, greaterThan(home.top));
+          expect(home.right, lessThanOrEqualTo(content.left));
+          debugPrint('OSCC Android navigation: reachable side rail.');
+        } else {
+          expect(home.top, greaterThanOrEqualTo(content.bottom));
+          expect(activity.left, greaterThan(home.left));
+          debugPrint('OSCC Android navigation: reachable bottom tabs.');
+        }
+      }
       await simulateForegroundReturn(tester);
       expect(find.text('LOCAL PREVIEW'), findsOneWidget);
       expect(find.byTooltip('Refresh GitHub data'), findsNothing);
@@ -72,7 +130,9 @@ void main() {
         );
         if (path == 'activity') {
           final end = find.text('End of sample feed', skipOffstage: false);
-          expect(end, findsNothing);
+          if (MediaQuery.sizeOf(tester.element(tab('/'))).width < 600) {
+            expect(end, findsNothing);
+          }
           for (final item in [
             'Sample feed',
             'PR Opened',
