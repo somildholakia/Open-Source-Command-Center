@@ -14,6 +14,7 @@ import 'package:opensource_command_center/main.dart' as entry;
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
+import '../test/support/github_authorization_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
@@ -378,6 +379,13 @@ void main() {
     'password reset waits for the fake provider and keeps a newer sign-in',
     (tester) async {
       await exercisePasswordReset(tester);
+    },
+  );
+
+  testWidgets(
+    'Profile device-code controls are reachable and copy the synthetic code',
+    (tester) async {
+      await exerciseGithubAuthorizationPrompt(tester);
     },
   );
 
