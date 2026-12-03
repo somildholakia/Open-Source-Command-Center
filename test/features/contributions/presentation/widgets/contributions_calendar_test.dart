@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:opensource_command_center/core/theme/app_theme.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_calendar.dart';
+
+import '../../../../support/text_contrast_test_helpers.dart';
 
 void main() {
   testWidgets(
@@ -123,6 +126,149 @@ void main() {
     }
   });
 
+  for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+    testWidgets(
+      'key matches shapes, ranges and contrast in ${theme.brightness}',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 568);
+        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        final semantics = tester.ensureSemantics();
+        try {
+          const bands = [
+            (0, '0', '0 contributions'),
+            (1, '1–2', '1 to 2 contributions'),
+            (3, '3–5', '3 to 5 contributions'),
+            (6, '6–9', '6 to 9 contributions'),
+            (10, '10+', '10 or more contributions'),
+          ];
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ContributionsCalendar(
+                    isSaved: true,
+                    weeks: [
+                      [
+                        for (final (index, band) in bands.indexed)
+                          ContributionDayData(
+                            date: DateTime(2026, 10, 1 + index),
+                            count: band.$1,
+                          ),
+                        ContributionDayData(
+                          date: DateTime(2026, 10, 6),
+                          count: 0,
+                          status: ContributionDayStatus.missing,
+                        ),
+                        ContributionDayData(
+                          date: DateTime(2026, 10, 7),
+                          count: 0,
+                          status: ContributionDayStatus.outsidePeriod,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+          Future<void> checkText(Finder target) async {
+            await tester.ensureVisible(target);
+            await tester.pumpAndSettle();
+            expectReadableText(tester, target);
+          }
+
+          Color fill(Finder swatch) =>
+              (tester
+                          .widget<DecoratedBox>(
+                            find
+                                .descendant(
+                                  of: swatch,
+                                  matching: find.byType(DecoratedBox),
+                                )
+                                .first,
+                          )
+                          .decoration
+                      as BoxDecoration)
+                  .color!;
+          final rangeLabel = find.text('Contributions per day');
+          await checkText(rangeLabel);
+          for (final (index, band) in bands.indexed) {
+            final key = find.byKey(ValueKey('heatmap-key-level-$index'));
+            await checkText(
+              find.descendant(of: key, matching: find.text(band.$2)),
+            );
+            expect(tester.getSemantics(key).getSemanticsData().label, band.$3);
+            final date = '2026-10-0${index + 1}';
+            final cell = find.bySemanticsLabel(
+              band.$1 == 0
+                  ? 'No contributions on $date'
+                  : '${band.$1} contribution${band.$1 == 1 ? '' : 's'} on $date',
+            );
+            expect(cell, findsOneWidget);
+            expect(fill(key), fill(cell));
+            for (final mark in [key, cell]) {
+              final dots = find.descendant(
+                of: mark,
+                matching: find.byIcon(Icons.circle),
+              );
+              final diamond = find.descendant(
+                of: mark,
+                matching: find.byIcon(Icons.diamond_rounded),
+              );
+              expect(dots, findsNWidgets(index < 4 ? index : 0));
+              expect(diamond, index == 4 ? findsOneWidget : findsNothing);
+              for (final icon in tester.widgetList<Icon>(
+                find.descendant(of: mark, matching: find.byType(Icon)),
+              )) {
+                expect(
+                  colorContrast(icon.color!, fill(mark)),
+                  greaterThanOrEqualTo(4.5),
+                );
+              }
+            }
+          }
+          for (final label in [
+            'SAVED',
+            'Mon',
+            '10/01',
+            '?',
+            '–',
+            '? Missing data',
+            '– Outside range or future',
+          ]) {
+            await checkText(find.text(label));
+          }
+          expect(tester.takeException(), isNull);
+          for (final (weeks, label) in [
+            (const <List<ContributionDayData>>[], 'LIVE'),
+            (null, 'SAMPLE'),
+          ]) {
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: ContributionsCalendar(weeks: weeks),
+                  ),
+                ),
+              ),
+            );
+            await checkText(find.text(label));
+            expect(tester.takeException(), isNull);
+          }
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+  }
+
   group('ContributionsCalendar', () {
     testWidgets('renders section header', (tester) async {
       await tester.pumpWidget(
@@ -175,23 +321,23 @@ void main() {
       expect(find.byType(Container), findsWidgets);
     });
 
-    testWidgets('renders legend', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ContributionsCalendar())),
-      );
-
-      expect(find.text('Less'), findsOneWidget);
-      expect(find.text('More'), findsOneWidget);
-    });
-
-    testWidgets('renders "Less" and "More" legend text', (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: ContributionsCalendar())),
-      );
-
-      // Check for legend labels
-      final containers = find.byType(Container);
-      expect(containers, findsWidgets);
+    testWidgets('calls the peak a sample band, not an exact observation', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pumpWidget(
+          MaterialApp(home: Scaffold(body: ContributionsCalendar())),
+        );
+        expect(find.text('10+'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('10 or more contributions (sample band)'),
+          findsOneWidget,
+        );
+        expect(find.text('? Missing data'), findsNothing);
+      } finally {
+        semantics.dispose();
+      }
     });
   });
 }

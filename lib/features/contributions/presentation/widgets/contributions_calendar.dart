@@ -1,11 +1,39 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../domain/domain.dart';
 
 enum ContributionDayStatus { observed, missing, future, outsidePeriod }
+
+/// One definition drives both observed cells and the visible key.
+enum _ContributionBand {
+  none(0, 0),
+  low(1, 2),
+  medium(3, 5),
+  high(6, 9),
+  peak(10, null);
+
+  const _ContributionBand(this.minimum, this.maximum);
+
+  final int minimum;
+  final int? maximum;
+
+  static _ContributionBand forCount(int count) =>
+      values.lastWhere((band) => count >= band.minimum, orElse: () => none);
+
+  String get range => switch (maximum) {
+    null => '$minimum+',
+    final end when end == minimum => '$minimum',
+    final end => '$minimum–$end',
+  };
+
+  String get description => switch (maximum) {
+    null => '$minimum or more contributions',
+    final end when end == minimum => '$minimum contributions',
+    final end => '$minimum to $end contributions',
+  };
+}
 
 /// One day of contribution data for the heatmap.
 class ContributionDayData {
@@ -23,17 +51,8 @@ class ContributionDayData {
     this.status = ContributionDayStatus.observed,
   });
 
-  /// Heatmap intensity level (0-4) derived from [count].
-  ///
-  /// Thresholds are a presentation choice, documented here so the legend and
-  /// cells stay consistent: 0 none, 1-2 low, 3-5 medium, 6-9 high, 10+ peak.
-  int get level {
-    if (count <= 0) return 0;
-    if (count >= 10) return 4;
-    if (count >= 6) return 3;
-    if (count >= 3) return 2;
-    return 1;
-  }
+  /// Heatmap intensity level (0–4), using the same bands as the visible key.
+  int get level => _ContributionBand.forCount(count).index;
 
   /// Builds Monday-first week rows (oldest first) ending with the week that
   /// contains [now]. Days after today in the final week are zero-filled so the
@@ -218,7 +237,7 @@ class ContributionsCalendar extends StatelessWidget {
                 child: Text(
                   label,
                   style: AppTypography.captionSmall.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    color: colorScheme.onSurfaceVariant,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -240,9 +259,7 @@ class ContributionsCalendar extends StatelessWidget {
                   child: Text(
                     _weekLabel(weekIndex),
                     style: AppTypography.captionSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
+                      color: colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -260,36 +277,9 @@ class ContributionsCalendar extends StatelessWidget {
                       bottom: AppSpacing.xs,
                       left: dayIndex > 0 ? AppSpacing.xxs : 0,
                     ),
-                    child: Container(
-                      height: 24,
-                      decoration: BoxDecoration(
-                        color: levelColors[rows[weekIndex][dayIndex].level],
-                        borderRadius: AppSpacing.borderRadiusXs,
-                        border: Border.all(
-                          color: rows[weekIndex][dayIndex].level > 0
-                              ? levelColors[rows[weekIndex][dayIndex].level]
-                                    .withValues(alpha: 0.3)
-                              : colorScheme.outline.withValues(alpha: 0.5),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Semantics(
-                        container: true,
-                        excludeSemantics: true,
-                        label: rows[weekIndex][dayIndex].tooltip,
-                        child: Tooltip(
-                          message: rows[weekIndex][dayIndex].tooltip,
-                          excludeFromSemantics: true,
-                          child: Center(
-                            child: Text(
-                              rows[weekIndex][dayIndex].symbol,
-                              style: const TextStyle(fontSize: 10),
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                            ),
-                          ),
-                        ),
-                      ),
+                    child: _buildDayCell(
+                      rows[weekIndex][dayIndex],
+                      levelColors,
                     ),
                   ),
                 ),
@@ -297,47 +287,73 @@ class ContributionsCalendar extends StatelessWidget {
           ),
         AppSpacing.vSpaceMd,
 
-        if (weeks != null) ...[
-          Text(
-            '? Missing data   ·   – Outside range',
-            style: AppTypography.captionSmall.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          AppSpacing.vSpaceXxs,
-        ],
-        // Legend
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
+        _buildLegend(context, levelColors),
+      ],
+    );
+  }
+
+  Widget _buildDayCell(_Cell cell, List<Color> colors) => Semantics(
+    container: true,
+    excludeSemantics: true,
+    label: cell.tooltip,
+    child: Tooltip(
+      message: cell.tooltip,
+      excludeFromSemantics: true,
+      child: _HeatmapSwatch(
+        band: cell.band,
+        background: colors[cell.band.index],
+        symbol: cell.symbol,
+      ),
+    ),
+  );
+
+  Widget _buildLegend(BuildContext context, List<Color> colors) {
+    final caption = AppTypography.captionSmall.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Contributions per day', style: caption),
+        AppSpacing.vSpaceXxs,
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xs,
           children: [
-            Text(
-              'Less',
-              style: AppTypography.captionSmall.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-              ),
-            ),
-            AppSpacing.hSpaceXxs,
-            ...levelColors
-                .take(4)
-                .map(
-                  (color) => Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: AppSpacing.borderRadiusXs,
+            for (final band in _ContributionBand.values)
+              Semantics(
+                key: ValueKey('heatmap-key-level-${band.index}'),
+                container: true,
+                excludeSemantics: true,
+                label: band.description,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child: _HeatmapSwatch(
+                        band: band,
+                        background: colors[band.index],
+                      ),
                     ),
-                  ),
+                    AppSpacing.hSpaceXxs,
+                    Text(band.range, style: caption),
+                  ],
                 ),
-            AppSpacing.hSpaceXxs,
-            Text(
-              'More',
-              style: AppTypography.captionSmall.copyWith(
-                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
               ),
-            ),
           ],
         ),
+        if (weeks != null) ...[
+          AppSpacing.vSpaceXs,
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xxs,
+            children: [
+              Text('? Missing data', style: caption),
+              Text('– Outside range or future', style: caption),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -361,10 +377,13 @@ class ContributionsCalendar extends StatelessWidget {
 
   /// Distinguishes sample, saved, and freshly synced calendars.
   Widget _buildBadge(BuildContext context) {
-    final accent = _isLive ? AppColors.successAccent : AppColors.warningAccent;
+    final colors = Theme.of(context).colorScheme;
     final background = _isLive
-        ? accent.withValues(alpha: 0.12)
-        : AppColors.warningBackground;
+        ? colors.primaryContainer
+        : weeks != null
+        ? colors.secondaryContainer
+        : colors.tertiaryContainer;
+    final accent = _heatmapInk(background);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -394,7 +413,6 @@ class ContributionsCalendar extends StatelessWidget {
             style: AppTypography.captionSmall.copyWith(
               color: accent,
               fontWeight: FontWeight.w700,
-              fontSize: 8,
             ),
           ),
         ],
@@ -423,10 +441,9 @@ class ContributionsCalendar extends StatelessWidget {
             (week) => week
                 .map(
                   (level) => _Cell(
-                    level: level,
-                    tooltip: level > 0
-                        ? '$level contribution${level > 1 ? 's' : ''} (sample)'
-                        : 'No contributions (sample)',
+                    band: _ContributionBand.values[level],
+                    tooltip:
+                        '${_ContributionBand.values[level].description} (sample band)',
                   ),
                 )
                 .toList(growable: false),
@@ -443,7 +460,9 @@ class ContributionsCalendar extends StatelessWidget {
                     '-${day.date.day.toString().padLeft(2, '0')}';
                 final count = day.count;
                 return _Cell(
-                  level: day.level,
+                  band: day.status == ContributionDayStatus.observed
+                      ? _ContributionBand.forCount(count)
+                      : _ContributionBand.none,
                   symbol: switch (day.status) {
                     ContributionDayStatus.missing => '?',
                     ContributionDayStatus.future ||
@@ -471,11 +490,71 @@ class ContributionsCalendar extends StatelessWidget {
 
 /// Internal cell view model.
 class _Cell {
-  final int level;
+  final _ContributionBand band;
   final String tooltip;
   final String symbol;
 
-  const _Cell({required this.level, required this.tooltip, this.symbol = ''});
+  const _Cell({required this.band, required this.tooltip, this.symbol = ''});
+}
+
+Color _heatmapInk(Color background) {
+  final luminance = background.computeLuminance() + 0.05;
+  return luminance / 0.05 >= 1.05 / luminance ? Colors.black : Colors.white;
+}
+
+/// Shared shape key: empty for zero, one to three dots, and a diamond for peak.
+/// Mark ink is the higher-contrast of black or white against the actual fill.
+class _HeatmapSwatch extends StatelessWidget {
+  const _HeatmapSwatch({
+    required this.band,
+    required this.background,
+    this.symbol = '',
+  });
+
+  final _ContributionBand band;
+  final Color background;
+  final String symbol;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = _heatmapInk(background);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: AppSpacing.borderRadiusXs,
+        border: Border.all(color: ink.withValues(alpha: 0.3)),
+      ),
+      child: SizedBox(
+        height: 24,
+        child: Center(
+          child: symbol.isNotEmpty
+              ? Text(
+                  symbol,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
+                )
+              : switch (band) {
+                  _ContributionBand.none => const SizedBox.shrink(),
+                  _ContributionBand.peak => Icon(
+                    Icons.diamond_rounded,
+                    size: 12,
+                    color: ink,
+                  ),
+                  _ => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < band.index; i++)
+                        Icon(Icons.circle, color: ink, size: 5),
+                    ],
+                  ),
+                },
+        ),
+      ),
+    );
+  }
 }
 
 /// Exact values behind the current heatmap page, accessible without long press.

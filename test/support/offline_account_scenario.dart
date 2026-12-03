@@ -26,6 +26,7 @@ import 'activity_contrast_test_helpers.dart';
 import 'activity_feed_test_helpers.dart';
 import 'app_lifecycle_cycle.dart';
 import 'fake_developer_provider.dart';
+import 'text_contrast_test_helpers.dart';
 
 class _FixtureAuth extends AuthService {
   @override
@@ -428,6 +429,16 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final calendarWidget = find.byType(ContributionsCalendar);
   List<List<ContributionDayData>> shownWeeks() =>
       tester.widget<ContributionsCalendar>(calendarWidget).weeks!;
+  // Exercise the actual peak key in the installed offline route. The
+  // selected period, saved labels and cached counts stay unchanged.
+  final peakKey = find.byKey(const ValueKey('heatmap-key-level-4'));
+  final peakLabel = find.descendant(of: peakKey, matching: find.text('10+'));
+  await revealControl(peakLabel);
+  expectReadableText(tester, peakLabel);
+  expect(
+    find.descendant(of: peakKey, matching: find.byIcon(Icons.diamond_rounded)),
+    findsOneWidget,
+  );
   final cachedMonth = shownWeeks();
   await checkPeriod('This Week', 17);
   await checkPeriod('This Month', 21);

@@ -193,7 +193,10 @@ do not replace physical-device orientation, text scaling, or TalkBack acceptance
 - [ ] Repeat key screens in Light and Dark themes. In Activity, check that the
   sample or saved source, event type, timestamp, milestone and end-of-feed
   labels remain readable. Automated widgets check the relevant painted
-  text/background pairs at 4.5:1 or better; this is not a full contrast audit.
+  text/background pairs at 4.5:1 or better. In Contributions, check the five
+  numeric ranges and matching dot/diamond marks, and distinguish an empty
+  observed-zero cell from `?` or `–`. The heatmap tests check measured
+  label/mark contrast in Light and Dark at 200% text; this is not a full audit.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
 The installed checks confirm the app receives Android's viewport and system
