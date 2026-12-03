@@ -93,6 +93,23 @@ void main() {
     }
   }
 
+  Future<void> revealHomeControl(WidgetTester tester, Finder target) async {
+    if (target.evaluate().isEmpty) {
+      final viewport = find.descendant(
+        of: find.byKey(const ValueKey('dashboard-viewport')),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      );
+      await tester.scrollUntilVisible(target, 220, scrollable: viewport);
+    }
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+  }
+
   group('DashboardPage', () {
     testWidgets('renders all major sections and components', (
       WidgetTester tester,
@@ -133,7 +150,10 @@ void main() {
       expect(find.text('REPOSITORIES'), findsNothing);
 
       // No fake attention status is shown before GitHub is connected.
-      expect(find.byType(RepositoryWorkloadSection), findsOneWidget);
+      expect(
+        find.byType(RepositoryWorkloadSection, skipOffstage: false),
+        findsOneWidget,
+      );
       expect(find.text('Repository workload'), findsNothing);
       expect(find.text('All queues clear'), findsNothing);
     });
@@ -159,7 +179,7 @@ void main() {
       final button = find.text('Connect GitHub Account');
       expect(button, findsOneWidget);
 
-      await tester.ensureVisible(button);
+      await revealHomeControl(tester, button);
       await tester.tap(button);
       await settleIntegration(tester);
 
@@ -223,11 +243,6 @@ void main() {
       // Connected banner replaces the connect CTA.
       expect(find.text('@octocat'), findsOneWidget);
       expect(find.text('Connect GitHub Account'), findsNothing);
-      expect(find.text('Repository workload'), findsOneWidget);
-      expect(
-        find.textContaining('review requests and CI checks are not synced'),
-        findsOneWidget,
-      );
       expect(find.text('All queues clear'), findsNothing);
 
       // Live telemetry counted from normalized activity.
@@ -236,10 +251,16 @@ void main() {
       expect(find.text('1'), findsWidgets); // issues solved / reviews
 
       // Repositories section renders real normalized repositories.
+      await revealHomeControl(tester, find.text('command-center'));
       expect(find.text('REPOSITORIES'), findsOneWidget);
       expect(find.text('MOST RECENT'), findsOneWidget);
       expect(find.text('command-center'), findsOneWidget);
       expect(find.text('Dart'), findsOneWidget);
+      await revealHomeControl(tester, find.text('Repository workload'));
+      expect(
+        find.textContaining('review requests and CI checks are not synced'),
+        findsOneWidget,
+      );
 
       // Integration fetched through the provider (not the UI).
       expect(provider.fetchProfileCalls, greaterThan(0));
@@ -279,7 +300,7 @@ void main() {
         find.text('No network connection. Check your internet and try again.'),
         findsWidgets,
       );
-      expect(find.text('Retry'), findsOneWidget);
+      await revealHomeControl(tester, find.text('Retry'));
     });
 
     testWidgets('renders without layout exceptions at compact phone width', (

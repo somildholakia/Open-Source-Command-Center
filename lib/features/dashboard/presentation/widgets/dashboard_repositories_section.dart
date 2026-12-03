@@ -26,6 +26,8 @@ class DashboardRepositoriesSection extends StatelessWidget {
           previous.repositories != current.repositories ||
           previous.connection?.account?.username !=
               current.connection?.account?.username ||
+          previous.connection?.account?.providerId !=
+              current.connection?.account?.providerId ||
           previous.isLoadingData != current.isLoadingData ||
           previous.failure != current.failure,
       builder: (context, state) {
@@ -35,42 +37,45 @@ class DashboardRepositoriesSection extends StatelessWidget {
             state.phase == IntegrationPhase.unknown ||
             state.phase == IntegrationPhase.connecting ||
             state.phase == IntegrationPhase.expired) {
-          return const SizedBox.shrink();
+          return const SliverToBoxAdapter();
         }
 
         // Self-spacing: the section disappears entirely while disconnected,
         // so the dashboard must not leave a doubled gap behind it.
-        return Padding(
+        return SliverPadding(
           padding: const EdgeInsets.only(top: AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'REPOSITORIES',
-                      style: AppTypography.labelLarge.copyWith(
-                        color: colorScheme.onSurface,
-                        letterSpacing: 0.5,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'REPOSITORIES',
+                            style: AppTypography.labelLarge.copyWith(
+                              color: colorScheme.onSurface,
+                              letterSpacing: 0.5,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        AppSpacing.hSpaceXs,
+                        Text(
+                          jobLabel(state),
+                          style: AppTypography.captionSmall.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  AppSpacing.hSpaceXs,
-                  Text(
-                    jobLabel(state),
-                    style: AppTypography.captionSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
-                      ),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
+                    AppSpacing.vSpaceSm,
+                  ],
+                ),
               ),
-              AppSpacing.vSpaceSm,
               _body(context, state),
             ],
           ),
@@ -87,38 +92,34 @@ class DashboardRepositoriesSection extends StatelessWidget {
   }
 
   Widget _body(BuildContext context, IntegrationState state) {
-    // Loading (first load) — static copy rather than an indeterminate spinner.
-    if (state.isLoadingData && state.repositories.isEmpty) {
-      return _MessageCard(
-        icon: Icons.folder_rounded,
-        message: 'Loading repositories…',
+    if (state.repositories.isNotEmpty) {
+      final account = state.connection?.account;
+      return RepositoryExplorer(
+        key: ValueKey((account?.providerId, account?.username)),
+        repositories: state.repositories,
       );
     }
-
-    // Error / rate limit with nothing cached to show.
-    if (state.failure != null && state.repositories.isEmpty) {
-      return _MessageCard(
-        icon: Icons.error_outline_rounded,
-        message: failureMessage(state.failure!),
-        isError: true,
-        actionLabel: 'Retry',
-        onAction: () => context.read<IntegrationBloc>().add(
-          const IntegrationDataRefreshRequested(),
-        ),
-      );
-    }
-
-    // Connected but the provider returned no repositories.
-    if (state.repositories.isEmpty) {
-      return _MessageCard(
-        icon: Icons.folder_off_rounded,
-        message: 'No repositories found for this account.',
-      );
-    }
-
-    return RepositoryExplorer(
-      key: ValueKey(state.connection?.account?.username),
-      repositories: state.repositories,
+    // Non-list states are ordinary boxes in the same viewport.
+    return SliverToBoxAdapter(
+      child: state.isLoadingData
+          ? const _MessageCard(
+              icon: Icons.folder_rounded,
+              message: 'Loading repositories…',
+            )
+          : state.failure != null
+          ? _MessageCard(
+              icon: Icons.error_outline_rounded,
+              message: failureMessage(state.failure!),
+              isError: true,
+              actionLabel: 'Retry',
+              onAction: () => context.read<IntegrationBloc>().add(
+                const IntegrationDataRefreshRequested(),
+              ),
+            )
+          : const _MessageCard(
+              icon: Icons.folder_off_rounded,
+              message: 'No repositories found for this account.',
+            ),
     );
   }
 }

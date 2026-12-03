@@ -21,56 +21,86 @@ void main() {
 
   Widget app(List<Repository> items, [String account = 'a']) => MaterialApp(
     home: Scaffold(
-      body: SingleChildScrollView(
-        child: RepositoryExplorer(key: ValueKey(account), repositories: items),
+      body: CustomScrollView(
+        slivers: [
+          RepositoryExplorer(key: ValueKey(account), repositories: items),
+        ],
       ),
     ),
   );
 
+  final viewport = find.descendant(
+    of: find.byType(CustomScrollView),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
   Future<void> tap(WidgetTester tester, String label) async {
     final target = find.text(label);
+    if (target.evaluate().isEmpty) {
+      tester.state<ScrollableState>(viewport).position.jumpTo(0);
+      await tester.pump();
+    }
     await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
     await tester.tap(target);
     await tester.pumpAndSettle();
   }
 
-  testWidgets('explores beyond the preview, sorts, and paginates locally', (
-    tester,
-  ) async {
-    await tester.pumpWidget(app(repos));
-    expect(find.byType(RepositoryCard), findsNWidgets(3));
-    await tap(tester, 'Explore 12 loaded repositories');
-    expect(find.byType(RepositoryCard), findsNWidgets(10));
-    await tap(tester, 'Show more repositories');
-    expect(find.byType(RepositoryCard), findsNWidgets(12));
-    await tap(tester, 'Most stars');
-    expect(
-      tester
-          .widget<RepositoryCard>(find.byType(RepositoryCard).first)
-          .repository
-          .id,
-      '5',
-    );
-    await tap(tester, 'A–Z');
-    expect(
-      tester
-          .widget<RepositoryCard>(find.byType(RepositoryCard).first)
-          .repository
-          .id,
-      '11',
-    );
-    await tap(tester, 'Recent');
-    expect(
-      tester
-          .widget<RepositoryCard>(find.byType(RepositoryCard).first)
-          .repository
-          .id,
-      '0',
-    );
-    expect(repos.first.id, '0');
-    await tap(tester, 'Back to recent repositories');
-    expect(find.byType(RepositoryCard), findsNWidgets(3));
-  });
+  testWidgets(
+    'explores beyond the preview, lazily scrolls, and sorts locally',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 400);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(app(repos));
+      expect(find.byType(RepositoryCard), findsNWidgets(3));
+      await tap(tester, 'Explore 12 loaded repositories');
+      final last = find.widgetWithText(
+        RepositoryCard,
+        'Project 01',
+        skipOffstage: false,
+      );
+      expect(last, findsNothing);
+      await tester.scrollUntilVisible(last, 230, scrollable: viewport);
+      await tester.pumpAndSettle();
+      expect(last.hitTestable(), findsOneWidget);
+      expect(
+        find.widgetWithText(RepositoryCard, 'Project 12', skipOffstage: false),
+        findsNothing,
+      );
+      await tap(tester, 'Most stars');
+      expect(
+        tester
+            .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+            .repository
+            .id,
+        '5',
+      );
+      await tap(tester, 'A–Z');
+      expect(
+        tester
+            .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+            .repository
+            .id,
+        '11',
+      );
+      await tap(tester, 'Recent');
+      expect(
+        tester
+            .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+            .repository
+            .id,
+        '0',
+      );
+      expect(repos.first.id, '0');
+      await tap(tester, 'Back to recent repositories');
+      expect(find.byType(RepositoryCard), findsNWidgets(3));
+    },
+  );
 
   testWidgets(
     'searches offline on a compact screen and resets for a new account',
@@ -97,7 +127,7 @@ void main() {
       expect(find.textContaining('No matching repositories'), findsOneWidget);
       await tester.tap(find.byTooltip('Clear search'));
       await tester.pump();
-      expect(find.byType(RepositoryCard), findsNWidgets(10));
+      expect(find.text('12 of 12 loaded repositories'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'private query');
       await tester.pumpWidget(app(repos, 'b'));
       expect(find.byType(TextField), findsNothing);

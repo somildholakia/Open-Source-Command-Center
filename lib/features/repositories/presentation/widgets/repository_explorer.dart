@@ -4,7 +4,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../domain/entities/repository.dart';
 import 'repository_list.dart';
 
-/// Explores the already-loaded provider page, including during offline use.
+/// Sliver for exploring already-loaded repositories in Home's own viewport.
 /// Never fetches extra pages or presents this subset as the user's full catalog.
 class RepositoryExplorer extends StatefulWidget {
   const RepositoryExplorer({super.key, required this.repositories});
@@ -21,7 +21,6 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   final _search = TextEditingController();
   var _expanded = false;
   var _order = _Order.recent;
-  var _limit = 10;
 
   @override
   void dispose() {
@@ -34,7 +33,6 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
       _expanded = !_expanded;
       _search.clear();
       _order = _Order.recent;
-      _limit = 10;
     });
   }
 
@@ -42,17 +40,22 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   Widget build(BuildContext context) {
     final repositories = widget.repositories;
     if (!_expanded || repositories.length <= 3) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          RepositoryList(repositories: repositories),
-          if (repositories.length > 3)
-            TextButton.icon(
-              onPressed: _toggle,
-              icon: const Icon(Icons.search_rounded),
-              label: Text('Explore ${repositories.length} loaded repositories'),
-            ),
-        ],
+      return SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            RepositoryList(repositories: repositories),
+            if (repositories.length > 3)
+              TextButton.icon(
+                onPressed: _toggle,
+                style: _buttonStyle,
+                icon: const Icon(Icons.search_rounded),
+                label: Text(
+                  'Explore ${repositories.length} loaded repositories',
+                ),
+              ),
+          ],
+        ),
       );
     }
     final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
@@ -71,68 +74,80 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
         return a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
       });
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        TextField(
-          controller: _search,
-          onChanged: (_) => setState(() => _limit = 10),
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            labelText: 'Search loaded repositories',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: _search.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () => setState(() {
-                      _search.clear();
-                      _limit = 10;
-                    }),
-                    icon: const Icon(Icons.clear_rounded),
-                  ),
-          ),
-        ),
-        AppSpacing.vSpaceSm,
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final option in _Order.values)
-              ChoiceChip(
-                label: Text(switch (option) {
-                  _Order.recent => 'Recent',
-                  _Order.stars => 'Most stars',
-                  _Order.name => 'A–Z',
-                }),
-                selected: option == _order,
-                onSelected: (_) => setState(() {
-                  _order = option;
-                  _limit = 10;
-                }),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextButton.icon(
+                onPressed: _toggle,
+                style: _buttonStyle,
+                icon: const Icon(Icons.arrow_back_rounded),
+                label: const Text('Back to recent repositories'),
               ),
-          ],
-        ),
-        AppSpacing.vSpaceSm,
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            matches.isEmpty
-                ? 'No matching repositories. Try another name, description, or language.'
-                : '${matches.length} of ${repositories.length} loaded repositories',
+              TextField(
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: 'Search loaded repositories',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () => setState(_search.clear),
+                          icon: const Icon(Icons.clear_rounded),
+                        ),
+                ),
+              ),
+              AppSpacing.vSpaceSm,
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final option in _Order.values)
+                    ChoiceChip(
+                      label: Text(switch (option) {
+                        _Order.recent => 'Recent',
+                        _Order.stars => 'Most stars',
+                        _Order.name => 'A–Z',
+                      }),
+                      selected: option == _order,
+                      onSelected: (_) => setState(() => _order = option),
+                    ),
+                ],
+              ),
+              AppSpacing.vSpaceSm,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  matches.isEmpty
+                      ? 'No matching repositories. Try another name, description, or language.'
+                      : '${matches.length} of ${repositories.length} loaded repositories',
+                ),
+              ),
+              AppSpacing.vSpaceSm,
+            ],
           ),
         ),
-        AppSpacing.vSpaceSm,
-        RepositoryList(repositories: matches, maxItems: _limit),
-        if (matches.length > _limit)
-          TextButton(
-            onPressed: () => setState(() => _limit += 10),
-            child: const Text('Show more repositories'),
-          ),
-        TextButton(
-          onPressed: _toggle,
-          child: const Text('Back to recent repositories'),
+        SliverList.separated(
+          itemBuilder: (context, index) {
+            final repository = matches[index];
+            return RepositoryCard(
+              key: ValueKey(repository.id),
+              repository: repository,
+            );
+          },
+          separatorBuilder: (_, _) => AppSpacing.vSpaceSm,
+          itemCount: matches.length,
         ),
       ],
     );
   }
+
+  static final _buttonStyle = TextButton.styleFrom(
+    minimumSize: const Size(48, 48),
+    tapTargetSize: MaterialTapTargetSize.padded,
+  );
 }

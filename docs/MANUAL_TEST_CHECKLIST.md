@@ -140,6 +140,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
+- [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
+  card, and continue to repository workload in the same scroll view. Verify
+  search and sorting work offline, **Back to recent repositories** resets the
+  explorer, and results never claim to cover repositories beyond the loaded page.
 - [ ] From **Home → Repository workload**, use **View activity** to open the
   recent local feed for that exact repository. Similar names must not match.
   Check saved data while offline; the shortcut should not fetch, populate the

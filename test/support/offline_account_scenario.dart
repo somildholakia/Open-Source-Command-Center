@@ -15,6 +15,7 @@ import 'package:opensource_command_center/features/contributions/presentation/wi
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
@@ -117,13 +118,24 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     url: '',
     openIssues: count,
   );
+  List<Repository> aliceRepositories(int workload) => [
+    repo('fixture-alice', workload),
+    for (var i = 2; i <= 30; i++)
+      Repository(
+        id: 'fixture-alice-archive-$i',
+        name: 'Archive project ${i.toString().padLeft(2, '0')}',
+        fullName: 'fixture-alice/archive-${i.toString().padLeft(2, '0')}',
+        owner: 'fixture-alice',
+        url: '',
+        language: i.isEven ? 'Dart' : 'Rust',
+        stars: i,
+      ),
+  ];
   await cache.write(
     accountId: 'github:fixture-alice',
     namespace: 'repositories',
     payload: {
-      'items': ProviderSnapshotCodec.encodeRepositories([
-        repo('fixture-alice', 8),
-      ]),
+      'items': ProviderSnapshotCodec.encodeRepositories(aliceRepositories(8)),
     },
     schemaVersion: 1,
   );
@@ -163,7 +175,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final github = _FixtureGitHub(
     profile: profile('fixture-alice'),
     contributions: calendar(23),
-    repositories: [repo('fixture-alice', 12)],
+    repositories: aliceRepositories(12),
     activities: [
       activity(
         'fixture-alice',
@@ -226,6 +238,28 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     expect(target.hitTestable(), findsOneWidget);
   }
 
+  final homeViewport = find.descendant(
+    of: find.byKey(const ValueKey('dashboard-viewport')),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
+  Future<void> revealOnHome(Finder target) async {
+    if (target.evaluate().isEmpty) {
+      final position = tester.state<ScrollableState>(homeViewport).position;
+      position.jumpTo(position.minScrollExtent);
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        target,
+        270,
+        maxScrolls: 60,
+        scrollable: homeViewport,
+      );
+    }
+    await revealControl(target);
+  }
+
   Future<void> checkPeriod(String label, int expected) async {
     final chip = find.widgetWithText(ChoiceChip, label);
     await revealControl(chip);
@@ -241,19 +275,73 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await launch();
   await until(
     () =>
-        visible('8 open issues and pull requests') &&
+        currentIntegration().isRepositorySaved &&
         currentIntegration().activityFailure != null &&
         !currentIntegration().isBusy,
     'saved workload and settled offline Activity restore',
   );
-  expect(find.text('Saved repository data'), findsOneWidget);
   expect(find.text('No complete sync yet'), findsOneWidget);
   expect(find.text('Syncing GitHub data…'), findsNothing);
+  await revealOnHome(find.text('8 open issues and pull requests'));
+  expect(find.text('Saved repository data'), findsOneWidget);
+  expect(currentIntegration().repositories, hasLength(30));
+  final beforeRepositories = github.fetchRepositoriesCalls;
+  final explore = find.widgetWithText(
+    TextButton,
+    'Explore 30 loaded repositories',
+  );
+  await revealOnHome(explore);
+  expect(tester.getSize(explore).height, greaterThanOrEqualTo(48));
+  await tester.tap(explore);
+  await tester.pumpAndSettle();
+  final repositorySearch = find.byType(TextField);
+  await revealOnHome(repositorySearch);
+  final lastRepository = find.widgetWithText(
+    RepositoryCard,
+    'Archive project 30',
+    skipOffstage: false,
+  );
+  expect(lastRepository, findsNothing);
+  expect(homeViewport, findsOneWidget);
+  await tester.scrollUntilVisible(
+    lastRepository,
+    270,
+    maxScrolls: 60,
+    scrollable: homeViewport,
+  );
+  await tester.pumpAndSettle();
+  expect(lastRepository.hitTestable(), findsOneWidget);
+  expect(
+    find.widgetWithText(
+      RepositoryCard,
+      'Archive project 02',
+      skipOffstage: false,
+    ),
+    findsNothing,
+  );
+  await revealOnHome(find.text('Repository workload'));
+
+  await revealOnHome(repositorySearch);
+  await tester.enterText(repositorySearch, ' DART ARCHIVE 30 ');
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
+  expect(find.text('1 of 30 loaded repositories'), findsOneWidget);
+  await revealControl(lastRepository);
+  final backToRecent = find.widgetWithText(
+    TextButton,
+    'Back to recent repositories',
+  );
+  await revealOnHome(backToRecent);
+  await tester.tap(backToRecent);
+  await tester.pumpAndSettle();
+  expect(lastRepository, findsNothing);
+  expect(repositorySearch, findsNothing);
+  expect(github.fetchRepositoriesCalls, beforeRepositories);
   final beforeShortcut = github.fetchActivityCalls;
   final shortcut = find.byTooltip(
     'View activity for fixture-alice/demo-workload',
   );
-  await revealControl(shortcut);
+  await revealOnHome(shortcut);
   expect(tester.getSize(shortcut).height, greaterThanOrEqualTo(48));
   await tester.tap(shortcut);
   await until(
@@ -475,10 +563,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(shownWeeks(), same(currentCalendar.weeks));
 
   await openTab('/');
-  await until(
-    () => visible('12 open issues and pull requests'),
-    'fresh workload',
-  );
+  await revealOnHome(find.text('12 open issues and pull requests'));
   expect(find.text('Saved repository data'), findsNothing);
   expect(syncOn(DashboardPage), findsOneWidget);
 
@@ -501,7 +586,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   // reached through the repository scope. Two taps before the first frame
   // must not multiply any provider request.
   await openTab('/');
-  await revealControl(shortcut);
+  await revealOnHome(shortcut);
   await tester.tap(shortcut);
   await until(
     () =>
@@ -722,13 +807,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'fixture-bob',
   );
   await openTab('/');
-  await until(
-    () => visible('3 open issues and pull requests'),
-    'replacement workload',
-  );
+  await revealOnHome(find.text('3 open issues and pull requests'));
   expect(find.text('8 open issues and pull requests'), findsNothing);
   expect(find.text('12 open issues and pull requests'), findsNothing);
   expect(find.text('fixture-alice/demo-workload'), findsNothing);
+  expect(find.text('Explore 30 loaded repositories'), findsNothing);
+  expect(find.text('Archive project 30'), findsNothing);
   await openTab('/activity');
   await until(
     () => loadedActivityTitles().contains('Replacement account commit'),

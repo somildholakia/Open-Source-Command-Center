@@ -41,8 +41,10 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Prefer native Flutter widgets and vector/cartoon painting over a real-time 3D engine.
 - Avoid adding large image/font/animation packages unless a measured need exists.
 - Use lazy lists for long timelines/repositories and bounded caches for derived
-  data. Activity builds rows as they approach a single scroll viewport; scrolling
-  the 30-item provider page never fetches additional data.
+  data. Activity and Home's expanded repository explorer build rows as they
+  approach their respective screen's single scroll viewport. Searching, sorting
+  or scrolling to the end of either loaded provider page never requests more
+  data; Home's compact repository preview still shows at most three cards.
 - Keep BLoC rebuilds scoped with `buildWhen`/selectors. Contributions ignores
   unrelated provider status, and reuses period totals and visited calendar
   pages for the displayed snapshot. The screen keeps at most three periods in

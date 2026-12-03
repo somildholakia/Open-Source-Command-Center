@@ -39,54 +39,67 @@ class DashboardPage extends StatelessWidget {
       ),
       body: SafeArea(
         child: ResponsiveContainer(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CartoonWelcomeBanner(),
-                BlocBuilder<AuthBloc, AuthState>(
-                  builder: (context, state) {
-                    if (state is AuthAuthenticated &&
-                        state.user.uid == 'local-demo') {
-                      return const SampleDataBanner(
-                        message: 'Local preview only. No real GitHub or Firebase account is used.',
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
+          child: CustomScrollView(
+            key: const ValueKey('dashboard-viewport'),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const CartoonWelcomeBanner(),
+                    BlocBuilder<AuthBloc, AuthState>(
+                      builder: (context, state) {
+                        if (state is AuthAuthenticated &&
+                            state.user.uid == 'local-demo') {
+                          return const SampleDataBanner(
+                            message: 'Local preview only. No real GitHub or Firebase account is used.',
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      },
+                    ),
+                    AppSpacing.vSpaceLg,
+                    const CachedDataNotice(),
+
+                    // Developer Greeting & Command Center Status Header
+                    const DashboardHeader(),
+                    AppSpacing.vSpaceLg,
+
+                    // GitHub Connect Hero CTA Card
+                    const GithubConnectHeroCard(),
+                    AppSpacing.vSpaceLg,
+
+                    // Streak and Daily Quest Spotlight Cards
+                    const StreakAndQuestCards(),
+                    AppSpacing.vSpaceLg,
+
+                    // Telemetry & Contribution Overview Metrics
+                    const StatsOverviewGrid(),
+                    AppSpacing.vSpaceLg,
+
+                    // Recent provider activity, kept compact for the dashboard.
+                    const DashboardActivitySummary(),
+                    AppSpacing.vSpaceLg,
+                  ],
                 ),
-                AppSpacing.vSpaceLg,
-                const CachedDataNotice(),
+              ),
 
-                // Developer Greeting & Command Center Status Header
-                const DashboardHeader(),
-                AppSpacing.vSpaceLg,
+              // Repository rows share the Home viewport rather than building
+              // an eager column inside a nested (or shrink-wrapped) scroll.
+              const DashboardRepositoriesSection(),
 
-                // GitHub Connect Hero CTA Card
-                const GithubConnectHeroCard(),
-                AppSpacing.vSpaceLg,
-
-                // Streak and Daily Quest Spotlight Cards
-                const StreakAndQuestCards(),
-                AppSpacing.vSpaceLg,
-
-                // Telemetry & Contribution Overview Metrics
-                const StatsOverviewGrid(),
-                AppSpacing.vSpaceLg,
-
-                // Recent provider activity, kept compact for the dashboard.
-                const DashboardActivitySummary(),
-                AppSpacing.vSpaceLg,
-
-                // Latest repositories (hidden while disconnected)
-                const DashboardRepositoriesSection(),
-                AppSpacing.vSpaceLg,
-
-                // Loaded-repository issue and pull-request counts.
-                const RepositoryWorkloadSection(),
-                AppSpacing.vSpaceXl,
-              ],
-            ),
+              // Loaded-repository issue and pull-request counts.
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppSpacing.vSpaceLg,
+                    const RepositoryWorkloadSection(),
+                    AppSpacing.vSpaceXl,
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
