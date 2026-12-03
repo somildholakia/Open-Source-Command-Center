@@ -97,7 +97,9 @@ device serials and unredacted screenshots in any shared report.
 ## Automated installed preview smoke
 
 The read-only hosted Flutter quality workflow installs a debug integration APK
-on a fresh API 34 emulator at 320 logical pixels, with airplane mode on and Wi-Fi and mobile data disabled. It checks real app startup
+on fresh API 34 emulators configured by Android as a 320 dp phone (default
+text) and an 800 dp tablet (130% system text), both with airplane mode on and
+Wi-Fi and mobile data disabled. It checks real app startup
 without Firebase configuration, the four destination tabs, absence of provider
 authorization actions in preview, stamped About details and Android clipboard,
 return to the login screen on sign-out, and confirms the helper can match the
@@ -163,9 +165,10 @@ Profile and Settings with synthetic saved provider data, a failing network
 adapter, and Light and Dark themes. It reflows the same app across 390 × 844
 dp (phone), 844 × 390 dp (landscape), and 800 × 1100 dp (tablet) at 130% text.
 In Dark mode it also verifies startup, Home telemetry and Activity milestones
-on 320 × 568 and 640 × 304 dp viewports at 200% text. The installed Android
-smoke remains at 320 dp. These automated checks do not replace hands-on
-hardware, orientation, text-scaling, or TalkBack acceptance.
+on 320 × 568 and 640 × 304 dp viewports at 200% text. Installed Android also
+exercises the 320 dp phone and 800 dp tablet in portrait. These automated
+checks do not replace hands-on hardware, orientation, text-scaling, or
+TalkBack acceptance.
 
 - [ ] Check a compact viewport around 320 logical pixels for horizontal overflow.
 - [ ] Check a regular phone viewport and rotate to landscape.
@@ -176,11 +179,13 @@ hardware, orientation, text-scaling, or TalkBack acceptance.
   text/background pairs at 4.5:1 or better; this is not a full contrast audit.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
-The compact installed emulator check inspects the actual accessibility tree for
-labeled, actionable tabs and correct selection (including Settings under Profile),
-switches and saves Light and Dark through the real UI, and checks that setting
-the emulator's Android transition animation scale to 0 reaches the Flutter
-app as reduced motion. Widget tests exercise 320 dp with 200% text,
+The installed checks confirm the app receives Android's viewport and system
+font scale. They use actual navigation geometry and the accessibility tree
+to verify the compact bottom tabs and the tablet rail, reachable 48 dp
+targets, labels, actions and selection (including Settings under Profile).
+They switch and save Light and Dark in both profiles and check that
+Android's transition animation scale set to 0 reaches the app as reduced
+motion. Widget tests exercise 320 dp with 200% text,
 F6/Tab/Enter keyboard events, a nonanimated F6 reveal on the scrolling
 navigation rail, and static startup without the decorative session-check delay.
 These checks do not replace stepping through the full product with TalkBack or
