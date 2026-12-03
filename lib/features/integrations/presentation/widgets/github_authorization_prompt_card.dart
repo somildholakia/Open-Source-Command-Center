@@ -107,60 +107,48 @@ class _GitHubAuthorizationPromptCardState
                   ),
                 ],
               ),
-              if (prompt?.userCode != null) ...[
+              if (prompt?.userCode case final code?) ...[
                 AppSpacing.vSpaceMd,
-                // The user code — the one thing worth making unmissable.
+                // Give the code the full width at every text scale. The
+                // separate labeled action leaves no icon-sized side gutters.
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                  padding: AppSpacing.cardPaddingInsets,
                   decoration: BoxDecoration(
                     color: colorScheme.surfaceContainerHighest,
                     borderRadius: AppSpacing.borderRadiusSm,
                     border: Border.all(color: colorScheme.outline),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(width: 44),
-                      Expanded(
-                        child: SelectableText(
-                          prompt!.userCode!,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.monoLarge.copyWith(
-                            color: colorScheme.onSurface,
-                            letterSpacing: 4,
-                          ),
+                      SelectableText(
+                        code,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.monoLarge.copyWith(
+                          color: colorScheme.onSurface,
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Copy device code',
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.copy_rounded, size: 20),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: prompt.userCode!),
-                          );
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              const SnackBar(
-                                content: Text('GitHub device code copied'),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                        },
+                      AppSpacing.vSpaceXs,
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colorScheme.onSurface,
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: const Text('Copy device code'),
+                        onPressed: () => _copyCode(context, code),
                       ),
                     ],
                   ),
                 ),
-                if (prompt.expiresAt != null) ...[
+                if (prompt?.expiresAt != null) ...[
                   AppSpacing.vSpaceXs,
                   Text(
                     'This code expires — complete authorization in your browser.',
                     style: AppTypography.captionSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -187,29 +175,31 @@ class _GitHubAuthorizationPromptCardState
                 ),
               ],
               AppSpacing.vSpaceMd,
-              Row(
+              OverflowBar(
+                spacing: AppSpacing.sm,
+                overflowSpacing: AppSpacing.xs,
+                overflowAlignment: OverflowBarAlignment.start,
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: prompt == null
-                          ? null
-                          : () => _openVerification(
-                              context,
-                              prompt.verificationUrl,
-                            ),
-                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                      label: const Text('Open GitHub'),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed: prompt == null
+                        ? null
+                        : () => _openVerification(
+                            context,
+                            prompt.verificationUrl,
+                          ),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                    label: const Text('Open GitHub'),
                   ),
-                  AppSpacing.hSpaceSm,
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: () => context.read<IntegrationBloc>().add(
-                        const IntegrationCancelConnectRequested(),
-                      ),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      label: const Text('Cancel'),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
                     ),
+                    onPressed: () => context.read<IntegrationBloc>().add(
+                      const IntegrationCancelConnectRequested(),
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                    label: const Text('Cancel'),
                   ),
                 ],
               ),
@@ -218,6 +208,19 @@ class _GitHubAuthorizationPromptCardState
         );
       },
     );
+  }
+
+  Future<void> _copyCode(BuildContext context, String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('GitHub device code copied'),
+          duration: Duration(seconds: 2),
+        ),
+      );
   }
 
   Future<void> _openVerification(BuildContext context, String url) async {

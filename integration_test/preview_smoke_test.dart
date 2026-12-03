@@ -1,7 +1,7 @@
 import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, rootBundle;
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
@@ -14,6 +14,8 @@ import 'package:opensource_command_center/main.dart' as entry;
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
+import '../test/support/clipboard_test_helpers.dart';
+import '../test/support/github_authorization_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
@@ -244,14 +246,15 @@ void main() {
         );
         expect(showcase.data, expectedRevision);
         await tester.ensureVisible(copy);
+        await tester.pumpAndSettle();
+        expect(copy.hitTestable(), findsOneWidget);
         await tester.tap(copy);
         await tester.pumpAndSettle();
-        final pasted = await Clipboard.getData(Clipboard.kTextPlain);
-        expect(
-          pasted?.text,
+        expect(find.text('Build fingerprint copied.'), findsOneWidget);
+        await expectClipboardText(
+          tester,
           'Open Source Developer Command Center | version $expectedVersion | Git $expectedRevision',
         );
-        expect(find.text('Build fingerprint copied.'), findsOneWidget);
       }
 
       if (_verifyNativeRotation) {
@@ -378,6 +381,13 @@ void main() {
     'password reset waits for the fake provider and keeps a newer sign-in',
     (tester) async {
       await exercisePasswordReset(tester);
+    },
+  );
+
+  testWidgets(
+    'Profile device-code controls are reachable and copy the synthetic code',
+    (tester) async {
+      await exerciseGithubAuthorizationPrompt(tester);
     },
   );
 
