@@ -20,8 +20,9 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
   [WCAG 2.2 small-text target of 4.5:1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
   Keep colorful accents on badges and icons; avoid fading meaningful text.
 - Motion should be purposeful and short. Honor platform reduced-motion preferences;
-  never animate large areas continuously. With reduction enabled, startup shows
-  static artwork and session status without the decorative delay, and F6 moves
+  never animate large areas continuously. Startup checks the saved session
+  after the first frame in either motion mode, without waiting for branding.
+  With reduction enabled, the artwork and status stay static, and F6 moves
   focus into view without animated scrolling.
 
 ## Responsive layout rules
@@ -49,6 +50,8 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
   mixed/rate-limit failures, and local preview do not retry. Explicit refresh
   stays available.
 - Keep animations short and avoid shader-heavy effects on low-end devices.
+  Startup overlaps independent Firebase and local-store initialization while
+  preserving both readiness checks before the app reads auth or progression.
 - Measure startup, frame jank, memory and scroll performance on a modest Android device before calling performance work complete.
 
 ## Local-first data policy

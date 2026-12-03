@@ -9,12 +9,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppTypography.registerBundledLicenses();
 
-  // Initialize Firebase (safely handles missing configuration/secrets in dev)
+  // Local preferences and Firebase initialization are independent. Start
+  // both without waiting on one before beginning the other, but keep the app
+  // gated until persisted auth and progression can be read safely.
+  final progressionStoreFuture = loadProgressionStore();
   await FirebaseService.instance.initialize();
-
-  // Progression history (non-sensitive) is restored before the first frame so
-  // achievements and completed quests are never briefly missing.
-  final progressionStore = await loadProgressionStore();
+  final progressionStore = await progressionStoreFuture;
 
   runApp(App(progressionStore: progressionStore));
 }
