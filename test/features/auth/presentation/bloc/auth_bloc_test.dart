@@ -461,6 +461,41 @@ void main() {
         },
       );
 
+      test(
+        'a provider exception stays generic and does not prevent retry',
+        () async {
+          const email = 'dev@example.com';
+          when(() => mockAuthService.sendPasswordResetEmail(email))
+              .thenThrow(StateError('synthetic internal provider detail'));
+          authBloc.add(const AuthPasswordResetRequested(email: '  $email  '));
+          await pumpEventQueue();
+          expect(
+            authBloc.state,
+            isA<AuthPasswordResetResult>()
+                .having((result) => result.success, 'success', isFalse)
+                .having(
+                  (result) => result.message,
+                  'message',
+                  'Could not send a reset email. Check your connection and try again.',
+                ),
+          );
+
+          when(() => mockAuthService.sendPasswordResetEmail(email))
+              .thenAnswer((_) async => true);
+          authBloc.add(const AuthPasswordResetRequested(email: email));
+          await pumpEventQueue();
+          expect(
+            authBloc.state,
+            isA<AuthPasswordResetResult>().having(
+              (result) => result.success,
+              'success',
+              isTrue,
+            ),
+          );
+          verify(() => mockAuthService.sendPasswordResetEmail(email)).called(2);
+        },
+      );
+
       test('emits AuthError when email is invalid', () async {
         expectLater(
           authBloc.stream,

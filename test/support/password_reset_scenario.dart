@@ -1,0 +1,138 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+
+import 'fake_developer_provider.dart';
+
+const _address = 'fixture@example.invalid';
+const _pending = 'Sending reset link…';
+const _success =
+    'If an account exists for that email, a reset link has been sent.';
+const _failure =
+    'Could not send a reset email. Check your connection and try again.';
+
+class _ResetFixture extends AuthService {
+  final requests = <({String email, Completer<bool> result})>[];
+
+  @override
+  UserModel? get currentUser => null;
+
+  @override
+  Future<bool> sendPasswordResetEmail(String email) {
+    final result = Completer<bool>();
+    requests.add((email: email, result: result));
+    return result.future;
+  }
+
+  @override
+  Future<UserModel> signInWithEmailAndPassword({
+    required String email,
+    required String password,
+  }) async => const UserModel(
+    uid: 'password-reset-fixture',
+    email: _address,
+    displayName: 'Reset Fixture',
+  );
+}
+
+/// Runs the real Login and Home routes; only auth and provider I/O are fake.
+Future<void> exercisePasswordReset(WidgetTester tester) async {
+  final auth = _ResetFixture();
+  final github = FakeDeveloperProvider();
+  addTearDown(() {
+    for (final request in auth.requests) {
+      if (!request.result.isCompleted) request.result.complete(false);
+    }
+  });
+
+  await tester.pumpWidget(App(authService: auth, developerProvider: github));
+  await tester.pumpAndSettle();
+  final fields = find.byType(TextFormField);
+  final reset = find.widgetWithText(TextButton, 'Forgot Password?');
+  final pending = find.widgetWithText(TextButton, _pending);
+  final semantics = tester.ensureSemantics();
+
+  Future<void> reveal(Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+  }
+
+  Future<void> enter(Finder field, String value) async {
+    await reveal(field);
+    await tester.enterText(field, value);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> startReset({bool doubleTap = false}) async {
+    await reveal(reset);
+    final center = tester.getCenter(reset);
+    await tester.tapAt(center);
+    if (doubleTap) await tester.tapAt(center);
+    await tester.pumpAndSettle();
+    expect(pending, findsOneWidget);
+    expect(tester.widget<TextButton>(pending).onPressed, isNull);
+    final announcement = find.descendant(
+      of: pending,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+    expect(announcement, findsOneWidget);
+    expect(find.text(_success), findsNothing);
+  }
+
+  try {
+    await enter(fields.first, 'not-an-email');
+    await reveal(reset);
+    await tester.tap(reset);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Please enter a valid email address first'),
+      findsOneWidget,
+    );
+    expect(auth.requests, isEmpty);
+
+    await enter(fields.first, '  $_address  ');
+    await startReset(doubleTap: true);
+    expect(auth.requests.map((request) => request.email), [_address]);
+    auth.requests.single.result.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.text(_failure), findsOneWidget);
+    expect(find.text(_success), findsNothing);
+
+    await startReset();
+    expect(auth.requests, hasLength(2));
+    auth.requests.last.result.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text(_success), findsOneWidget);
+    expect(find.text(_failure), findsNothing);
+
+    await startReset();
+    expect(auth.requests, hasLength(3));
+    await enter(fields.last, 'fixture-only-pass');
+    final signIn = find.text('Initialize Session');
+    await reveal(signIn);
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+    expect(find.byType(MainShell), findsOneWidget);
+
+    // Completion from an older screen must not replace a signed-in state.
+    auth.requests.last.result.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.text('Email Address'), findsNothing);
+    expect(find.text(_success), findsNothing);
+    expect(github.connectCalls, 0);
+    expect(tester.takeException(), isNull);
+  } finally {
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+}

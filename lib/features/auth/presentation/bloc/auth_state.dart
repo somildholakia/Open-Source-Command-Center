@@ -59,6 +59,11 @@ class AuthError extends AuthState {
   List<Object?> get props => [message, type];
 }
 
+/// One reset request is awaiting its provider response.
+class AuthPasswordResetInProgress extends AuthState {
+  const AuthPasswordResetInProgress();
+}
+
 /// Result of a password-reset request, emitted only after the service responds.
 class AuthPasswordResetResult extends AuthState {
   final bool success;
