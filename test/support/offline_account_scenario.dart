@@ -351,6 +351,20 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   await revealOnHome(find.text('Repository workload'));
 
+  final mostStars = find.widgetWithText(ChoiceChip, 'Most stars');
+  await revealOnHome(mostStars);
+  await tester.tap(mostStars);
+  await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(mostStars).selected, isTrue);
+  await revealOnHome(lastRepository);
+  expect(
+    tester
+        .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+        .repository
+        .name,
+    'Archive project 30',
+  );
+
   await revealOnHome(repositorySearch);
   await tester.enterText(repositorySearch, ' DART ARCHIVE 30 ');
   await tester.testTextInput.receiveAction(TextInputAction.search);
@@ -366,6 +380,16 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(lastRepository, findsNothing);
   expect(repositorySearch, findsNothing);
+  await prefs.reload();
+  expect(prefs.getString('repository_explorer_sort_v1'), 'stars');
+  expect(
+    prefs
+        .getKeys()
+        .map(prefs.get)
+        .whereType<String>()
+        .any((stored) => stored.contains('DART ARCHIVE 30')),
+    isFalse,
+  );
   expect(github.fetchRepositoriesCalls, beforeRepositories);
   final beforeShortcut = github.fetchActivityCalls;
   final shortcut = find.byTooltip(
@@ -428,6 +452,41 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpAndSettle();
   await launch();
+  await until(
+    () =>
+        currentIntegration().isRepositorySaved && !currentIntegration().isBusy,
+    'saved repositories after the offline relaunch',
+  );
+  final requestsAfterRelaunch = github.fetchRepositoriesCalls;
+  await revealOnHome(explore);
+  expect(
+    lastRepository,
+    findsNothing,
+    reason: 'Compact Home still shows recent repositories',
+  );
+  await tester.tap(explore);
+  await tester.pumpAndSettle();
+  await revealOnHome(mostStars);
+  await until(
+    () => tester.widget<ChoiceChip>(mostStars).selected,
+    'the saved Most stars preference on the reopened explorer',
+  );
+  expect(tester.widget<TextField>(repositorySearch).controller!.text, isEmpty);
+  expect(find.text('30 of 30 loaded repositories'), findsOneWidget);
+  await revealOnHome(lastRepository);
+  expect(
+    tester
+        .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+        .repository
+        .name,
+    'Archive project 30',
+  );
+  await revealOnHome(backToRecent);
+  await tester.tap(backToRecent);
+  await tester.pumpAndSettle();
+  expect(github.fetchRepositoriesCalls, requestsAfterRelaunch);
+  expect(lastRepository, findsNothing);
+
   await openTab('/contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),

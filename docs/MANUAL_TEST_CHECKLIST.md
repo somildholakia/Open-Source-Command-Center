@@ -197,8 +197,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   events, does not query GitHub, and should not carry across account switches.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
-  search and sorting work offline, **Back to recent repositories** resets the
-  explorer, and results never claim to cover repositories beyond the loaded page.
+  search and sorting work offline. **Back to recent repositories** clears the
+  search and returns to the unchanged recent preview. Reopen the explorer
+  after an offline relaunch: the selected sort should remain, search should
+  be empty, and results must still cover only the loaded page. Only the
+  device's sort preference is saved, never its query or account identifiers.
 - [ ] From **Home → Repository workload**, use **View activity** to open the
   recent local feed for that exact repository. Similar names must not match.
   Check saved data while offline; the shortcut should not fetch, populate the
