@@ -163,6 +163,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   and is disabled; existing data remains usable. The app shares this refresh
   across its tabs and does not start requests just because you change tabs.
   The action is not available in local preview.
+- [ ] In Profile, distinguish **Connected** from data freshness. An
+  incomplete refresh should not look live or stay stuck in progress. Check
+  **No complete sync yet** on a first failure and **Last complete sync**
+  after a previously successful sync, including during retry. Only a complete
+  refresh should be called synced. The installed synthetic account scenario
+  exercises first offline restore, a partial refresh, and a pending/recovered
+  Profile refresh without visiting GitHub.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.

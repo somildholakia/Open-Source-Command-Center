@@ -15,6 +15,7 @@ import 'package:opensource_command_center/features/contributions/presentation/wi
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -273,6 +274,29 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   IntegrationState currentIntegration() =>
       tester.element(find.byType(MainShell)).read<IntegrationBloc>().state;
 
+  Finder onProfile(Finder finder) =>
+      find.descendant(of: find.byType(GithubConnectionCard), matching: finder);
+  final syncIncomplete = onProfile(find.text('Latest GitHub sync incomplete'));
+  final syncPending = onProfile(find.text('Checking GitHub for updates…'));
+  final syncComplete = onProfile(find.text('GitHub data synced'));
+  final lastFullSync = onProfile(find.textContaining('Last complete sync '));
+
+  Future<void> checkIncompleteProfile({required bool hadFullSync}) async {
+    expect(syncIncomplete, findsOneWidget);
+    await revealControl(syncIncomplete);
+    expectReadableText(tester, syncIncomplete);
+    expect(onProfile(find.text('Connected')), findsOneWidget);
+    expect(onProfile(find.text('@fixture-alice')), findsOneWidget);
+    expect(onProfile(find.text('LIVE')), findsNothing);
+    expect(onProfile(find.text('Syncing…')), findsNothing);
+    expect(syncComplete, findsNothing);
+    expect(lastFullSync, hadFullSync ? findsOneWidget : findsNothing);
+    expect(
+      onProfile(find.text('No complete sync yet')),
+      hadFullSync ? findsNothing : findsOneWidget,
+    );
+  }
+
   await launch();
   await until(
     () =>
@@ -283,6 +307,11 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.text('No complete sync yet'), findsOneWidget);
   expect(find.text('Syncing GitHub data…'), findsNothing);
+  final failedRestoreRequests = github.fetchProfileCalls;
+  await openTab('/profile');
+  await checkIncompleteProfile(hadFullSync: false);
+  expect(github.fetchProfileCalls, failedRestoreRequests);
+  await openTab('/');
   await revealOnHome(find.text('8 open issues and pull requests'));
   expect(find.text('Saved repository data'), findsOneWidget);
   expect(currentIntegration().repositories, hasLength(30));
@@ -578,6 +607,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Saved repository data'), findsNothing);
   expect(syncOn(DashboardPage), findsOneWidget);
 
+  // Some provider sections refreshed, but Profile must not claim a full sync.
+  expect(currentIntegration().isStale, isTrue);
+  expect(currentIntegration().isRepositorySaved, isFalse);
+  await openTab('/profile');
+  await checkIncompleteProfile(hadFullSync: false);
+
   // Retry Activity even while the contribution endpoint now fails instead.
   github
     ..failActivity = false
@@ -756,6 +791,44 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await openTab('/');
   expect(syncOn(DashboardPage), findsOneWidget);
   await openTab('/profile');
+  await checkIncompleteProfile(hadFullSync: true);
+  final previousFullSync = connection.load()!.lastSyncedAt;
+  expect(previousFullSync, isNotNull);
+  final profileRefresh = onProfile(
+    find.widgetWithText(OutlinedButton, 'Refresh'),
+  );
+  final allowProfileRefresh = Completer<void>();
+  addTearDown(() {
+    if (!allowProfileRefresh.isCompleted) allowProfileRefresh.complete();
+  });
+  github.onFetch = () => allowProfileRefresh.future;
+  final beforeProfileRefresh = requests();
+  await revealControl(profileRefresh);
+  await tester.tap(profileRefresh);
+  await until(
+    () => syncPending.evaluate().isNotEmpty && currentIntegration().isBusy,
+    'visible Profile refresh progress',
+  );
+  expect(lastFullSync, findsOneWidget);
+  expect(connection.load()!.lastSyncedAt, previousFullSync);
+  expect(syncComplete, findsNothing);
+  final pendingRefresh = onProfile(
+    find.widgetWithText(OutlinedButton, 'Syncing…'),
+  );
+  expect(tester.widget<OutlinedButton>(pendingRefresh).onPressed, isNull);
+  allowProfileRefresh.complete();
+  github.onFetch = null;
+  await until(
+    () => syncComplete.evaluate().isNotEmpty && !currentIntegration().isBusy,
+    'completed full sync in Profile',
+  );
+  await revealControl(syncComplete);
+  expectReadableText(tester, syncComplete);
+  expect(lastFullSync, findsOneWidget);
+  expect(syncIncomplete, findsNothing);
+  expect(syncPending, findsNothing);
+  expect(requests(), [for (final count in beforeProfileRefresh) count + 1]);
+
   final disconnect = find.text('Disconnect');
   await revealControl(disconnect);
   await tester.tap(disconnect);
