@@ -36,19 +36,7 @@ class ProgressPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('Progress', style: AppTypography.titleLarge),
         elevation: 0,
-        actions: [
-          BlocBuilder<IntelligenceBloc, IntelligenceState>(
-            buildWhen: (previous, current) =>
-                previous.hasData != current.hasData,
-            builder: (context, state) => IconButton(
-              tooltip: 'Copy progress summary',
-              icon: const Icon(Icons.ios_share_rounded),
-              onPressed: state.hasData
-                  ? () => _copySummary(context, state.intelligence)
-                  : null,
-            ),
-          ),
-        ],
+        actions: const [_ProgressShareAction()],
       ),
       body: SafeArea(
         child: BlocBuilder<IntelligenceBloc, IntelligenceState>(
@@ -77,19 +65,6 @@ class ProgressPage extends StatelessWidget {
           },
         ),
       ),
-    );
-  }
-
-  Future<void> _copySummary(
-    BuildContext context,
-    DeveloperIntelligence intelligence,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    await Clipboard.setData(
-      ClipboardData(text: buildProgressShareText(intelligence)),
-    );
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Progress summary copied to clipboard.')),
     );
   }
 
@@ -217,6 +192,65 @@ class ProgressPage extends StatelessWidget {
       ),
       AppSpacing.vSpaceMd,
     ];
+  }
+}
+
+/// Copy is local and uses the state at tap time, not the state that last
+/// enabled the toolbar. Share only if the displayed snapshot still belongs
+/// to the account whose connection is active.
+class _ProgressShareAction extends StatelessWidget {
+  const _ProgressShareAction();
+
+  static String? _activeAccount(IntegrationState state) {
+    if (!state.isConnected || state.isDisconnecting) return null;
+    final account = state.connection?.account;
+    if (account == null || account.username.isEmpty) return null;
+    return '${account.providerId}:${account.username}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = context.select(
+      (IntegrationBloc integration) => _activeAccount(integration.state),
+    );
+    final canCopy = context.select(
+      (IntelligenceBloc progress) =>
+          account != null &&
+          progress.state.accountId == account &&
+          progress.state.hasData,
+    );
+    return IconButton(
+      tooltip: 'Copy progress summary',
+      icon: const Icon(Icons.ios_share_rounded),
+      onPressed: canCopy ? () => _copyCurrentSummary(context) : null,
+    );
+  }
+
+  Future<void> _copyCurrentSummary(BuildContext context) async {
+    final integration = context.read<IntegrationBloc>().state;
+    final progress = context.read<IntelligenceBloc>().state;
+    final account = _activeAccount(integration);
+    if (account == null || progress.accountId != account || !progress.hasData) {
+      return;
+    }
+
+    await Clipboard.setData(
+      ClipboardData(
+        text: buildProgressShareText(
+          progress.intelligence,
+          refreshIncomplete:
+              integration.isStale ||
+              integration.isBusy ||
+              progress.isStale ||
+              progress.busy,
+          lastCompleteSync: progress.lastSyncedAt,
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Progress summary copied to clipboard.')),
+    );
   }
 }
 

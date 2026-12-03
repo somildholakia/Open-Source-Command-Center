@@ -1,0 +1,164 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_developer_provider.dart';
+
+const _username = 'fixture-share';
+const _accountId = 'github:fixture-share';
+
+class _ProgressAuth extends AuthService {
+  @override
+  UserModel get currentUser => const UserModel(
+    uid: 'fixture-progress-clipboard',
+    email: 'fixture@example.invalid',
+    displayName: 'Progress Fixture',
+  );
+}
+
+/// Drives the real Progress route. Only identity and provider transport are
+/// synthetic; installed Android uses its usual clipboard and preference plugin.
+Future<void> exerciseProgressShare(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  final clock = DateTime.now();
+  ContributionSummary calendar(int count) => ContributionSummary(
+    dailyCounts: {contributionDateKey(clock): count},
+    fetchedAt: clock,
+  );
+  final lastSaved = clock.toUtc().subtract(const Duration(hours: 4));
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: _username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ).copyWith(lastSyncedAt: lastSaved),
+  );
+  await LocalSnapshotStore(prefs).write(
+    accountId: _accountId,
+    namespace: 'contributions',
+    payload: ProviderSnapshotCodec.encodeContributions(calendar(4)),
+    schemaVersion: 1,
+  );
+  final provider = FakeDeveloperProvider(
+    connected: true,
+    dataFailure: const NetworkUnavailable(),
+    contributions: calendar(29),
+    profile: const DeveloperProfile(
+      id: _username,
+      username: _username,
+      displayName: 'Progress Fixture',
+      avatarUrl: '',
+      profileUrl: '',
+    ),
+  );
+  final copy = find.byWidgetPredicate(
+    (widget) =>
+        widget is IconButton && widget.tooltip == 'Copy progress summary',
+  );
+  final shell = find.byType(MainShell);
+  final removal = Completer<void>();
+
+  Future<void> until(bool Function() ready, String description) async {
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (ready()) return;
+    }
+    fail('Timed out waiting for $description');
+  }
+
+  Future<String> copyWithCount(int count) async {
+    await tester.ensureVisible(copy);
+    await tester.pumpAndSettle();
+    expect(copy.hitTestable(), findsOneWidget);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    final expected = 'Contributions: $count across ';
+    var received = '';
+    for (var i = 0; i < 30; i++) {
+      received = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
+      if (received.contains(expected)) return received;
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(received, contains(expected), reason: 'Share the displayed count');
+    return received;
+  }
+
+  try {
+    await tester.pumpWidget(
+      App(authService: _ProgressAuth(), developerProvider: provider),
+    );
+    await tester.pumpAndSettle();
+    final integration = tester.element(shell).read<IntegrationBloc>();
+    final progress = tester.element(shell).read<IntelligenceBloc>();
+    await until(
+      () =>
+          progress.state.intelligence.metrics.totalContributions == 4 &&
+          progress.state.isStale &&
+          !progress.state.busy,
+      'four saved contributions after the offline restore',
+    );
+    await tester.tap(find.byKey(const ValueKey('navigation-/progress')));
+    await tester.pumpAndSettle();
+
+    final requestsBeforeRefresh = provider.fetchContributionsCalls;
+    final saved = await copyWithCount(4);
+    expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
+    final retry = find.text('Retry');
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    provider.dataFailure = null;
+    await tester.tap(retry);
+    await until(
+      () =>
+          progress.state.intelligence.metrics.totalContributions == 29 &&
+          !progress.state.isStale &&
+          !progress.state.busy,
+      '29 synced contributions on the same Progress screen',
+    );
+    final synced = await copyWithCount(29);
+    expect(provider.fetchContributionsCalls, requestsBeforeRefresh + 1);
+    expect(saved, contains('refresh incomplete'));
+    expect(saved, contains(lastSaved.toIso8601String()));
+    expect(synced, isNot(contains('refresh incomplete')));
+    expect(
+      synced,
+      contains(progress.state.lastSyncedAt!.toUtc().toIso8601String()),
+    );
+    expect(saved, isNot(contains(_username)));
+    expect(synced, isNot(contains(_username)));
+
+    provider.onDisconnect = () => removal.future;
+    integration.add(const IntegrationDisconnectRequested());
+    await until(() => integration.state.isDisconnecting, 'disconnect pending');
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    removal.complete();
+    await until(
+      () => !progress.state.hasData,
+      'previous summary removed from Progress',
+    );
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  } finally {
+    if (!removal.isCompleted) removal.complete();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+}
