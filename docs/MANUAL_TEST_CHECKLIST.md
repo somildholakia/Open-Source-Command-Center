@@ -161,6 +161,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.
 
+- [ ] In **Contributions**, open **View daily counts** in a saved or synced
+  calendar. Check the source and distinguish an observed zero from missing data
+  or a date outside the selected period. Close it, change period or history
+  page, and reopen to inspect that view only. The sheet never refreshes GitHub.
+
 ## Layout and accessibility
 
 The real-App widget suite runs Home, Activity, Contributions, Progress,

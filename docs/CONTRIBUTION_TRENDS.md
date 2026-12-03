@@ -28,3 +28,13 @@ opens on the most recent four weeks; Earlier/Later weeks page through the
 whole range independently of the period totals. The separate streak,
 current-week context and complete-week comparison appear in the annual view.
 The sample preview intentionally has no period controls.
+
+### Read the daily counts without a heatmap
+
+For saved or synced contribution data, **View daily counts** opens an exact
+text breakdown of the heatmap page currently shown. The sheet names its source
+and includes a localized date and exact count per row. Recorded zero is
+`0 contributions`; missing observations, future dates, and padding outside
+the period are labeled separately. Changing periods or paging and reopening
+the sheet uses the new visible weeks. Sample preview does not offer real
+daily counts. The sheet makes no GitHub requests.

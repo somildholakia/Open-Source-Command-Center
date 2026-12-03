@@ -193,6 +193,17 @@ class ContributionsCalendar extends StatelessWidget {
             _buildBadge(context),
           ],
         ),
+        if (weeks != null)
+          TextButton.icon(
+            key: const ValueKey('view-daily-counts'),
+            onPressed: () => _showDailyCounts(context),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            icon: const Icon(Icons.list_alt_rounded),
+            label: const Text('View daily counts'),
+          ),
         AppSpacing.vSpaceSm,
 
         // Day labels
@@ -331,6 +342,23 @@ class ContributionsCalendar extends StatelessWidget {
     );
   }
 
+  void _showDailyCounts(BuildContext context) {
+    final visibleWeeks = weeks;
+    if (visibleWeeks == null) return;
+    // Keep the page and source shown at open time. The sheet is read-only;
+    // it never loads other weeks or borrows values from another period.
+    final days = List<ContributionDayData>.unmodifiable(
+      visibleWeeks.expand((week) => week),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      useRootNavigator: true,
+      builder: (context) => _DailyCountsSheet(days: days, isSaved: isSaved),
+    );
+  }
+
   /// Distinguishes sample, saved, and freshly synced calendars.
   Widget _buildBadge(BuildContext context) {
     final accent = _isLive ? AppColors.successAccent : AppColors.warningAccent;
@@ -448,4 +476,123 @@ class _Cell {
   final String symbol;
 
   const _Cell({required this.level, required this.tooltip, this.symbol = ''});
+}
+
+/// Exact values behind the current heatmap page, accessible without long press.
+class _DailyCountsSheet extends StatelessWidget {
+  const _DailyCountsSheet({required this.days, required this.isSaved});
+
+  final List<ContributionDayData> days;
+  final bool isSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final localizations = MaterialLocalizations.of(context);
+    return FractionallySizedBox(
+      key: const ValueKey('daily-contribution-counts-sheet'),
+      heightFactor: 0.9,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        'Daily contribution counts',
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close daily counts',
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.separated(
+                padding: AppSpacing.cardPaddingInsets,
+                itemCount: days.length + 1,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isSaved ? 'Saved calendar' : 'Synced calendar',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          AppSpacing.vSpaceXxs,
+                          Text(
+                            days.isEmpty
+                                ? 'No calendar days are shown.'
+                                : 'Dates from the heatmap page you opened.',
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final day = days[index - 1];
+                  final value = switch (day.status) {
+                    ContributionDayStatus.missing => 'No data for this day',
+                    ContributionDayStatus.future => 'Future date',
+                    ContributionDayStatus.outsidePeriod =>
+                      'Outside selected period',
+                    ContributionDayStatus.observed =>
+                      day.count < 0
+                          ? 'No data for this day'
+                          : '${localizations.formatDecimal(day.count)} '
+                                '${day.count == 1 ? 'contribution' : 'contributions'}',
+                  };
+                  return MergeSemantics(
+                    key: ValueKey(
+                      'daily-contributions-${contributionDateKey(day.date)}',
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            localizations.formatFullDate(day.date),
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          AppSpacing.vSpaceXxs,
+                          Text(
+                            value,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

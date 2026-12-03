@@ -53,6 +53,76 @@ void main() {
     },
   );
 
+  testWidgets('daily counts separates zero, missing and padding at 200% text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final semantics = tester.ensureSemantics();
+    try {
+      final entries = [
+        (ContributionDayStatus.observed, 1, '1 contribution'),
+        (ContributionDayStatus.observed, 0, '0 contributions'),
+        (ContributionDayStatus.missing, 0, 'No data for this day'),
+        (ContributionDayStatus.outsidePeriod, 0, 'Outside selected period'),
+        (ContributionDayStatus.future, 0, 'Future date'),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ContributionsCalendar(
+                weeks: [
+                  [
+                    for (final (index, entry) in entries.indexed)
+                      ContributionDayData(
+                        date: DateTime(2026, 10, 1 + index),
+                        count: entry.$2,
+                        status: entry.$1,
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('View daily counts'));
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(
+        const ValueKey('daily-contribution-counts-sheet'),
+      );
+      final scroll = find.descendant(
+        of: sheet,
+        matching: find.byType(Scrollable),
+      );
+      expect(find.text('Synced calendar'), findsOneWidget);
+      for (final (index, entry) in entries.indexed) {
+        final day = '2026-10-0${index + 1}';
+        final row = find.byKey(ValueKey('daily-contributions-$day'));
+        await tester.scrollUntilVisible(row, 140, scrollable: scroll);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: row, matching: find.text(entry.$3)),
+          findsOneWidget,
+        );
+        final label = tester.getSemantics(row).getSemanticsData().label;
+        expect(label, contains(entry.$3));
+      }
+      await tester.tap(find.byTooltip('Close daily counts'));
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   group('ContributionsCalendar', () {
     testWidgets('renders section header', (tester) async {
       await tester.pumpWidget(
@@ -68,6 +138,7 @@ void main() {
       );
 
       expect(find.text('SAMPLE'), findsOneWidget);
+      expect(find.text('View daily counts'), findsNothing);
     });
 
     testWidgets('renders day labels', (tester) async {
