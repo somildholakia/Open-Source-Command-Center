@@ -62,6 +62,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
       _owner(previous) != _owner(current) ||
       !identical(previous.contributions, current.contributions) ||
       previous.isContributionSaved != current.isContributionSaved ||
+      previous.isDisconnecting != current.isDisconnecting ||
+      (current.isContributionSaved && previous.isBusy != current.isBusy) ||
       (current.contributions == null &&
           previous.isLoadingData != current.isLoadingData) ||
       _visibleFailure(previous) != _visibleFailure(current);
@@ -115,6 +117,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
           buildWhen: _calendarInputsChanged,
           builder: (context, state) {
             _updateCalendarSource(state);
+            final savedStatus = _savedCalendarStatus(context, state);
             return ResponsiveContainer(
               child: SingleChildScrollView(
                 child: Column(
@@ -137,30 +140,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
                       onPeriodChanged: _changePeriod,
                     ),
                     AppSpacing.vSpaceLg,
-                    if (state.isContributionSaved &&
-                        state.failure != null &&
-                        state.contributions != null) ...[
-                      StatusMessageCard(
-                        icon: Icons.cloud_off_rounded,
-                        message:
-                            '${failureMessage(state.failure!)} Showing saved data where available.',
-                        isError: true,
-                        actionLabel: 'Retry',
-                        onAction: () => context.read<IntegrationBloc>().add(
-                          const IntegrationDataRefreshRequested(),
-                        ),
-                      ),
-                      AppSpacing.vSpaceMd,
-                    ] else if (state.isContributionSaved) ...[
-                      StatusMessageCard(
-                        icon: Icons.cloud_off_rounded,
-                        message:
-                            'Showing saved data. Refresh to check for updates.',
-                        actionLabel: 'Refresh',
-                        onAction: () => context.read<IntegrationBloc>().add(
-                          const IntegrationDataRefreshRequested(),
-                        ),
-                      ),
+                    if (savedStatus != null) ...[
+                      savedStatus,
                       AppSpacing.vSpaceMd,
                     ],
                     ..._buildBody(context, state),
@@ -171,6 +152,41 @@ class _ContributionsPageState extends State<ContributionsPage> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget? _savedCalendarStatus(BuildContext context, IntegrationState state) {
+    if (!state.isConnected ||
+        state.isDisconnecting ||
+        !state.isContributionSaved ||
+        state.contributions == null) {
+      return null;
+    }
+    final busy = state.isBusy;
+    final failure = state.failure;
+    final message = switch ((busy, failure)) {
+      (true, _) => 'Checking GitHub for updates. Showing saved calendar.',
+      (false, final error?) =>
+        '${failureMessage(error)} Showing saved data where available.',
+      _ => 'Showing saved data. Refresh to check for updates.',
+    };
+    return Semantics(
+      liveRegion: true,
+      child: StatusMessageCard(
+        icon: busy ? Icons.hourglass_top_rounded : Icons.cloud_off_rounded,
+        message: message,
+        isError: !busy && failure != null,
+        actionLabel: busy
+            ? null
+            : failure == null
+            ? 'Refresh'
+            : 'Retry',
+        onAction: busy
+            ? null
+            : () => context.read<IntegrationBloc>().add(
+                const IntegrationDataRefreshRequested(),
+              ),
       ),
     );
   }
