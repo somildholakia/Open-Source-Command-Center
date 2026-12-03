@@ -113,31 +113,34 @@ void main() {
       expect(find.text('Daily Quests'), findsNothing);
     });
 
-    testWidgets('shows a typed error state with retry when the sync fails', (
-      tester,
-    ) async {
-      final bloc = IntelligenceBloc(
-        InMemoryProgressionStore(),
-        clock: () => now,
-      );
-      addTearDown(bloc.close);
-      bloc.add(
-        const IntelligenceSourceChanged(
-          accountId: 'github:octocat',
-          status: IntelligenceSourceStatus.failed,
-          failure: NetworkUnavailable(),
-        ),
-      );
+    testWidgets(
+      'shows a typed error without retry when the provider is inactive',
+      (tester) async {
+        final bloc = IntelligenceBloc(
+          InMemoryProgressionStore(),
+          clock: () => now,
+        );
+        addTearDown(bloc.close);
+        bloc.add(
+          const IntelligenceSourceChanged(
+            accountId: 'github:octocat',
+            status: IntelligenceSourceStatus.failed,
+            failure: NetworkUnavailable(),
+          ),
+        );
 
-      await pumpPage(tester, bloc);
+        await pumpPage(tester, bloc);
 
-      expect(
-        find.text('No network connection. Check your internet and try again.'),
-        findsOneWidget,
-      );
-      expect(find.text('Retry'), findsOneWidget);
-      expect(find.byType(ProgressLevelCard), findsNothing);
-    });
+        expect(
+          find.text(
+            'No network connection. Check your internet and try again.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Retry'), findsNothing);
+        expect(find.byType(ProgressLevelCard), findsNothing);
+      },
+    );
 
     testWidgets('renders the full progression from real derived data', (
       tester,
@@ -210,8 +213,13 @@ void main() {
       await pumpPage(tester, bloc);
 
       expect(bloc.state.isStale, isTrue);
-      expect(find.textContaining('last data that synced'), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
+      expect(
+        find.text(
+          'GitHub is temporarily unavailable. Try again shortly. Showing saved progress.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Retry'), findsNothing);
       expect(find.byType(ProgressLevelCard), findsOneWidget);
     });
   });

@@ -400,7 +400,7 @@ void main() {
   );
 
   testWidgets(
-    'Progress copies the current saved or refreshed summary to Android',
+    'Progress retains saved data during refresh and copies current values to Android',
     (tester) async {
       await exerciseProgressShare(tester);
     },

@@ -12,6 +12,7 @@ import '../../../../domain/domain.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
+import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../bloc/intelligence_bloc.dart';
 import '../utils/progress_share_text.dart';
 import '../widgets/progress_achievement_card.dart';
@@ -36,7 +37,7 @@ class ProgressPage extends StatelessWidget {
       appBar: AppBar(
         title: Text('Progress', style: AppTypography.titleLarge),
         elevation: 0,
-        actions: const [_ProgressShareAction()],
+        actions: const [GitHubSyncAction(), _ProgressShareAction()],
       ),
       body: SafeArea(
         child: BlocBuilder<IntelligenceBloc, IntelligenceState>(
@@ -56,7 +57,7 @@ class ProgressPage extends StatelessWidget {
                       accent: Color(0xFFCC5A27),
                     ),
                     AppSpacing.vSpaceLg,
-                    ..._buildBody(context, state),
+                    ..._buildBody(state),
                     AppSpacing.vSpaceXl,
                   ],
                 ),
@@ -68,9 +69,9 @@ class ProgressPage extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildBody(BuildContext context, IntelligenceState state) {
+  List<Widget> _buildBody(IntelligenceState state) {
     if (!state.hasData) {
-      return _buildUnavailable(context, state);
+      return _buildUnavailable(state);
     }
 
     final intelligence = state.intelligence;
@@ -84,19 +85,7 @@ class ProgressPage extends StatelessWidget {
 
     return [
       AppSpacing.vSpaceMd,
-      if (state.isStale) ...[
-        StatusMessageCard(
-          icon: Icons.cloud_off_rounded,
-          message:
-              'Showing the last data that synced successfully — GitHub could '
-              'not be reached for a refresh.',
-          actionLabel: 'Retry',
-          onAction: () => context.read<IntegrationBloc>().add(
-            const IntegrationDataRefreshRequested(),
-          ),
-        ),
-        AppSpacing.vSpaceMd,
-      ],
+      _ProgressSyncNotice(progress: state),
       ProgressLevelCard(level: intelligence.level),
       AppSpacing.vSpaceXl,
 
@@ -150,10 +139,7 @@ class ProgressPage extends StatelessWidget {
   }
 
   /// States where no real progression can be shown yet.
-  List<Widget> _buildUnavailable(
-    BuildContext context,
-    IntelligenceState state,
-  ) {
+  List<Widget> _buildUnavailable(IntelligenceState state) {
     if (state.needsConnection) {
       return [
         AppSpacing.vSpaceMd,
@@ -168,30 +154,76 @@ class ProgressPage extends StatelessWidget {
       ];
     }
 
-    if (state.failure != null) {
-      return [
-        AppSpacing.vSpaceMd,
-        StatusMessageCard(
-          icon: Icons.error_outline_rounded,
-          message: failureMessage(state.failure!),
-          isError: true,
-          actionLabel: 'Retry',
-          onAction: () => context.read<IntegrationBloc>().add(
-            const IntegrationDataRefreshRequested(),
-          ),
-        ),
-        AppSpacing.vSpaceMd,
-      ];
-    }
-
     return [
       AppSpacing.vSpaceMd,
-      const StatusMessageCard(
-        icon: Icons.hourglass_top_rounded,
-        message: 'Calculating your progression from GitHub…',
-      ),
-      AppSpacing.vSpaceMd,
+      _ProgressSyncNotice(progress: state, showInitialLoading: true),
     ];
+  }
+}
+
+/// Announces provider status without hiding the existing progress cards.
+class _ProgressSyncNotice extends StatelessWidget {
+  const _ProgressSyncNotice({
+    required this.progress,
+    this.showInitialLoading = false,
+  });
+
+  final IntelligenceState progress;
+  final bool showInitialLoading;
+
+  @override
+  Widget build(BuildContext context) {
+    final source = context.select(
+      (IntegrationBloc integration) => (
+        busy: integration.state.isBusy,
+        saved: integration.state.isStale,
+        failure: integration.state.failure,
+        canRefresh:
+            integration.state.isConnected && !integration.state.isDisconnecting,
+      ),
+    );
+    final busy = source.busy || progress.busy;
+    final saved = progress.hasData && (source.saved || progress.isStale);
+    final failure = source.failure ?? progress.failure;
+    if (!busy && !saved && failure == null && !showInitialLoading) {
+      return const SizedBox.shrink();
+    }
+
+    final message = switch ((busy, saved, failure, progress.hasData)) {
+      (true, true, _, true) =>
+        'Checking GitHub for updates. Showing saved progress.',
+      (true, false, _, true) =>
+        'Checking GitHub for updates. Your progress stays visible.',
+      (true, _, _, false) => 'Checking GitHub for updates…',
+      (false, true, final error?, _) =>
+        '${failureMessage(error)} Showing saved progress.',
+      (false, _, final error?, _) => failureMessage(error),
+      (false, true, null, _) =>
+        'Showing saved progress from your last available GitHub data.',
+      _ => 'Calculating your progression from GitHub…',
+    };
+    final canRetry = !busy && failure != null && source.canRefresh;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Semantics(
+        liveRegion: true,
+        child: StatusMessageCard(
+          icon: busy || (failure == null && !saved)
+              ? Icons.hourglass_top_rounded
+              : saved
+              ? Icons.cloud_off_rounded
+              : Icons.error_outline_rounded,
+          message: message,
+          isError: !busy && failure != null,
+          actionLabel: canRetry ? 'Retry' : null,
+          onAction: canRetry
+              ? () => context.read<IntegrationBloc>().add(
+                  const IntegrationDataRefreshRequested(),
+                )
+              : null,
+        ),
+      ),
+    );
   }
 }
 

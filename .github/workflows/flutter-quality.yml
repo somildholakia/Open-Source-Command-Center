@@ -33,6 +33,7 @@ on:
       - improve/native-theme-process-persistence
       - improve/keep-disconnect-retry-on-navigation
       - improve/current-progress-clipboard
+      - improve/honest-progress-refresh
   pull_request:
     branches:
       - main
@@ -70,6 +71,7 @@ on:
       - improve/review-apk-cold-process
       - improve/native-theme-process-persistence
       - improve/keep-disconnect-retry-on-navigation
+      - improve/current-progress-clipboard
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
