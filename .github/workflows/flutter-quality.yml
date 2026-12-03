@@ -21,6 +21,7 @@ on:
       - improve/calendar-daily-counts
       - improve/scoped-contribution-history
       - improve/installed-android-landscape
+      - improve/lazy-repository-explorer
   pull_request:
     branches:
       - main
@@ -46,6 +47,7 @@ on:
       - improve/ready-first-startup
       - improve/calendar-daily-counts
       - improve/scoped-contribution-history
+      - improve/installed-android-landscape
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
