@@ -557,7 +557,8 @@ void main() {
               state.phase == IntegrationPhase.error && state.failure != null,
         );
 
-        expect(bloc.state.failure, isA<UnknownProviderError>());
+        expect(bloc.state.failure, isA<CredentialRemovalFailed>());
+        expect(bloc.state.isDisconnecting, isFalse);
         expect(bloc.state.isConnected, isFalse);
         expect(bloc.state.connection?.account?.username, 'octocat');
         expect(provider.disconnectCalls, 1);

@@ -181,7 +181,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   not count as a background return. Do not expect this in local preview or
   after rate-limit, authorization, or mixed failures.
 - [ ] Restart while offline and confirm cached data can be restored.
-- [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots, and account-scoped progression history are cleared.
+- [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots,
+  and account-scoped progression history are cleared. Profile announces
+  **Disconnecting GitHub…** until local removal finishes. If credential removal
+  fails, Profile explains the failure and provides **Retry disconnect**, not a
+  new connection. The installed synthetic check verifies that snapshots stay
+  intact after the failed attempt and are cleared after a successful retry.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.
 
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced

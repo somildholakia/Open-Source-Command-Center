@@ -120,6 +120,9 @@ class IntegrationState extends Equatable {
   /// True while a user-triggered refresh is running on top of existing data.
   final bool isRefreshing;
 
+  /// True while the user-requested local disconnect is awaiting completion.
+  final bool isDisconnecting;
+
   /// Last failure (connection or data). Cleared on successful refresh.
   final ProviderFailure? failure;
 
@@ -156,6 +159,7 @@ class IntegrationState extends Equatable {
     this.contributions,
     this.isLoadingData = false,
     this.isRefreshing = false,
+    this.isDisconnecting = false,
     this.failure,
     this.isStale = false,
     this.isContributionSaved = false,
@@ -182,6 +186,7 @@ class IntegrationState extends Equatable {
     bool clearContributions = false,
     bool? isLoadingData,
     bool? isRefreshing,
+    bool? isDisconnecting,
     ProviderFailure? failure,
     bool clearFailure = false,
     bool? isStale,
@@ -205,6 +210,7 @@ class IntegrationState extends Equatable {
           : (contributions ?? this.contributions),
       isLoadingData: isLoadingData ?? this.isLoadingData,
       isRefreshing: isRefreshing ?? this.isRefreshing,
+      isDisconnecting: isDisconnecting ?? this.isDisconnecting,
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
       isContributionSaved: isContributionSaved ?? this.isContributionSaved,
@@ -230,6 +236,7 @@ class IntegrationState extends Equatable {
     contributions,
     isLoadingData,
     isRefreshing,
+    isDisconnecting,
     failure,
     isStale,
     isContributionSaved,
@@ -609,6 +616,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationStarted event,
     Emitter<IntegrationState> emit,
   ) async {
+    if (state.isDisconnecting) return;
     final generation = ++_lifecycleGeneration;
     emit(const IntegrationState(phase: IntegrationPhase.unknown));
 
@@ -701,6 +709,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationConnectRequested event,
     Emitter<IntegrationState> emit,
   ) async {
+    if (state.isDisconnecting) return;
     final generation = ++_lifecycleGeneration;
 
     // OAuth may have succeeded even if the follow-up profile request failed.
@@ -815,7 +824,17 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationDisconnectRequested event,
     Emitter<IntegrationState> emit,
   ) async {
+    if (state.isDisconnecting) return;
     final generation = ++_lifecycleGeneration;
+    emit(
+      state.copyWith(
+        isDisconnecting: true,
+        isLoadingData: false,
+        isRefreshing: false,
+        clearFailure: true,
+        canRetryNetworkOnResume: false,
+      ),
+    );
     final accountId = await _accountIdForCleanup();
     if (generation != _lifecycleGeneration) return;
 
@@ -828,11 +847,8 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
       emit(
         state.copyWith(
           phase: IntegrationPhase.error,
-          isLoadingData: false,
-          isRefreshing: false,
-          failure: const UnknownProviderError(
-            detail: 'Could not confirm GitHub credential removal.',
-          ),
+          isDisconnecting: false,
+          failure: const CredentialRemovalFailed(),
           isStale: true,
         ),
       );
@@ -871,6 +887,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     final account = record?.account;
     if (!state.isConnected ||
         state.isBusy ||
+        state.isDisconnecting ||
         !state.canRetryNetworkOnResume ||
         provider.providerId != 'github' ||
         record?.providerId != 'github' ||
@@ -895,7 +912,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
   ) async {
     // Deduplicate: never run overlapping refreshes (Stage 10 — no duplicate
     // API calls from widget rebuilds).
-    if (state.isBusy) return;
+    if (state.isBusy || state.isDisconnecting) return;
     if (state.phase != IntegrationPhase.connected) return;
     final generation = _lifecycleGeneration;
     final accountId = _accountCacheId(state.connection);

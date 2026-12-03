@@ -46,6 +46,9 @@ class FakeDeveloperProvider implements DeveloperProvider {
   /// When set, [connect] awaits this before returning (test-controlled).
   Future<void> Function()? onConnect;
 
+  /// When set, credential removal waits on this before succeeding or failing.
+  Future<void> Function()? onDisconnect;
+
   /// When set, every data capability awaits this first (test-controlled).
   Future<void> Function()? onFetch;
 
@@ -109,6 +112,7 @@ class FakeDeveloperProvider implements DeveloperProvider {
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    await onDisconnect?.call();
     final failure = disconnectFailure;
     if (failure != null) throw failure;
     connected = false;
