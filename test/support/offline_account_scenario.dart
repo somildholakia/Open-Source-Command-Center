@@ -880,7 +880,9 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   // limit from the later contribution endpoint must veto automatic retry.
   github
     ..failActivity = true
-    ..contributionFailure = const RateLimited();
+    ..contributionFailure = RateLimited(
+      resetAt: DateTime(clock.year, clock.month, clock.day, 13, 7),
+    );
   await tester.tap(refresh);
   await until(
     () => visible('Saved feed') && !currentIntegration().isBusy,
@@ -893,6 +895,24 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(requests(), beforeMixed);
   expect(loadedActivityTitles(), contains('Foreground recovery event'));
   expect(find.text('Clear repository filter'), findsOneWidget);
+  final mixedNetwork = find.textContaining('No network connection');
+  final calendarLimit = find.textContaining(
+    'GitHub rate limit reached. Try again after 13:07.',
+  );
+  expect(mixedNetwork, findsOneWidget);
+  expect(calendarLimit, findsNothing);
+  await openTab('/contributions');
+  expect(
+    calendarLimit,
+    findsOneWidget,
+    reason: 'Contributions must name its own failure, not the first one.',
+  );
+  await revealControl(calendarLimit);
+  expectReadableText(tester, calendarLimit);
+  expect(mixedNetwork, findsNothing);
+  expect(total(), '29');
+  expect(find.text('Retry'), findsOneWidget);
+  expect(requests(), beforeMixed);
   github
     ..failActivity = false
     ..contributionFailure = null;
@@ -936,7 +956,23 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(lastFullSync, findsOneWidget);
   expect(syncIncomplete, findsNothing);
   expect(syncPending, findsNothing);
-  expect(requests(), [for (final count in beforeProfileRefresh) count + 1]);
+  final afterProfileRefresh = requests();
+  expect(afterProfileRefresh, [
+    for (final count in beforeProfileRefresh) count + 1,
+  ]);
+  await openTab('/contributions');
+  expect(calendarLimit, findsNothing);
+  expect(find.text('Retry'), findsNothing);
+  expect(
+    find.descendant(
+      of: find.byType(ContributionsHeader),
+      matching: find.text('LIVE'),
+    ),
+    findsOneWidget,
+  );
+  expect(total(), '29');
+  expect(requests(), afterProfileRefresh);
+  await openTab('/profile');
 
   // Leave the calendar saved before disconnecting: the failed credential
   // removal must not also render its otherwise-available refresh card.

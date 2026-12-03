@@ -51,7 +51,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
 
   static ProviderFailure? _visibleFailure(IntegrationState state) =>
       state.contributions == null || state.isContributionSaved
-      ? state.failure
+      ? state.contributionFailure
       : null;
 
   static bool _calendarInputsChanged(
@@ -164,7 +164,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       return null;
     }
     final busy = state.isBusy;
-    final failure = state.failure;
+    final failure = _visibleFailure(state);
     final message = switch ((busy, failure)) {
       (true, _) => 'Checking GitHub for updates. Showing saved calendar.',
       (false, final error?) =>
@@ -224,11 +224,12 @@ class _ContributionsPageState extends State<ContributionsPage> {
     }
 
     // Failure with nothing cached for this screen.
-    if (summary == null && state.failure != null) {
+    final failure = _visibleFailure(state);
+    if (summary == null && failure != null) {
       return [
         StatusMessageCard(
           icon: Icons.error_outline_rounded,
-          message: failureMessage(state.failure!),
+          message: failureMessage(failure),
           isError: true,
           actionLabel: 'Retry',
           onAction: () => context.read<IntegrationBloc>().add(
