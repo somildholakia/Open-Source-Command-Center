@@ -11,6 +11,7 @@ import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_item.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_milestones_card.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_calendar.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
@@ -86,6 +87,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   ContributionSummary calendar(int value) => ContributionSummary(
     dailyCounts: {
       contributionDateKey(now): value,
+      contributionDateKey(ContributionWindow.shiftDay(now, -1)): 0,
       contributionDateKey(ContributionWindow.shiftDay(now, -9)): 4,
       contributionDateKey(DateTime(now.year, now.month - 1, 20)): 2,
     },
@@ -335,7 +337,76 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final requestsBeforeFilter = github.fetchContributionsCalls;
   await checkPeriod('This Week', 17);
   await checkPeriod('This Month', 21);
+  final countsButton = find.byKey(const ValueKey('view-daily-counts'));
+  expect(countsButton, findsOneWidget);
+  await revealControl(countsButton);
+  expect(tester.getSize(countsButton).height, greaterThanOrEqualTo(48));
+  await tester.tap(countsButton);
+  await tester.pumpAndSettle();
+  final sheet = find.byKey(const ValueKey('daily-contribution-counts-sheet'));
+  expect(sheet, findsOneWidget);
+  expect(find.text('Saved calendar'), findsOneWidget);
+  final days = find.descendant(of: sheet, matching: find.byType(Scrollable));
+  Future<void> checkDay(int offset, String label) async {
+    final date = ContributionWindow.shiftDay(now, offset);
+    final row = find.byKey(
+      ValueKey('daily-contributions-${contributionDateKey(date)}'),
+    );
+    await tester.scrollUntilVisible(row, 180, scrollable: days);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: row, matching: find.text(label)).hitTestable(),
+      findsOneWidget,
+    );
+  }
+
+  await checkDay(-2, 'No data for this day');
+  await checkDay(-1, '0 contributions');
+  await checkDay(0, '17 contributions');
+  final closeCounts = find.byTooltip('Close daily counts');
+  expect(tester.getSize(closeCounts).height, greaterThanOrEqualTo(48));
+  await tester.tap(closeCounts);
+  await tester.pumpAndSettle();
+  expect(sheet, findsNothing);
+  expect(
+    tester
+        .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'This Month'))
+        .selected,
+    isTrue,
+  );
   await checkPeriod('Last 12 Months', 23);
+  final calendarWidget = find.byType(ContributionsCalendar);
+  List<List<ContributionDayData>> shownWeeks() =>
+      tester.widget<ContributionsCalendar>(calendarWidget).weeks!;
+  final recentFirst = shownWeeks().first.first.date;
+  final earlier = find.text('Earlier weeks');
+  await revealControl(earlier);
+  await tester.tap(earlier);
+  await tester.pumpAndSettle();
+  final olderPage = shownWeeks();
+  expect(olderPage.last.last.date.isBefore(recentFirst), isTrue);
+
+  await revealControl(countsButton);
+  await tester.tap(countsButton);
+  await tester.pumpAndSettle();
+  final oldest = olderPage.first.first.date;
+  final oldestRow = find.byKey(
+    ValueKey('daily-contributions-${contributionDateKey(oldest)}'),
+  );
+  await tester.scrollUntilVisible(oldestRow, 180, scrollable: days);
+  await tester.pumpAndSettle();
+  final oldestLabel = MaterialLocalizations.of(tester.element(sheet))
+      .formatFullDate(oldest);
+  expect(
+    find
+        .descendant(of: oldestRow, matching: find.text(oldestLabel))
+        .hitTestable(),
+    findsOneWidget,
+  );
+  await tester.tap(closeCounts);
+  await tester.pumpAndSettle();
+  expect(sheet, findsNothing);
+  expect(shownWeeks().first.first.date, oldest);
   expect(github.fetchContributionsCalls, requestsBeforeFilter);
 
   github

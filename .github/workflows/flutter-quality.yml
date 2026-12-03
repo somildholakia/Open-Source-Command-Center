@@ -18,6 +18,7 @@ on:
       - improve/readable-activity-status
       - improve/installed-android-tablet
       - improve/ready-first-startup
+      - improve/calendar-daily-counts
   pull_request:
     branches:
       - main
@@ -40,6 +41,7 @@ on:
       - improve/responsive-route-acceptance
       - improve/readable-activity-status
       - improve/installed-android-tablet
+      - improve/ready-first-startup
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

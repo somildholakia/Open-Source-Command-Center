@@ -131,6 +131,9 @@ void main() {
           find.widgetWithText(FilledButton, 'Connect GitHub'),
           findsNothing,
         );
+        if (path == 'contributions') {
+          expect(find.text('View daily counts'), findsNothing);
+        }
         if (path == 'activity') {
           final end = find.text('End of sample feed', skipOffstage: false);
           if (MediaQuery.sizeOf(tester.element(tab('/'))).width < 600) {
