@@ -90,7 +90,7 @@ void main() {
 
     expect(find.text('Connected'), findsOneWidget);
     expect(find.text('@octocat'), findsOneWidget);
-    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('GitHub data synced'), findsOneWidget);
     expect(find.textContaining('12'), findsWidgets);
     expect(find.textContaining('340'), findsWidgets);
     expect(find.text('Refresh'), findsOneWidget);

@@ -80,14 +80,12 @@ class _CardShell extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget? child;
-  final Widget? trailing;
 
   const _CardShell({
     required this.icon,
     required this.title,
     required this.subtitle,
     this.child,
-    this.trailing,
   });
 
   @override
@@ -142,16 +140,6 @@ class _CardShell extends StatelessWidget {
                   ],
                 ),
               ),
-              // Scale the badge down instead of overflowing on very narrow
-              // phones.
-              if (trailing != null)
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: trailing,
-                  ),
-                ),
             ],
           ),
           if (child != null) ...[AppSpacing.vSpaceMd, child!],
@@ -222,29 +210,19 @@ class _ConnectedCard extends StatelessWidget {
     final username = account?.username ?? profile?.username ?? 'github';
     final avatarUrl = account?.avatarUrl ?? profile?.avatarUrl;
     final lastSyncedAt = state.connection?.lastSyncedAt;
+    // A stored credential only makes the account connected. It says nothing
+    // about whether the latest refresh completed or the device is online.
+    final syncStatus = switch ((state.isBusy, state.isStale, lastSyncedAt)) {
+      (true, _, _) => 'Checking GitHub for updates…',
+      (false, true, _) => 'Latest GitHub sync incomplete',
+      (false, false, null) => 'No complete sync yet',
+      _ => 'GitHub data synced',
+    };
 
     return _CardShell(
       icon: Icons.link_rounded,
       title: 'GitHub',
       subtitle: 'Connected',
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: 2,
-        ),
-        decoration: BoxDecoration(
-          color: colorScheme.primary.withValues(alpha: 0.12),
-          borderRadius: AppSpacing.borderRadiusFull,
-        ),
-        child: Text(
-          'LIVE',
-          style: AppTypography.captionSmall.copyWith(
-            color: colorScheme.primary,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-          ),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -297,14 +275,26 @@ class _ConnectedCard extends StatelessWidget {
             ),
           ],
           AppSpacing.vSpaceSm,
-          Text(
-            lastSyncedAt == null
-                ? 'Syncing…'
-                : 'Last synced ${formatTimeAgo(lastSyncedAt)}',
-            style: AppTypography.captionSmall.copyWith(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              syncStatus,
+              style: AppTypography.bodySmall.copyWith(
+                color: colorScheme.onSurface,
+              ),
             ),
           ),
+          if (lastSyncedAt != null || state.isStale) ...[
+            AppSpacing.vSpaceXxs,
+            Text(
+              lastSyncedAt == null
+                  ? 'No complete sync yet'
+                  : 'Last complete sync ${formatTimeAgo(lastSyncedAt)}',
+              style: AppTypography.captionSmall.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           if (state.failure != null) ...[
             AppSpacing.vSpaceXs,
             Text(

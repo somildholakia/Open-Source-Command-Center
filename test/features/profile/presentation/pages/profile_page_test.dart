@@ -256,7 +256,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('@octocat'), findsOneWidget);
-      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.text('GitHub data synced'), findsOneWidget);
 
       // Disconnect is confirm-gated, then clears through the provider.
       await tester.ensureVisible(find.text('Disconnect'));
