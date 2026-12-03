@@ -15,6 +15,10 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Create original cartoon characters and decorative details from native Flutter drawing/widgets first. Prefer small SVG/vector assets when illustration complexity justifies them.
 - Make the dashboard the first reference implementation, then migrate Activity, Contributions, Progress, Profile, Settings, and authentication in the same visual language.
 - Preserve light/dark/system modes and verify readable text contrast in each.
+  Test Activity's small source labels, event types, timestamps, milestone
+  headings and footer against their painted backgrounds using the
+  [WCAG 2.2 small-text target of 4.5:1](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html).
+  Keep colorful accents on badges and icons; avoid fading meaningful text.
 - Motion should be purposeful and short. Honor platform reduced-motion preferences;
   never animate large areas continuously. With reduction enabled, startup shows
   static artwork and session status without the decorative delay, and F6 moves

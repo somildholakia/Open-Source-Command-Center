@@ -152,6 +152,19 @@ extension ActivityTypeMetadata on ActivityType {
     }
   }
 
+  /// Readable label ink on the Activity card's opaque surface. Borders and
+  /// badge decoration continue to use the original category colors.
+  Color labelColor(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (this) {
+      ActivityType.pullRequestOpened
+          when scheme.brightness == Brightness.dark =>
+        scheme.secondary,
+      ActivityType.issueClosed => scheme.onSurfaceVariant,
+      _ => color(context),
+    };
+  }
+
   /// Color representing the activity type (from design system).
   /// Takes BuildContext to resolve theme-aware colors that stay readable
   /// in both dark and light themes.

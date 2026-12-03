@@ -14,6 +14,7 @@ import 'package:opensource_command_center/services/connection/connection_store.d
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/activity_contrast_test_helpers.dart';
 import 'support/activity_feed_test_helpers.dart';
 import 'support/fake_developer_provider.dart';
 
@@ -162,6 +163,14 @@ void main() {
 
         await _open(tester, '/activity');
         _expectSelected(tester, '/activity');
+        for (final label in [
+          'Saved feed',
+          'MILESTONES',
+          '2D STREAK • ACTIVE TODAY',
+        ]) {
+          await revealActivityText(tester, label);
+          expectReadableActivityText(tester, label);
+        }
         await revealActivityText(tester, 'Longest streak');
         expect(find.text('Longest streak').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull, reason: 'Activity at $size');

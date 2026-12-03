@@ -20,6 +20,7 @@ import 'package:opensource_command_center/services/connection/connection_store.d
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'activity_contrast_test_helpers.dart';
 import 'activity_feed_test_helpers.dart';
 import 'app_lifecycle_cycle.dart';
 import 'fake_developer_provider.dart';
@@ -259,7 +260,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     tester.element(find.byType(ActivityPage)),
   ).uri;
   expect(activityRoute.toString(), '/activity');
-  expect(find.text('Saved feed'), findsOneWidget);
+  await revealActivityText(tester, 'Saved feed');
+  expectReadableActivityText(tester, 'Saved feed');
   expect(find.text('2 of 2 loaded activities'), findsOneWidget);
   expect(loadedActivityTitles(), [
     'Saved navigation fix',
@@ -634,7 +636,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(tester.widget<ActivityItem>(lastCard).isLast, isTrue);
   await revealActivityText(tester, footer);
-  expect(find.text(footer).hitTestable(), findsOneWidget);
+  expectReadableActivityText(tester, footer);
   expect(find.text('End of sample feed'), findsNothing);
   expect(requests(), requestsBeforeScroll);
   expect(tester.takeException(), isNull);

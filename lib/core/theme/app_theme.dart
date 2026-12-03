@@ -73,7 +73,8 @@ class AppTheme {
       secondary: AppColors.secondary,
       onSecondary: AppColors.textOnPrimary,
       secondaryContainer: AppColors.secondaryDark,
-      onSecondaryContainer: AppColors.secondaryLight,
+      // Light purple on the saturated container is too faint for a label.
+      onSecondaryContainer: AppColors.textOnDark,
 
       // Tertiary colors - vibrant pink accent
       tertiary: AppColors.accent,
