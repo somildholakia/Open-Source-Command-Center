@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -26,7 +24,6 @@ class _SplashPageState extends State<SplashPage>
   late final Animation<double> _fadeIn;
   late final Animation<double> _scale;
   late final Animation<double> _glowPulse;
-  Timer? _normalAuthDelay;
   bool? _reduceMotion;
   bool _authChecked = false;
 
@@ -35,15 +32,17 @@ class _SplashPageState extends State<SplashPage>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 320),
     );
 
-    _fadeIn = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
+    _fadeIn = Tween<double>(begin: 0.85, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
+      ),
     );
 
-    _scale = Tween<double>(begin: 0.8, end: 1.0).animate(
+    _scale = Tween<double>(begin: 0.96, end: 1.0).animate(
       CurvedAnimation(
         parent: _controller,
         curve: const Interval(0.0, 0.6, curve: Curves.easeOutBack),
@@ -56,6 +55,10 @@ class _SplashPageState extends State<SplashPage>
         curve: const Interval(0.4, 1.0, curve: Curves.easeInOut),
       ),
     );
+
+    // Both auth listeners are subscribed after the first frame. The artwork
+    // is decorative, so a ready session can route without waiting for it.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
   }
 
   @override
@@ -69,18 +72,8 @@ class _SplashPageState extends State<SplashPage>
     if (reduceMotion) {
       // Show the completed artwork without a fade, scale, or glow pulse.
       _controller.value = 1;
-      _normalAuthDelay?.cancel();
-      // Give the authentication listener one frame to subscribe, but skip
-      // the decorative startup delay.
-      if (!_authChecked) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _checkSession());
-      }
     } else if (firstLayout) {
       _controller.forward();
-      _normalAuthDelay = Timer(
-        const Duration(milliseconds: 500),
-        _checkSession,
-      );
     }
   }
 
@@ -92,7 +85,6 @@ class _SplashPageState extends State<SplashPage>
 
   @override
   void dispose() {
-    _normalAuthDelay?.cancel();
     _controller.dispose();
     super.dispose();
   }

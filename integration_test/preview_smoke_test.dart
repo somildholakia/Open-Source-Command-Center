@@ -56,10 +56,13 @@ void main() {
     final preview = find.text('Preview app (local demo)');
     expect(preview, findsOneWidget);
     _expectNativeViewport(tester, preview);
-    if (const bool.fromEnvironment('OSCC_EXPECT_REDUCED_MOTION')) {
+    const expectedMotion = String.fromEnvironment('OSCC_EXPECT_REDUCED_MOTION');
+    if (expectedMotion.isNotEmpty) {
       // Read the actual Android preference as seen by the installed app.
       // The emulator is configured by ADB; the Dart flag only requires it.
-      expect(MediaQuery.disableAnimationsOf(tester.element(preview)), isTrue);
+      final reduced = MediaQuery.disableAnimationsOf(tester.element(preview));
+      expect(reduced, expectedMotion == 'true');
+      debugPrint('OSCC Android reduced motion: $reduced.');
     }
     await tester.ensureVisible(preview);
     await tester.tap(preview);

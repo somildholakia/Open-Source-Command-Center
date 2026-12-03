@@ -83,7 +83,10 @@ device serials and unredacted screenshots in any shared report.
   If the app reports no source stamp or the revision differs, do not attribute
   results to that commit. The fingerprint does not identify a signature or
   environment configuration; the receipt's hash identifies the APK bytes.
-- [ ] Close and reopen the app; confirm startup remains stable.
+- [ ] Close and reopen the app; confirm startup remains stable. With animations
+  enabled or disabled, a ready session should open Login or Home without
+  waiting for the decorative animation. Widget tests verify both ready session
+  paths start without advancing the clock; this is not a device timing benchmark.
 
 ## Authentication and settings
 
@@ -185,11 +188,11 @@ to verify the compact bottom tabs and the tablet rail, reachable 48 dp
 targets, labels, actions and selection (including Settings under Profile).
 The tablet splits page and rail semantics so route changes do not hide the
 visible rail from the accessibility tree. Both profiles switch and save
-Light and Dark and check that
-Android's transition animation scale set to 0 reaches the app as reduced
-motion. Widget tests exercise 320 dp with 200% text,
-F6/Tab/Enter keyboard events, a nonanimated F6 reveal on the scrolling
-navigation rail, and static startup without the decorative session-check delay.
+Light and Dark and verify Android's actual motion preference: the phone
+sets the transition animation scale to 0, and the tablet leaves normal
+animations enabled. Widget tests exercise 320 dp with 200% text,
+F6/Tab/Enter keyboard events, nonanimated F6 reveal in reduced motion, and
+startup without a decorative session-check delay in either motion mode.
 These checks do not replace stepping through the full product with TalkBack or
 testing a real device in both orientations.
 
