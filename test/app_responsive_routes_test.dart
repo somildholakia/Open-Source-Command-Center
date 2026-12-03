@@ -254,6 +254,50 @@ void main() {
     },
   );
 
+  testWidgets('rotating offline Activity preserves its search and tab', (
+    tester,
+  ) async {
+    const portrait = Size(390, 844);
+    const landscape = Size(844, 390);
+    final provider = await _launchOfflineApp(
+      tester,
+      ThemeMode.dark,
+      portrait,
+      textScale: 1.3,
+    );
+    final requests = provider.fetchActivityCalls;
+    await _open(tester, '/activity');
+    final search = find.byType(TextField);
+    await _show(tester, search);
+    await tester.enterText(search, 'saved responsive');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    for (final size in [landscape, portrait]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      _expectSelected(tester, '/activity');
+      expect(
+        tester.widget<TextField>(search).controller!.text,
+        'saved responsive',
+      );
+      expect(find.text('1 of 1 loaded activity'), findsOneWidget);
+      await revealActivityText(tester, 'Saved responsive layout change');
+      final home = tester.getCenter(_tab('/'));
+      final activity = tester.getCenter(_tab('/activity'));
+      if (size == landscape) {
+        expect(home.dx, closeTo(activity.dx, 1));
+        expect(home.dy, lessThan(activity.dy));
+      } else {
+        expect(home.dy, closeTo(activity.dy, 1));
+        expect(home.dx, lessThan(activity.dx));
+      }
+      expect(tester.takeException(), isNull);
+    }
+    expect(provider.fetchActivityCalls, requests);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final size in [const Size(320, 568), const Size(640, 304)]) {
     testWidgets('startup and metrics reflow at 200 percent text on $size', (
       tester,
