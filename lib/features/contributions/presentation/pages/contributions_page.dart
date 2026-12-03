@@ -38,9 +38,63 @@ class ContributionsPage extends StatefulWidget {
 }
 
 class _ContributionsPageState extends State<ContributionsPage> {
-  static const int _weeksPerPage = 4;
   ContributionPeriod _period = ContributionPeriod.lastYear;
   int _historyPage = 0;
+  (String?, String?)? _calendarOwner;
+  ContributionSummary? _calendarSummary;
+  final _periods = <ContributionPeriod, _PeriodCalendar>{};
+
+  static (String?, String?) _owner(IntegrationState state) {
+    final account = state.connection?.account;
+    return (account?.providerId, account?.username);
+  }
+
+  static ProviderFailure? _visibleFailure(IntegrationState state) =>
+      state.contributions == null || state.isContributionSaved
+      ? state.failure
+      : null;
+
+  static bool _calendarInputsChanged(
+    IntegrationState previous,
+    IntegrationState current,
+  ) =>
+      previous.phase != current.phase ||
+      _owner(previous) != _owner(current) ||
+      !identical(previous.contributions, current.contributions) ||
+      previous.isContributionSaved != current.isContributionSaved ||
+      (current.contributions == null &&
+          previous.isLoadingData != current.isLoadingData) ||
+      _visibleFailure(previous) != _visibleFailure(current);
+
+  void _updateCalendarSource(IntegrationState state) {
+    final owner = state.isConnected ? _owner(state) : null;
+    final summary = owner == null ? null : state.contributions;
+    if (_calendarOwner != owner) {
+      _historyPage = 0;
+    }
+    if (_calendarOwner != owner || !identical(_calendarSummary, summary)) {
+      _periods.clear();
+      _calendarOwner = owner;
+      _calendarSummary = summary;
+    }
+  }
+
+  _PeriodCalendar _periodCalendar(ContributionSummary summary) {
+    // Recheck the civil-date boundary: summaries without a past fetch time
+    // can move into a new day even when the snapshot itself is unchanged.
+    final window = ContributionWindow.forSummary(summary, _period);
+    final cached = _periods[_period];
+    if (cached != null &&
+        cached.window.start == window.start &&
+        cached.window.end == window.end) {
+      return cached;
+    }
+    return _periods[_period] = _PeriodCalendar(
+      window: window,
+      summary: summary,
+      isYear: _period == ContributionPeriod.lastYear,
+    );
+  }
 
   void _changePeriod(ContributionPeriod period) {
     setState(() {
@@ -58,7 +112,9 @@ class _ContributionsPageState extends State<ContributionsPage> {
       ),
       body: SafeArea(
         child: BlocBuilder<IntegrationBloc, IntegrationState>(
+          buildWhen: _calendarInputsChanged,
           builder: (context, state) {
+            _updateCalendarSource(state);
             return ResponsiveContainer(
               child: SingleChildScrollView(
                 child: Column(
@@ -177,22 +233,41 @@ class _ContributionsPageState extends State<ContributionsPage> {
       ];
     }
 
-    final window = ContributionWindow.forSummary(summary, _period);
-    final filtered = window.filter(summary);
-    final mondays = window.weekStarts();
-    final isYear = _period == ContributionPeriod.lastYear;
-    final pageCount = isYear
-        ? (mondays.length + _weeksPerPage - 1) ~/ _weeksPerPage
-        : 1;
+    final calendar = _periodCalendar(summary);
+    final window = calendar.window;
+    final isYear = calendar.isYear;
+    final pageCount = calendar.pageCount;
     final page = math.min(_historyPage, pageCount - 1);
-    final end = isYear ? mondays.length - page * _weeksPerPage : mondays.length;
-    final start = isYear ? math.max(0, end - _weeksPerPage) : 0;
-    final weeks = ContributionDayData.weeksForWindow(
-      filtered,
-      window,
-      mondays.sublist(start, end),
-    );
+    final end = calendar.endOf(page);
+    final start = calendar.startOf(page);
+    final weeks = calendar.weeks(page);
     final date = MaterialLocalizations.of(context).formatCompactDate;
+
+    Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
+      isSample: false,
+      isSaved: state.isContributionSaved,
+      stats: [
+        ...calendar.stats,
+        if (streak != null)
+          ContributionStatData(
+            label: 'Current Streak',
+            value: '$streak',
+            icon: Icons.local_fire_department_rounded,
+            accentColor: AppColors.streakAccent,
+            subtext: streak == 1 ? 'day in a row' : 'days in a row',
+          ),
+        if (weekTotal != null)
+          ContributionStatData(
+            label: 'This Week',
+            value: '$weekTotal',
+            icon: Icons.date_range_rounded,
+            accentColor: AppColors.secondaryAccent,
+            subtext: 'since Monday',
+          ),
+      ],
+      weeks: weeks,
+      periodLabel: _period.label.toUpperCase(),
+    );
 
     return [
       Semantics(
@@ -203,49 +278,33 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ),
       ),
       AppSpacing.vSpaceMd,
-      if (filtered.dailyCounts.isEmpty) ...[
+      if (calendar.filtered.dailyCounts.isEmpty) ...[
         const StatusMessageCard(
           icon: Icons.calendar_today_rounded,
           message: 'No calendar observations for this period.',
         ),
         AppSpacing.vSpaceMd,
         ContributionsCalendar(weeks: weeks, isSaved: state.isContributionSaved),
-      ] else
-        // Progression stats (streak, current week) come from the intelligence
-        // engine; the contribution aggregates come from the calendar itself.
-        BlocBuilder<IntelligenceBloc, IntelligenceState>(
-          builder: (context, intelligenceState) {
-            final intelligence = intelligenceState.intelligence;
-            final stats = <ContributionStatData>[
-              ...ContributionsOverview.statsFromSummary(filtered),
-              if (isYear && intelligenceState.hasData) ...[
-                ContributionStatData(
-                  label: 'Current Streak',
-                  value: '${intelligence.streak.currentStreak}',
-                  icon: Icons.local_fire_department_rounded,
-                  accentColor: AppColors.streakAccent,
-                  subtext: intelligence.streak.currentStreak == 1
-                      ? 'day in a row'
-                      : 'days in a row',
-                ),
-                ContributionStatData(
-                  label: 'This Week',
-                  value: '${intelligence.metrics.contributionsThisWeek}',
-                  icon: Icons.date_range_rounded,
-                  accentColor: AppColors.secondaryAccent,
-                  subtext: 'since Monday',
-                ),
-              ],
-            ];
-
-            return ContributionsOverview(
-              isSample: false,
-              isSaved: state.isContributionSaved,
-              stats: stats,
-              weeks: weeks,
-              periodLabel: _period.label.toUpperCase(),
-            );
-          },
+      ] else if (!isYear)
+        overview()
+      else
+        // Annual progression adds just these two values. Busy/source changes
+        // unrelated to them must not rebuild the calendar.
+        BlocSelector<
+          IntelligenceBloc,
+          IntelligenceState,
+          ({int streak, int weekTotal})?
+        >(
+          selector: (state) => state.hasData
+              ? (
+                  streak: state.intelligence.streak.currentStreak,
+                  weekTotal: state.intelligence.metrics.contributionsThisWeek,
+                )
+              : null,
+          builder: (context, progress) => overview(
+            streak: progress?.streak,
+            weekTotal: progress?.weekTotal,
+          ),
         ),
       if (pageCount > 1) ...[
         AppSpacing.vSpaceSm,
@@ -272,7 +331,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ),
         Semantics(
           liveRegion: true,
-          child: Text('Weeks ${start + 1}–$end of ${mondays.length}'),
+          child: Text('Weeks ${start + 1}–$end of ${calendar.weekCount}'),
         ),
       ],
       if (isYear) ...[
@@ -281,4 +340,43 @@ class _ContributionsPageState extends State<ContributionsPage> {
       ],
     ];
   }
+}
+
+/// A page-local projection of one period in one provider snapshot. At most
+/// three periods are retained; week rows are made only on the first visit to
+/// a given page and never escape into persistent storage.
+class _PeriodCalendar {
+  _PeriodCalendar({
+    required this.window,
+    required ContributionSummary summary,
+    required this.isYear,
+  }) : filtered = window.filter(summary),
+       _mondays = window.weekStarts();
+
+  static const _weeksPerPage = 4;
+  final ContributionWindow window;
+  final ContributionSummary filtered;
+  final bool isYear;
+  final List<DateTime> _mondays;
+  final _pages = <int, List<List<ContributionDayData>>>{};
+
+  late final stats = ContributionsOverview.statsFromSummary(filtered);
+
+  int get weekCount => _mondays.length;
+  int get pageCount =>
+      isYear ? (weekCount + _weeksPerPage - 1) ~/ _weeksPerPage : 1;
+  int endOf(int page) => isYear ? weekCount - page * _weeksPerPage : weekCount;
+  int startOf(int page) =>
+      isYear ? math.max(0, endOf(page) - _weeksPerPage) : 0;
+
+  List<List<ContributionDayData>> weeks(int page) => _pages.putIfAbsent(
+    page,
+    () => List.unmodifiable(
+      ContributionDayData.weeksForWindow(
+        filtered,
+        window,
+        _mondays.getRange(startOf(page), endOf(page)),
+      ).map(List<ContributionDayData>.unmodifiable),
+    ),
+  );
 }

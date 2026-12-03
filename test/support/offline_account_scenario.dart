@@ -337,6 +337,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final requestsBeforeFilter = github.fetchContributionsCalls;
   await checkPeriod('This Week', 17);
   await checkPeriod('This Month', 21);
+  final calendarWidget = find.byType(ContributionsCalendar);
+  List<List<ContributionDayData>> shownWeeks() =>
+      tester.widget<ContributionsCalendar>(calendarWidget).weeks!;
+  final cachedMonth = shownWeeks();
+  await checkPeriod('This Week', 17);
+  await checkPeriod('This Month', 21);
+  expect(shownWeeks(), same(cachedMonth));
   final countsButton = find.byKey(const ValueKey('view-daily-counts'));
   expect(countsButton, findsOneWidget);
   await revealControl(countsButton);
@@ -375,10 +382,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     isTrue,
   );
   await checkPeriod('Last 12 Months', 23);
-  final calendarWidget = find.byType(ContributionsCalendar);
-  List<List<ContributionDayData>> shownWeeks() =>
-      tester.widget<ContributionsCalendar>(calendarWidget).weeks!;
-  final recentFirst = shownWeeks().first.first.date;
+  final recentPage = shownWeeks();
+  final recentFirst = recentPage.first.first.date;
   final earlier = find.text('Earlier weeks');
   await revealControl(earlier);
   await tester.tap(earlier);
@@ -407,13 +412,34 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(sheet, findsNothing);
   expect(shownWeeks().first.first.date, oldest);
+  final later = find.text('Later weeks');
+  await revealControl(later);
+  await tester.tap(later);
+  await tester.pumpAndSettle();
+  expect(shownWeeks(), same(recentPage));
+  await revealControl(earlier);
+  await tester.tap(earlier);
+  await tester.pumpAndSettle();
+  expect(shownWeeks(), same(olderPage));
   expect(github.fetchContributionsCalls, requestsBeforeFilter);
+
+  // A failing refresh changes status and request progress, not saved content.
+  final retry = find.text('Retry');
+  await revealControl(retry);
+  await tester.tap(retry);
+  await until(
+    () =>
+        visible('Retry') &&
+        !currentIntegration().isBusy &&
+        github.fetchActivityCalls > activityRequests,
+    'saved calendar after retry fails',
+  );
+  expect(shownWeeks(), same(olderPage));
 
   github
     ..dataFailure = null
     // One failed panel must not label a newly fetched heatmap as saved.
     ..failActivity = true;
-  final retry = find.text('Retry');
   await revealControl(retry);
   await tester.tap(retry);
   await until(
@@ -421,6 +447,32 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'fresh calendar after reconnect',
   );
   expect(find.text('SAVED'), findsNothing);
+  expect(shownWeeks(), isNot(same(olderPage)));
+
+  // For a live calendar, the start of a background provider sync (no visible
+  // contribution state changed) must not rebuild the Contributions subtree.
+  final currentCalendar = tester.widget<ContributionsCalendar>(calendarWidget);
+  final pendingCalendarRefresh = Completer<void>();
+  addTearDown(() {
+    if (!pendingCalendarRefresh.isCompleted) pendingCalendarRefresh.complete();
+  });
+  github.onFetch = () => pendingCalendarRefresh.future;
+  tester
+      .element(find.byType(MainShell))
+      .read<IntegrationBloc>()
+      .add(const IntegrationDataRefreshRequested());
+  await until(
+    () => currentIntegration().isRefreshing,
+    'unrelated provider refresh begins',
+  );
+  expect(
+    tester.widget<ContributionsCalendar>(calendarWidget),
+    same(currentCalendar),
+  );
+  pendingCalendarRefresh.complete();
+  github.onFetch = null;
+  await until(() => !currentIntegration().isBusy, 'unrelated refresh ends');
+  expect(shownWeeks(), same(currentCalendar.weeks));
 
   await openTab('/');
   await until(
@@ -657,6 +709,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'replacement account calendar',
   );
   expect(total(), '37');
+  expect(shownWeeks(), isNot(same(olderPage)));
+  expect(shownWeeks().first.first.date, recentFirst);
   expect(
     tester
         .element(find.byType(MainShell))
