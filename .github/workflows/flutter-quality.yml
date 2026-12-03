@@ -24,6 +24,7 @@ on:
       - improve/lazy-repository-explorer
       - improve/readable-heatmap-key
       - improve/system-theme-acceptance
+      - improve/password-reset-feedback
   pull_request:
     branches:
       - main
@@ -52,6 +53,7 @@ on:
       - improve/installed-android-landscape
       - improve/lazy-repository-explorer
       - improve/readable-heatmap-key
+      - improve/system-theme-acceptance
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

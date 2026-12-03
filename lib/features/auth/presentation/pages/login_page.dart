@@ -59,6 +59,8 @@ class _LoginPageState extends State<LoginPage> {
       listener: (context, state) {
         if (state is AuthAuthenticated) {
           context.go('/');
+        } else if (state is AuthPasswordResetInProgress) {
+          ScaffoldMessenger.of(context).clearSnackBars();
         } else if (state is AuthPasswordResetResult) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -93,6 +95,7 @@ class _LoginPageState extends State<LoginPage> {
       },
       builder: (context, state) {
         final isLoading = state is AuthLoading;
+        final isSendingReset = state is AuthPasswordResetInProgress;
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -122,19 +125,28 @@ class _LoginPageState extends State<LoginPage> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: isLoading
+                            onPressed: isLoading || isSendingReset
                                 ? null
-                                : () => _showForgotPassword(),
+                                : _showForgotPassword,
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.primaryAccent,
-                              minimumSize: Size.zero,
+                              minimumSize: const Size(48, 48),
                               padding: EdgeInsets.zero,
                               tapTargetSize: MaterialTapTargetSize.padded,
                             ),
-                            child: Text(
-                              'Forgot Password?',
-                              style: AppTypography.labelMedium.copyWith(
-                                color: AppColors.primaryAccent,
+                            child: Semantics(
+                              liveRegion: isSendingReset,
+                              child: Text(
+                                isSendingReset
+                                    ? 'Sending reset link…'
+                                    : 'Forgot Password?',
+                                style: AppTypography.labelMedium.copyWith(
+                                  color: isSendingReset
+                                      ? Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant
+                                      : AppColors.primaryAccent,
+                                ),
                               ),
                             ),
                           ),
@@ -453,6 +465,7 @@ class _LoginPageState extends State<LoginPage> {
   void _showForgotPassword() {
     final emailParam = _emailController.text.trim();
     if (EmailValidator.isValid(emailParam)) {
+      FocusScope.of(context).unfocus();
       context.read<AuthBloc>().add(
         AuthPasswordResetRequested(email: emailParam),
       );

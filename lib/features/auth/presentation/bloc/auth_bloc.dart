@@ -14,6 +14,7 @@ import 'auth_state.dart';
 /// Backed by [AuthService] for real Firebase Authentication.
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthService _authService;
+  bool _passwordResetInFlight = false;
 
   AuthBloc({AuthService? authService})
     : _authService = authService ?? AuthService.instance,
@@ -226,7 +227,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthPasswordResetRequested event,
     Emitter<AuthState> emit,
   ) async {
-    if (event.email.isEmpty || !EmailValidator.isValid(event.email)) {
+    if (_passwordResetInFlight ||
+        state is AuthLoading ||
+        state is AuthAuthenticated ||
+        state is AuthSignOutFailed) {
+      return;
+    }
+
+    final email = event.email.trim();
+    if (!EmailValidator.isValid(email)) {
       emit(
         const AuthError(
           message: 'Please enter a valid email address',
@@ -236,7 +245,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
 
-    final sent = await _authService.sendPasswordResetEmail(event.email.trim());
+    _passwordResetInFlight = true;
+    emit(const AuthPasswordResetInProgress());
+    var sent = false;
+    try {
+      sent = await _authService.sendPasswordResetEmail(email);
+    } catch (_) {
+      // Show the same generic failure if the provider throws unexpectedly.
+    } finally {
+      _passwordResetInFlight = false;
+    }
+
+    // A sign-in or other auth transition can finish while reset is pending.
+    // Never replace that newer state with feedback from the older request.
+    if (emit.isDone || state is! AuthPasswordResetInProgress) return;
     emit(
       AuthPasswordResetResult(
         success: sent,

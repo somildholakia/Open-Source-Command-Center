@@ -15,6 +15,7 @@ import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/offline_account_scenario.dart';
+import '../test/support/password_reset_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
@@ -371,6 +372,13 @@ void main() {
       );
     },
     skip: !const bool.fromEnvironment('OSCC_VERIFY_SYSTEM_THEME'),
+  );
+
+  testWidgets(
+    'password reset waits for the fake provider and keeps a newer sign-in',
+    (tester) async {
+      await exercisePasswordReset(tester);
+    },
   );
 
   testWidgets(
