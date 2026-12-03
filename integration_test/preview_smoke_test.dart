@@ -15,6 +15,7 @@ import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/offline_account_scenario.dart';
+import '../test/support/system_theme_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
 const _expectedFontPercent = int.fromEnvironment('OSCC_EXPECT_FONT_PERCENT');
@@ -343,6 +344,35 @@ void main() {
       semantics.dispose();
     }
   });
+  testWidgets(
+    'System follows Android day/night mode and restores from preferences',
+    (tester) async {
+      await exerciseSystemTheme(
+        tester,
+        launch: entry.main,
+        setPlatformTheme: (step) async {
+          debugPrint('OSCC theme request: ${step.marker}');
+          for (var i = 0; i < 120; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+            if (tester.platformDispatcher.platformBrightness ==
+                step.brightness) {
+              await tester.pumpAndSettle();
+              debugPrint(
+                'OSCC confirmed native theme ${step.marker}: '
+                '${step.brightness.name}.',
+              );
+              return;
+            }
+          }
+          fail(
+            'Android did not report ${step.brightness.name} for ${step.marker}.',
+          );
+        },
+      );
+    },
+    skip: !const bool.fromEnvironment('OSCC_VERIFY_SYSTEM_THEME'),
+  );
+
   testWidgets(
     'stored account recovers offline and disconnect isolates the next account',
     (tester) async {
