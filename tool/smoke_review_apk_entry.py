@@ -1,4 +1,4 @@
-"""Install and cold-launch the stamped app only on a fresh CI API 34 emulator."""
+"""Cold-launch the stamped app and verify its saved theme on a fresh CI emulator."""
 
 import argparse
 import re
@@ -14,7 +14,10 @@ SERIAL = "emulator-5554"
 AVD = "oscc-preview"
 ACTIVITY = f"{APP_ID}/.MainActivity"
 UI_DUMP = "/sdcard/oscc-review-entry.xml"
-LOGIN_LABELS = {"Login to Terminal", "Preview app (local demo)"}
+PREVIEW_LABEL = "Preview app (local demo)"
+LOGIN_LABELS = {"Login to Terminal", PREVIEW_LABEL}
+DISPLAY_WIDTH, DISPLAY_HEIGHT = 1080, 1920
+BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 
 
 def adb(*args: str, allowed: tuple[int, ...] = (0,)) -> tuple[int, str]:
@@ -54,7 +57,7 @@ def configure_offline() -> None:
     adb("shell", "input", "keyevent", "82")
     # Let the UIAutomator hierarchy stabilize without waiting for Android's
     # defaults. This sets only the disposable emulator, not an app test mode.
-    adb("shell", "wm", "size", "1080x1920")
+    adb("shell", "wm", "size", f"{DISPLAY_WIDTH}x{DISPLAY_HEIGHT}")
     adb("shell", "wm", "density", "360")
     for name in (
         "window_animation_scale",
@@ -90,34 +93,126 @@ def wait_for(check, description: str, seconds: int = 45):
         time.sleep(1)
 
 
-def is_login_tree(xml: str) -> bool:
+def app_nodes(xml: str) -> list[ElementTree.Element]:
     try:
         root = ElementTree.fromstring(xml)
     except ElementTree.ParseError:
-        return False
+        return []
     if root.tag != "hierarchy":
-        return False
-    labels = {
+        return []
+    return [node for node in root.iter("node") if node.get("package") == APP_ID]
+
+
+def node_labels(node: ElementTree.Element) -> set[str]:
+    return {
         label.strip()
-        for node in root.iter("node")
-        if node.get("package") == APP_ID
         for attribute in ("text", "content-desc")
         for label in node.get(attribute, "").splitlines()
+        if label.strip()
     }
-    return LOGIN_LABELS <= labels
 
 
-def login_visible() -> bool:
+def app_labels(xml: str) -> set[str]:
+    return {label for node in app_nodes(xml) for label in node_labels(node)}
+
+
+def is_login_tree(xml: str) -> bool:
+    return LOGIN_LABELS <= app_labels(xml)
+
+
+def ui_tree() -> str:
     adb("shell", "rm", "-f", UI_DUMP)
     adb("shell", "uiautomator", "dump", UI_DUMP, allowed=(0, 1))
     _, xml = adb("exec-out", "cat", UI_DUMP, allowed=(0, 1))
-    return is_login_tree(xml)
+    return xml
+
+
+def login_visible() -> bool:
+    return is_login_tree(ui_tree())
+
+
+def control_point(
+    xml: str, label: str, *, right_half: bool = False
+) -> tuple[int, int] | None:
+    rectangles = set()
+    for node in app_nodes(xml):
+        if node.get("clickable") != "true" or node.get("enabled") != "true":
+            continue
+        if label not in node_labels(node):
+            continue
+        match = BOUNDS.fullmatch(node.get("bounds", ""))
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if not (0 <= left < right <= DISPLAY_WIDTH and 0 <= top < bottom <= DISPLAY_HEIGHT):
+            continue
+        if right_half and left + right < DISPLAY_WIDTH:
+            continue
+        rectangles.add((left, top, right, bottom))
+    if not rectangles:
+        return None
+    # Flutter and Android may expose nested nodes for a single control, with
+    # different bounds. Tap their common area; disjoint targets stay unsafe.
+    left = max(rect[0] for rect in rectangles)
+    top = max(rect[1] for rect in rectangles)
+    right = min(rect[2] for rect in rectangles)
+    bottom = min(rect[3] for rect in rectangles)
+    if left >= right or top >= bottom:
+        raise ReviewError(f"Android reported more than one distinct {label} control.")
+    return (left + right) // 2, (top + bottom) // 2
+
+
+def tap_point(point: tuple[int, int]) -> None:
+    adb("shell", "input", "tap", str(point[0]), str(point[1]))
+
+
+def tap_control(label: str) -> None:
+    tap_point(wait_for(lambda: control_point(ui_tree(), label), f"the {label} control"))
+
+
+def open_theme_settings() -> None:
+    tap_control(PREVIEW_LABEL)
+    tap_control("Profile")
+    wait_for(lambda: "This is your space" in app_labels(ui_tree()), "the Profile page")
+    # The real Profile card can be below the fold. Search by label after each
+    # swipe; the swipe origin is inside the fixed emulator content viewport.
+    for attempt in range(4):
+        point = control_point(ui_tree(), "Settings")
+        if point is not None:
+            tap_point(point)
+            break
+        if attempt < 3:
+            adb("shell", "input", "swipe", "540", "1510", "540", "730", "320")
+    else:
+        raise ReviewError("The Profile Settings card was not visible after scrolling.")
+    wait_for(lambda: "Theme" in app_labels(ui_tree()), "the actual Settings Theme row")
+
+
+def theme_button(label: str) -> tuple[int, int] | None:
+    xml = ui_tree()
+    labels = app_labels(xml)
+    # Check the closed row, not an identically named menu choice. Its menu
+    # button is to the right of the static Theme heading and value.
+    if "Theme" not in labels or "System" in labels:
+        return None
+    return control_point(xml, label, right_half=True)
+
+
+def theme_menu_shows(label: str) -> bool:
+    return theme_button(label) is not None
+
+
+def choose_light() -> None:
+    tap_point(wait_for(lambda: theme_button("Dark"), "the initial Dark selection"))
+    tap_control("Light")
+    wait_for(lambda: theme_menu_shows("Light"), "the saved Light selection")
 
 
 def launch_and_check(previous: str | None = None) -> str:
-    output = value("shell", "am", "start", "-W", "-n", ACTIVITY)
-    if "Status: ok" not in output.splitlines():
-        raise ReviewError("Android did not start Command Center's launcher activity.")
+    # Android's optional wait-for-launch report can time out on a busy runner.
+    # Start the exact Activity once; the PID and app hierarchy below are the
+    # bounded proof that it actually opened.
+    adb("shell", "am", "start", "-n", ACTIVITY)
     pid = wait_for(current_pid, "the Command Center process")
     if pid == previous:
         raise ReviewError("Android returned the previous process instead of a cold restart.")
@@ -141,10 +236,18 @@ def smoke(apk: Path, receipt: Path, revision: str) -> None:
     try:
         first = launch_and_check()
         print("Cold launch reached the offline Login and local preview controls.", flush=True)
+        open_theme_settings()
+        choose_light()
+        print("Changed the Theme selection from Dark to Light in native Settings.", flush=True)
         adb("shell", "am", "force-stop", APP_ID)
         wait_for(lambda: current_pid() is None, "the original process to stop")
-        launch_and_check(previous=first)
+        second = launch_and_check(previous=first)
         print("A different process reached the same offline controls after force-stop.", flush=True)
+        open_theme_settings()
+        wait_for(lambda: theme_menu_shows("Light"), "the persisted Light selection")
+        if current_pid() != second:
+            raise ReviewError("The new Android process changed before the saved theme check.")
+        print("Settings still shows Light after full process restart, without reselecting it.", flush=True)
     finally:
         adb("shell", "rm", "-f", UI_DUMP)
 

@@ -30,6 +30,7 @@ on:
       - improve/readable-github-authorization
       - improve/honest-profile-sync-status
       - improve/review-apk-cold-process
+      - improve/native-theme-process-persistence
   pull_request:
     branches:
       - main
@@ -64,6 +65,7 @@ on:
       - improve/github-disconnect-feedback
       - improve/readable-github-authorization
       - improve/honest-profile-sync-status
+      - improve/review-apk-cold-process
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -154,7 +156,7 @@ jobs:
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 
-      - name: Cold-launch and restart the exact artifact APK offline
+      - name: Cold-launch and verify saved theme in the exact artifact APK offline
         shell: bash
         run: |
           set -euo pipefail
