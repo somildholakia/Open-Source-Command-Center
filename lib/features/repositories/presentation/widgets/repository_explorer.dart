@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../domain/entities/repository.dart';
@@ -18,9 +21,52 @@ class RepositoryExplorer extends StatefulWidget {
 enum _Order { recent, stars, name }
 
 class _RepositoryExplorerState extends State<RepositoryExplorer> {
+  // A device display preference only. Search terms and account data never
+  // leave the screen through this key.
+  static const _sortKey = 'repository_explorer_sort_v1';
   final _search = TextEditingController();
   var _expanded = false;
   var _order = _Order.recent;
+  var _hasChosenOrder = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreOrder());
+  }
+
+  Future<void> _restoreOrder() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.get(_sortKey);
+      final restored = _Order.values.firstWhere(
+        (option) => option.name == saved,
+        orElse: () => _Order.recent,
+      );
+      // A late disk read must not override a choice already made on screen.
+      if (!mounted || _hasChosenOrder || restored == _order) return;
+      setState(() => _order = restored);
+    } catch (_) {
+      // A preferences failure should not prevent exploring the loaded data.
+    }
+  }
+
+  void _chooseOrder(_Order order) {
+    _hasChosenOrder = true;
+    setState(() => _order = order);
+    unawaited(_saveOrder(order));
+  }
+
+  Future<void> _saveOrder(_Order order) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      // A newer choice made while preferences loaded takes precedence.
+      if (_order != order) return;
+      await preferences.setString(_sortKey, order.name);
+    } catch (_) {
+      // The current selection continues to work for this visit.
+    }
+  }
 
   @override
   void dispose() {
@@ -32,7 +78,6 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     setState(() {
       _expanded = !_expanded;
       _search.clear();
-      _order = _Order.recent;
     });
   }
 
@@ -114,7 +159,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                         _Order.name => 'A–Z',
                       }),
                       selected: option == _order,
-                      onSelected: (_) => setState(() => _order = option),
+                      onSelected: (_) => _chooseOrder(option),
                     ),
                 ],
               ),

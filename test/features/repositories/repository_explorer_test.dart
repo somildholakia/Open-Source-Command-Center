@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:opensource_command_center/domain/entities/repository.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_explorer.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   final repos = List.generate(
     12,
     (i) => Repository(
@@ -135,6 +138,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('remembers only sort, even with an invalid previous preference', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'repository_explorer_sort_v1': 9});
+    await tester.pumpWidget(app(repos));
+    await tap(tester, 'Explore 12 loaded repositories');
+    final recent = find.widgetWithText(ChoiceChip, 'Recent');
+    expect(tester.widget<ChoiceChip>(recent).selected, isTrue);
+
+    await tap(tester, 'A–Z');
+    await tester.enterText(find.byType(TextField), 'private query');
+    await tester.pumpAndSettle();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.reload();
+    expect(preferences.getKeys(), {'repository_explorer_sort_v1'});
+    expect(preferences.getString('repository_explorer_sort_v1'), 'name');
+
+    await tester.pumpWidget(app(repos, 'new-account'));
+    expect(find.byType(TextField), findsNothing);
+    expect(
+      tester
+          .widget<RepositoryCard>(find.byType(RepositoryCard).first)
+          .repository
+          .id,
+      '0',
+    );
+    await tap(tester, 'Explore 12 loaded repositories');
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'A–Z'))
+          .selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('does not offer a redundant expanded view for small lists', (
     tester,
