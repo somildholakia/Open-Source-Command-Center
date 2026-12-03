@@ -29,6 +29,14 @@ whole range independently of the period totals. The separate streak,
 current-week context and complete-week comparison appear in the annual view.
 The sample preview intentionally has no period controls.
 
+### Read the heatmap without relying on color
+
+The key lists all five observed bands: **0**, **1–2**, **3–5**, **6–9** and
+**10+** contributions per day. Observed zero has no mark, the next three bands
+use one to three dots, and peak uses a diamond. The same marks appear in the
+grid and the key. Missing observations use `?`; out-of-range or future
+cells use `–`. The preview key describes example bands, not actual counts.
+
 ### Read the daily counts without a heatmap
 
 For saved or synced contribution data, **View daily counts** opens an exact
