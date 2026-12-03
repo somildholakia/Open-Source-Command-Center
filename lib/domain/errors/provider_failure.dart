@@ -69,6 +69,11 @@ class PermissionDenied extends ProviderFailure {
   const PermissionDenied();
 }
 
+/// The local provider credential could not be removed after an explicit disconnect.
+class CredentialRemovalFailed extends ProviderFailure {
+  const CredentialRemovalFailed();
+}
+
 /// Anything else.
 class UnknownProviderError extends ProviderFailure {
   final String? detail;

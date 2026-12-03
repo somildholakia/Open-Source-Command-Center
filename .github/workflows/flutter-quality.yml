@@ -26,6 +26,7 @@ on:
       - improve/system-theme-acceptance
       - improve/password-reset-feedback
       - improve/android-ci-maven-backoff
+      - improve/github-disconnect-feedback
   pull_request:
     branches:
       - main
@@ -56,6 +57,7 @@ on:
       - improve/readable-heatmap-key
       - improve/system-theme-acceptance
       - improve/password-reset-feedback
+      - improve/android-ci-maven-backoff
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

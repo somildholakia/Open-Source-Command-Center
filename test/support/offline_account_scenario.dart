@@ -761,17 +761,99 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.tap(disconnect);
   await tester.pumpAndSettle();
   expect(find.text('Disconnect GitHub?'), findsOneWidget);
+  final removal = Completer<void>();
+  addTearDown(() {
+    if (!removal.isCompleted) removal.complete();
+  });
+  github
+    ..onDisconnect = (() => removal.future)
+    ..disconnectFailure = const UnknownProviderError(
+      detail: 'Synthetic local credential-store failure',
+    );
+  final removalsBefore = github.disconnectCalls;
+  final requestsBeforeRemoval = requests();
   await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
-  await until(() => visible('Connect GitHub'), 'account disconnect');
-  expect(connection.load(), isNull);
-  expect(
-    await cache.read(
-      accountId: 'github:fixture-alice',
-      namespace: 'contributions',
-      schemaVersion: 1,
-    ),
-    isNull,
+  await until(
+    () => visible('Disconnecting GitHub…'),
+    'visible disconnect progress',
   );
+  final pendingRemoval = find.text('Disconnecting GitHub…');
+  await revealControl(pendingRemoval);
+  expect(
+    find.ancestor(
+      of: pendingRemoval,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsOneWidget,
+  );
+  expect(find.text('Disconnect'), findsNothing);
+  expect(find.text('Refresh'), findsNothing);
+  await openTab('/');
+  expect(syncOn(DashboardPage), findsNothing);
+  await openTab('/profile');
+  expect(pendingRemoval, findsOneWidget);
+
+  final integration = tester
+      .element(find.byType(MainShell))
+      .read<IntegrationBloc>();
+  integration
+    ..add(const IntegrationDisconnectRequested())
+    ..add(const IntegrationDataRefreshRequested());
+  await simulateForegroundReturn(tester);
+  expect(github.disconnectCalls, removalsBefore + 1);
+  expect(requests(), requestsBeforeRemoval);
+  expect(connection.load()?.account?.username, 'fixture-alice');
+  Future<void> expectAliceSnapshots({required bool retained}) async {
+    for (final namespace in ['contributions', 'repositories', 'activity']) {
+      expect(
+        await cache.read(
+          accountId: 'github:fixture-alice',
+          namespace: namespace,
+          schemaVersion: 1,
+        ),
+        retained ? isNotNull : isNull,
+        reason: namespace,
+      );
+    }
+  }
+
+  await expectAliceSnapshots(retained: true);
+  github.onDisconnect = null;
+  removal.complete();
+  final retryRemoval = find.widgetWithText(FilledButton, 'Retry disconnect');
+  await until(
+    () => retryRemoval.evaluate().isNotEmpty,
+    'retryable disconnect failure',
+  );
+  expect(
+    find.text(
+      'Could not confirm removal of GitHub access from this device. Try disconnecting again.',
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.textContaining('Synthetic local credential-store failure'),
+    findsNothing,
+  );
+  expect(connection.load()?.account?.username, 'fixture-alice');
+  expect(github.connected, isTrue);
+  await expectAliceSnapshots(retained: true);
+
+  github.disconnectFailure = null;
+  await revealControl(retryRemoval);
+  expect(tester.getSize(retryRemoval).height, greaterThanOrEqualTo(48));
+  await tester.tap(retryRemoval);
+  await until(
+    () => visible('Connect GitHub'),
+    'account disconnect after direct retry',
+  );
+  expect(github.disconnectCalls, removalsBefore + 2);
+  expect(requests(), requestsBeforeRemoval);
+  expect(connection.load(), isNull);
+  expect(github.connected, isFalse);
+  await expectAliceSnapshots(retained: false);
 
   github
     ..profile = profile('fixture-bob')

@@ -26,6 +26,8 @@ String failureMessage(ProviderFailure failure) {
       return 'GitHub is temporarily unavailable. Try again shortly.';
     case PermissionDenied():
       return 'The connected GitHub account cannot access this data.';
+    case CredentialRemovalFailed():
+      return 'Could not confirm removal of GitHub access from this device. Try disconnecting again.';
     case UnknownProviderError():
       // Deliberately generic: internal error details (stack traces, payload
       // fragments) stay out of the UI and are available for logging only.

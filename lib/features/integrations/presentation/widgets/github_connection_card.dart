@@ -28,6 +28,17 @@ class GithubConnectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<IntegrationBloc, IntegrationState>(
       builder: (context, state) {
+        if (state.isDisconnecting) {
+          return _CardShell(
+            icon: Icons.link_off_rounded,
+            title: 'GitHub',
+            subtitle: 'Removing access from this device',
+            child: Semantics(
+              liveRegion: true,
+              child: const Text('Disconnecting GitHub…'),
+            ),
+          );
+        }
         switch (state.phase) {
           case IntegrationPhase.preview:
             return const _CardShell(
@@ -480,29 +491,41 @@ class _ErrorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final retryDisconnect = failure is CredentialRemovalFailed;
 
     return _CardShell(
       icon: Icons.error_outline_rounded,
       title: 'GitHub',
-      subtitle: 'Connection problem',
+      subtitle: retryDisconnect
+          ? 'Disconnect not completed'
+          : 'Connection problem',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            failure == null
-                ? 'Something went wrong. Please try again.'
-                : failureMessage(failure!),
-            style: AppTypography.bodySmall.copyWith(color: colorScheme.error),
+          Semantics(
+            liveRegion: retryDisconnect,
+            child: Text(
+              failure == null
+                  ? 'Something went wrong. Please try again.'
+                  : failureMessage(failure!),
+              style: AppTypography.bodySmall.copyWith(color: colorScheme.error),
+            ),
           ),
           AppSpacing.vSpaceMd,
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
               onPressed: () => context.read<IntegrationBloc>().add(
-                const IntegrationConnectRequested(),
+                retryDisconnect
+                    ? const IntegrationDisconnectRequested()
+                    : const IntegrationConnectRequested(),
+              ),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Try again'),
+              label: Text(retryDisconnect ? 'Retry disconnect' : 'Try again'),
             ),
           ),
         ],

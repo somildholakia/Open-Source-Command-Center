@@ -11,7 +11,9 @@ class GitHubSyncAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocSelector<IntegrationBloc, IntegrationState, (bool, bool)>(
       selector: (state) => (
-        state.isConnected && state.connection?.providerId == 'github',
+        state.isConnected &&
+            !state.isDisconnecting &&
+            state.connection?.providerId == 'github',
         state.isBusy,
       ),
       builder: (context, status) {
