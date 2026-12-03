@@ -914,19 +914,80 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(github.connected, isTrue);
   await expectAliceSnapshots(retained: true);
 
-  github.disconnectFailure = null;
+  await revealControl(retryRemoval);
+  expect(tester.getSize(retryRemoval).height, greaterThanOrEqualTo(48));
+
+  final checksBeforeNavigation = github.isConnectedCalls;
+  final connectsBeforeNavigation = github.connectCalls;
+  await openTab('/activity');
+  expect(
+    currentIntegration().failure,
+    isA<CredentialRemovalFailed>(),
+    reason: 'Opening Activity must not replace the disconnect retry.',
+  );
+  expect(github.isConnectedCalls, checksBeforeNavigation);
+  expect(requests(), requestsBeforeRemoval);
+  expect(find.text('Try Again'), findsNothing);
+  await revealControl(retryRemoval);
+
+  // The shared error action is available in other provider views too.
+  await openTab('/contributions');
+  await revealControl(retryRemoval);
+  expect(github.isConnectedCalls, checksBeforeNavigation);
+  await openTab('/profile');
+  await revealControl(retryRemoval);
+  expect(github.connectCalls, connectsBeforeNavigation);
+  await expectAliceSnapshots(retained: true);
+
+  // An already-enqueued generic connect/restore action must not get around
+  // the failed disconnect state either. The explicit retry is still usable.
+  integration
+    ..add(const IntegrationConnectRequested())
+    ..add(const IntegrationStarted());
+  await tester.pumpAndSettle();
+  expect(currentIntegration().failure, isA<CredentialRemovalFailed>());
+  expect(github.isConnectedCalls, checksBeforeNavigation);
+  expect(github.connectCalls, connectsBeforeNavigation);
+  expect(requests(), requestsBeforeRemoval);
+
+  await openTab('/activity');
+  final retryGate = Completer<void>();
+  addTearDown(() {
+    if (!retryGate.isCompleted) retryGate.complete();
+  });
+  github
+    ..disconnectFailure = null
+    ..onDisconnect = () => retryGate.future;
   await revealControl(retryRemoval);
   expect(tester.getSize(retryRemoval).height, greaterThanOrEqualTo(48));
   await tester.tap(retryRemoval);
   await until(
-    () => visible('Connect GitHub'),
-    'account disconnect after direct retry',
+    () =>
+        visible('Disconnecting GitHub…') &&
+        currentIntegration().isDisconnecting,
+    'visible disconnect retry from Activity',
+  );
+  expect(retryRemoval, findsNothing);
+  expect(find.text('Try Again'), findsNothing);
+  final retryPendingAction = find.widgetWithText(
+    FilledButton,
+    'Disconnecting GitHub…',
+  );
+  await revealControl(retryPendingAction);
+  expect(tester.widget<FilledButton>(retryPendingAction).onPressed, isNull);
+  expect(github.connectCalls, connectsBeforeNavigation);
+  github.onDisconnect = null;
+  retryGate.complete();
+  await until(
+    () => currentIntegration().phase == IntegrationPhase.disconnected,
+    'account disconnect after Activity retry',
   );
   expect(github.disconnectCalls, removalsBefore + 2);
   expect(requests(), requestsBeforeRemoval);
   expect(connection.load(), isNull);
   expect(github.connected, isFalse);
   await expectAliceSnapshots(retained: false);
+  await openTab('/profile');
 
   github
     ..profile = profile('fixture-bob')

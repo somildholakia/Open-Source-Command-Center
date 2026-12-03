@@ -53,6 +53,7 @@ class FakeDeveloperProvider implements DeveloperProvider {
   Future<void> Function()? onFetch;
 
   // Call accounting.
+  int isConnectedCalls = 0;
   int connectCalls = 0;
   int disconnectCalls = 0;
   int fetchProfileCalls = 0;
@@ -67,7 +68,10 @@ class FakeDeveloperProvider implements DeveloperProvider {
   bool get isMarkedConnected => connected;
 
   @override
-  Future<bool> isConnected() async => connected;
+  Future<bool> isConnected() async {
+    isConnectedCalls++;
+    return connected;
+  }
 
   @override
   Future<ConnectionResult> connect({
