@@ -87,6 +87,11 @@ device serials and unredacted screenshots in any shared report.
   enabled or disabled, a ready session should open Login or Home without
   waiting for the decorative animation. Widget tests verify both ready session
   paths start without advancing the clock; this is not a device timing benchmark.
+  The hosted artifact check also installs the exact downloadable debug APK
+  in a fresh API 34 emulator and confirms the normal Login and local-preview
+  controls appear in airplane mode. It then fully stops the app process
+  before launching the same package and observing those controls in a
+  different process. This does not replace the physical startup check.
 
 ## Authentication and settings
 
@@ -127,9 +132,15 @@ Android's own day/night setting while the route is open: explicit Dark stays
 Dark, System follows Light and Dark, and a new Flutter app root reloads System
 from preferences. This does not stop or restart the entire Android process. CI does not complete any of
 the manual gates on the report.
-This does not replace a configured-device run: live GitHub authorization,
-airplane-mode cached refresh, screen-reader interaction, and release signing
-remain manual gates. To repeat on your own debug emulator:
+A separate check installs the downloadable APK built from `lib/main.dart`,
+matches the installed file to its receipt, and reads the actual Android
+accessibility hierarchy before and after a full process stop and restart.
+It runs only on a fresh disposable CI emulator. It does not verify
+preference persistence across a full restart, TalkBack operation, or live
+sign-in. This does not replace a configured-device run: live GitHub
+authorization, airplane-mode cached refresh, screen-reader interaction,
+and release signing remain manual gates. To repeat the Flutter integration
+suite on your own debug emulator:
 
     flutter test -d emulator-5554 integration_test/preview_smoke_test.dart
 
