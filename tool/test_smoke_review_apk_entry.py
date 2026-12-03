@@ -14,6 +14,24 @@ def login_tree(package: str = entry.APP_ID, action: str = "Preview app (local de
     )
 
 
+def control(
+    label: str,
+    *,
+    package: str = entry.APP_ID,
+    clickable: str = "true",
+    enabled: str = "true",
+    bounds: str = "[400,500][800,560]",
+) -> str:
+    return (
+        f'<node package="{package}" content-desc="{label}" '
+        f'clickable="{clickable}" enabled="{enabled}" bounds="{bounds}" />'
+    )
+
+
+def tree(*nodes: str) -> str:
+    return "<hierarchy>" + "".join(nodes) + "</hierarchy>"
+
+
 class ReviewEntryTest(unittest.TestCase):
     def test_only_the_real_package_with_both_labels_counts_as_login(self):
         self.assertTrue(entry.is_login_tree(login_tree()))
@@ -21,6 +39,49 @@ class ReviewEntryTest(unittest.TestCase):
         self.assertFalse(entry.is_login_tree(login_tree(action="Preview")))
         self.assertFalse(entry.is_login_tree("<truncated"))
         self.assertFalse(entry.is_login_tree(login_tree().replace("hierarchy", "other")))
+
+    def test_native_target_uses_only_exact_enabled_app_controls_with_valid_bounds(self):
+        xml = tree(
+            control("Dark", clickable="false"),
+            control("Dark", enabled="false"),
+            control("Dark", package="another.app"),
+            control("Dark", bounds="[1,1][5000,6000]"),
+            control("Use Dark"),
+            control("Dark&#10;Open menu"),
+        )
+        self.assertEqual(entry.control_point(xml, "Dark"), (600, 530))
+        self.assertIsNone(entry.control_point(xml, "Light"))
+        with self.assertRaisesRegex(entry.ReviewError, "more than one visible"):
+            entry.control_point(
+                tree(control("Dark"), control("Dark", bounds="[12,34][56,78]")),
+                "Dark",
+            )
+
+    def test_open_theme_settings_uses_the_app_route_and_scrolls_only_when_needed(self):
+        profile = tree(control("This is your space", clickable="false"))
+        settings = tree(control("Theme", clickable="false"))
+        with (
+            patch.object(entry, "tap_control") as buttons,
+            patch.object(entry, "tap_point") as tap,
+            patch.object(entry, "adb") as adb,
+            patch.object(entry, "ui_tree", side_effect=[
+                profile, profile, tree(control("Settings")), settings,
+            ]),
+        ):
+            entry.open_theme_settings()
+        self.assertEqual(buttons.call_args_list, [call(entry.PREVIEW_LABEL), call("Profile")])
+        adb.assert_called_once_with("shell", "input", "swipe", "540", "1510", "540", "730", "320")
+        tap.assert_called_once_with((600, 530))
+
+    def test_open_popup_does_not_count_as_a_saved_preference(self):
+        label = control("Theme", clickable="false")
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("Light"))):
+            self.assertTrue(entry.theme_menu_shows("Light"))
+            self.assertFalse(entry.theme_menu_shows("Dark"))
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("Light"), control("System"))):
+            self.assertFalse(entry.theme_menu_shows("Light"))
+        with patch.object(entry, "ui_tree", return_value=tree(control("Light"))):
+            self.assertFalse(entry.theme_menu_shows("Light"))
 
     def test_verified_artifact_precedes_device_actions(self):
         with (
@@ -96,16 +157,22 @@ class ReviewEntryTest(unittest.TestCase):
             patch.object(entry, "configure_offline"),
             patch.object(entry, "value", return_value="Success") as value,
             patch.object(entry, "check_installed") as installed,
-            patch.object(entry, "current_pid", side_effect=[None, None]) as pid,
+            patch.object(entry, "current_pid", side_effect=[None, None, "102"]) as pid,
             patch.object(entry, "launch_and_check", side_effect=["101", "102"]) as launch,
+            patch.object(entry, "open_theme_settings") as open_settings,
+            patch.object(entry, "choose_light") as choose_light,
+            patch.object(entry, "theme_menu_shows", return_value=True) as saved,
             patch.object(entry, "adb") as adb,
             patch("builtins.print"),
         ):
             entry.smoke(apk, Path("receipt.txt"), "f" * 40)
             value.assert_called_once_with("install", str(apk))
             installed.assert_called_once_with(entry.SERIAL, digest)
-            self.assertEqual(pid.call_count, 2)
+            self.assertEqual(pid.call_count, 3)
             self.assertEqual(launch.call_args_list, [call(), call(previous="101")])
+            self.assertEqual(open_settings.call_count, 2)
+            choose_light.assert_called_once_with()
+            saved.assert_called_once_with("Light")
             self.assertEqual(
                 adb.call_args_list,
                 [

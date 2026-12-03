@@ -107,6 +107,10 @@ device serials and unredacted screenshots in any shared report.
   fully stop/reopen the app to verify the preference persists. While System is
   selected, switch Android's theme to Dark and back to Light in system settings.
   The app should follow both changes without changing its saved selection.
+  The downloadable APK smoke also selects Light through Android's real
+  offline preview controls and checks that Settings still shows Light
+  after a full stop and restart in a new Android process. It does not
+  certify the painted palette after restart or the physical-device check.
 - [ ] Sign out and confirm the app returns to the login flow.
 
 ## Hosted Android dependency failures
@@ -135,9 +139,11 @@ the manual gates on the report.
 A separate check installs the downloadable APK built from `lib/main.dart`,
 matches the installed file to its receipt, and reads the actual Android
 accessibility hierarchy before and after a full process stop and restart.
-It runs only on a fresh disposable CI emulator. It does not verify
-preference persistence across a full restart, TalkBack operation, or live
-sign-in. This does not replace a configured-device run: live GitHub
+It also checks the explicit Light selection again through Settings without
+reselecting it after that restart. This runs only on a fresh disposable
+CI emulator; it does not verify the painted palette after restart,
+TalkBack operation, or live sign-in. It does not replace a configured-device
+run: live GitHub
 authorization, airplane-mode cached refresh, screen-reader interaction,
 and release signing remain manual gates. To repeat the Flutter integration
 suite on your own debug emulator:
