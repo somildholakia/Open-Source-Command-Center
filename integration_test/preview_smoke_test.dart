@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
+import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/main.dart' as entry;
@@ -315,8 +316,12 @@ void main() {
           orientation: Orientation.portrait,
           width: 880 / 2.25,
         );
-        expect(find.text('Sample feed'), findsOneWidget);
+        expect(find.byType(ActivityPage), findsOneWidget);
         checkTabs('/activity', rail: false);
+        // The landscape journey ended at the lazy feed footer; its heading
+        // need not still be mounted when the handset returns to portrait.
+        await revealActivityText(tester, 'Sample feed');
+        expect(find.text('Sample feed').hitTestable(), findsOneWidget);
         await _waitForNativeRotation(
           tester,
           request: 'restore-compact',
