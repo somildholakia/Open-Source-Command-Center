@@ -23,6 +23,11 @@ void main() {
 
     final preview = find.text('Preview app (local demo)');
     expect(preview, findsOneWidget);
+    if (const bool.fromEnvironment('OSCC_EXPECT_REDUCED_MOTION')) {
+      // Read the actual Android preference as seen by the installed app.
+      // The emulator is configured by ADB; the Dart flag only requires it.
+      expect(MediaQuery.disableAnimationsOf(tester.element(preview)), isTrue);
+    }
     await tester.ensureVisible(preview);
     await tester.tap(preview);
     await tester.pumpAndSettle();

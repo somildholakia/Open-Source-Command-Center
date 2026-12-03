@@ -170,10 +170,18 @@ and text scale on an emulator or device.
 
 The compact installed emulator check inspects the actual accessibility tree for
 labeled, actionable tabs and correct selection (including Settings under Profile),
-and switches and saves Light and Dark through the real UI. Widget tests exercise
-320 dp with 200% text, F6/Tab/Enter keyboard events, and the scrolling navigation rail
-at 640 × 304 dp. These checks do not replace stepping through the full product
-with TalkBack or testing a real device in both orientations.
+switches and saves Light and Dark through the real UI, and checks that setting
+the emulator's Android transition animation scale to 0 reaches the Flutter
+app as reduced motion. Widget tests exercise 320 dp with 200% text,
+F6/Tab/Enter keyboard events, a nonanimated F6 reveal on the scrolling
+navigation rail, and static startup without the decorative session-check delay.
+These checks do not replace stepping through the full product with TalkBack or
+testing a real device in both orientations.
+
+- [ ] With Android Remove animations enabled, reopen the app. Confirm startup
+  branding and its session status are static and login still opens. Where a
+  hardware keyboard and navigation rail are available, F6 should still move
+  focus between regions without animated scrolling.
 
 ## Results
 

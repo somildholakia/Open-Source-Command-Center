@@ -15,7 +15,10 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Create original cartoon characters and decorative details from native Flutter drawing/widgets first. Prefer small SVG/vector assets when illustration complexity justifies them.
 - Make the dashboard the first reference implementation, then migrate Activity, Contributions, Progress, Profile, Settings, and authentication in the same visual language.
 - Preserve light/dark/system modes and verify readable text contrast in each.
-- Motion should be purposeful and short. Honor platform reduced-motion preferences; never animate large areas continuously.
+- Motion should be purposeful and short. Honor platform reduced-motion preferences;
+  never animate large areas continuously. With reduction enabled, startup shows
+  static artwork and session status without the decorative delay, and F6 moves
+  focus into view without animated scrolling.
 
 ## Responsive layout rules
 

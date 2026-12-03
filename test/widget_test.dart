@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/auth/presentation/pages/splash_page.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 
 class MockAuthService extends Mock implements AuthService {}
@@ -50,6 +51,18 @@ void main() {
     when(() => mockAuthService.signOut()).thenAnswer((_) async {});
   });
 
+  void expectStaticStartup(WidgetTester tester) {
+    final splash = find.byType(SplashPage);
+    expect(splash, findsOneWidget);
+    Finder inside(Type type) =>
+        find.descendant(of: splash, matching: find.byType(type));
+    final artworkFade = tester.widget<FadeTransition>(inside(FadeTransition));
+    expect(artworkFade.opacity.value, 1);
+    expect((artworkFade.child! as ScaleTransition).scale.value, 1);
+    expect(inside(LinearProgressIndicator), findsNothing);
+    expect(find.text('Checking your session…'), findsOneWidget);
+  }
+
   testWidgets('App launches on Splash and transitions to Login screen', (
     WidgetTester tester,
   ) async {
@@ -59,11 +72,58 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(App(authService: mockAuthService));
+    final splash = find.byType(SplashPage);
+    final fade = find.descendant(
+      of: splash,
+      matching: find.byType(FadeTransition),
+    );
+    expect(tester.widget<FadeTransition>(fade).opacity.value, 0);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<FadeTransition>(fade).opacity.value, greaterThan(0));
+    verifyNever(() => mockAuthService.currentUser);
     await pumpUntilLoginPage(tester);
 
     // Verify Login screen is shown after splash
     expect(find.text('Login to Terminal'), findsOneWidget);
     expect(find.text('Initialize Session'), findsOneWidget);
+  });
+
+  testWidgets('OS reduced motion starts static and checks auth without delay', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(App(authService: mockAuthService));
+    expectStaticStartup(tester);
+    await tester.pump();
+    verify(() => mockAuthService.currentUser).called(1);
+    await tester.pumpAndSettle();
+    expect(find.text('Login to Terminal'), findsOneWidget);
+    verifyNever(() => mockAuthService.currentUser);
+  });
+
+  testWidgets('enabling reduced motion during splash cancels the old delay', (
+    tester,
+  ) async {
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(App(authService: mockAuthService));
+    // The animations have begun but the normal route has not checked auth yet.
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    verifyNever(() => mockAuthService.currentUser);
+
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    await tester.pump();
+    expectStaticStartup(tester);
+    await tester.pump();
+    verify(() => mockAuthService.currentUser).called(1);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Login to Terminal'), findsOneWidget);
+    verifyNever(() => mockAuthService.currentUser);
   });
 
   testWidgets('App logs in and renders Home on phone screen', (

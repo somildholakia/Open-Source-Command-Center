@@ -13,6 +13,7 @@ on:
       - improve/manual-github-refresh
       - improve/foreground-github-recovery
       - improve/lazy-activity-timeline
+      - improve/reduced-motion
   pull_request:
     branches:
       - main
@@ -30,6 +31,7 @@ on:
       - improve/repository-activity
       - improve/manual-github-refresh
       - improve/foreground-github-recovery
+      - improve/lazy-activity-timeline
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -188,6 +190,9 @@ jobs:
           # Compact Android viewport, representing an older 320 dp phone.
           adb -s emulator-5554 shell wm size 720x1280
           adb -s emulator-5554 shell wm density 360
+          # Flutter on Android maps the OS transition scale to reduce motion.
+          adb -s emulator-5554 shell settings put global transition_animation_scale 0
+          test "$(adb -s emulator-5554 shell settings get global transition_animation_scale | tr -d '\r')" = 0
           # Fresh emulator: the application has never fetched these fonts.
           adb -s emulator-5554 shell cmd connectivity airplane-mode enable
           adb -s emulator-5554 shell svc wifi disable
@@ -200,6 +205,7 @@ jobs:
             "${oscc_review_defines[@]}" \
             --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
             --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
+            --dart-define=OSCC_EXPECT_REDUCED_MOTION=true \
             integration_test/preview_smoke_test.dart
 
           # Read the actual integration APK installed on this test emulator.
