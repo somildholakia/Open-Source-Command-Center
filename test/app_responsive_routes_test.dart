@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsRole;
+import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -204,6 +204,55 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets(
+    'the real tablet rail stays in the semantics tree across routes',
+    (tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await _launchOfflineApp(
+          tester,
+          ThemeMode.dark,
+          const Size(800, 1100),
+          textScale: 1.3,
+        );
+        const labels = {
+          '/': 'Home',
+          '/activity': 'Activity',
+          '/contributions': 'Contributions',
+          '/progress': 'Progress',
+          '/profile': 'Profile',
+        };
+        void expectRail(String selected) {
+          for (final tab in labels.entries) {
+            final data = tester.getSemantics(_tab(tab.key)).getSemanticsData();
+            expect(data.label, tab.value);
+            expect(data.role, SemanticsRole.tab);
+            expect(data.hasAction(SemanticsAction.tap), isTrue);
+            expect(
+              data.flagsCollection.isSelected,
+              tab.key == selected ? Tristate.isTrue : Tristate.isFalse,
+            );
+          }
+        }
+
+        expectRail('/');
+        for (final path in labels.keys.skip(1)) {
+          await _open(tester, path);
+          expectRail(path);
+        }
+        final settings = find.text('Settings');
+        await _show(tester, settings);
+        await tester.tap(settings);
+        await tester.pumpAndSettle();
+        expectRail('/profile');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 
   for (final size in [const Size(320, 568), const Size(640, 304)]) {
     testWidgets('startup and metrics reflow at 200 percent text on $size', (

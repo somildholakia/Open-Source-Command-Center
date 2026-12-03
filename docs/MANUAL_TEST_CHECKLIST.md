@@ -183,7 +183,9 @@ The installed checks confirm the app receives Android's viewport and system
 font scale. They use actual navigation geometry and the accessibility tree
 to verify the compact bottom tabs and the tablet rail, reachable 48 dp
 targets, labels, actions and selection (including Settings under Profile).
-They switch and save Light and Dark in both profiles and check that
+The tablet splits page and rail semantics so route changes do not hide the
+visible rail from the accessibility tree. Both profiles switch and save
+Light and Dark and check that
 Android's transition animation scale set to 0 reaches the app as reduced
 motion. Widget tests exercise 320 dp with 200% text,
 F6/Tab/Enter keyboard events, a nonanimated F6 reveal on the scrolling

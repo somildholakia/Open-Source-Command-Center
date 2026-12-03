@@ -75,7 +75,16 @@ class _MainShellState extends State<MainShell> {
                     thickness: 1,
                     color: colorScheme.outline,
                   ),
-                  Expanded(child: content),
+                  Expanded(
+                    // Keep the nested Navigator's route/modal blocking inside
+                    // the page. Without a boundary it hides the earlier
+                    // sibling rail from the rendered accessibility tree.
+                    child: Semantics(
+                      container: true,
+                      explicitChildNodes: true,
+                      child: content,
+                    ),
+                  ),
                 ],
               ),
             )
