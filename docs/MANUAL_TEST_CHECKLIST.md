@@ -170,7 +170,10 @@ hardware, orientation, text-scaling, or TalkBack acceptance.
 - [ ] Check a compact viewport around 320 logical pixels for horizontal overflow.
 - [ ] Check a regular phone viewport and rotate to landscape.
 - [ ] Check a tablet-width viewport if available.
-- [ ] Repeat key screens in Light and Dark themes.
+- [ ] Repeat key screens in Light and Dark themes. In Activity, check that the
+  sample or saved source, event type, timestamp, milestone and end-of-feed
+  labels remain readable. Automated widgets check the relevant painted
+  text/background pairs at 4.5:1 or better; this is not a full contrast audit.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
 The compact installed emulator check inspects the actual accessibility tree for

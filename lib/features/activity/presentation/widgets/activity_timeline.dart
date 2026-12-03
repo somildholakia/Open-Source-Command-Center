@@ -47,23 +47,23 @@ class _TimelineEnd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.onSurfaceVariant
-        .withValues(alpha: 0.6);
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.lg),
-      child: Opacity(
-        opacity: 0.5,
-        child: Center(
-          child: Column(
-            children: [
-              Icon(Icons.check_circle_outline_rounded, size: 32, color: color),
-              AppSpacing.vSpaceXs,
-              Text(
-                isSample ? 'End of sample feed' : 'End of loaded activities',
-                style: AppTypography.labelSmall.copyWith(color: color),
-              ),
-            ],
-          ),
+      child: Center(
+        child: Column(
+          children: [
+            Icon(
+              Icons.check_circle_outline_rounded,
+              size: 32,
+              color: color.withValues(alpha: 0.6),
+            ),
+            AppSpacing.vSpaceXs,
+            Text(
+              isSample ? 'End of sample feed' : 'End of loaded activities',
+              style: AppTypography.labelSmall.copyWith(color: color),
+            ),
+          ],
         ),
       ),
     );

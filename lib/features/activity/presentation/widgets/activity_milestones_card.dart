@@ -44,7 +44,7 @@ class ActivityMilestonesCard extends StatelessWidget {
                 Text(
                   'MILESTONES',
                   style: AppTypography.labelSmall.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    color: colorScheme.onSurfaceVariant,
                     letterSpacing: 0.8,
                   ),
                 ),
@@ -75,7 +75,7 @@ class ActivityMilestonesCard extends StatelessWidget {
                               ? '${streak.currentStreak}D STREAK • ACTIVE TODAY'
                               : '${streak.currentStreak}D STREAK',
                           style: AppTypography.captionSmall.copyWith(
-                            color: AppColors.streakAccent,
+                            color: colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w700,
                             fontSize: 9,
                           ),
@@ -219,7 +219,7 @@ class _NextUnlockRow extends StatelessWidget {
                 Text(
                   'NEXT UNLOCK',
                   style: AppTypography.captionSmall.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    color: colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w700,
                     fontSize: 9,
                     letterSpacing: 0.5,

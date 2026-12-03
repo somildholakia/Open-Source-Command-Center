@@ -141,16 +141,14 @@ class ActivityItem extends StatelessWidget {
                           Text(
                             data.type.label,
                             style: AppTypography.labelSmall.copyWith(
-                              color: data.type.color(context),
+                              color: data.type.labelColor(context),
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           Text(
                             data.timestamp,
                             style: AppTypography.captionSmall.copyWith(
-                              color: colorScheme.onSurfaceVariant.withValues(
-                                alpha: 0.6,
-                              ),
+                              color: colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ],
