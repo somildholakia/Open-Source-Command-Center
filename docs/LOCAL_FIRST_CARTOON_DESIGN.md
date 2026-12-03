@@ -43,7 +43,11 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Use lazy lists for long timelines/repositories and bounded caches for derived
   data. Activity builds rows as they approach a single scroll viewport; scrolling
   the 30-item provider page never fetches additional data.
-- Keep BLoC rebuilds scoped with `buildWhen`/selectors; do not recalculate contribution history in every build.
+- Keep BLoC rebuilds scoped with `buildWhen`/selectors. Contributions ignores
+  unrelated provider status, and reuses period totals and visited calendar
+  pages for the displayed snapshot. The screen keeps at most three periods in
+  memory; changing the snapshot or account/disconnecting invalidates the
+  projection. Relevant saved/error status still updates immediately.
 - No background timers or polling. A signed-in app with an existing GitHub
   connection may try one foreground recovery after a network-only failure. A
   complete sync re-arms this recovery; repeated returns during the same outage,

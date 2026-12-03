@@ -19,6 +19,7 @@ on:
       - improve/installed-android-tablet
       - improve/ready-first-startup
       - improve/calendar-daily-counts
+      - improve/scoped-contribution-history
   pull_request:
     branches:
       - main
@@ -42,6 +43,7 @@ on:
       - improve/readable-activity-status
       - improve/installed-android-tablet
       - improve/ready-first-startup
+      - improve/calendar-daily-counts
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
