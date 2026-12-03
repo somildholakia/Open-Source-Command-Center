@@ -32,7 +32,8 @@ class GithubConnectCallout extends StatelessWidget {
     return BlocBuilder<IntegrationBloc, IntegrationState>(
       buildWhen: (previous, current) =>
           previous.phase != current.phase ||
-          previous.failure != current.failure,
+          previous.failure != current.failure ||
+          previous.isDisconnecting != current.isDisconnecting,
       builder: (context, state) {
         if (state.phase == IntegrationPhase.preview) {
           return const StatusMessageCard(
@@ -40,9 +41,14 @@ class GithubConnectCallout extends StatelessWidget {
             message: 'GitHub is disabled in local preview.',
           );
         }
-        final failed = state.phase == IntegrationPhase.error;
+        final isDisconnecting = state.isDisconnecting;
+        final failed =
+            state.phase == IntegrationPhase.error && !isDisconnecting;
+        final retryDisconnect = state.needsDisconnectRetry;
         final expired = state.phase == IntegrationPhase.expired;
-        final bodyText = failed && state.failure != null
+        final bodyText = isDisconnecting
+            ? 'Removing GitHub access from this device. This does not start a new GitHub sign-in.'
+            : failed && state.failure != null
             ? failureMessage(state.failure!)
             : expired
             ? failureMessage(const AuthorizationExpired())
@@ -79,7 +85,13 @@ class GithubConnectCallout extends StatelessWidget {
                   AppSpacing.hSpaceSm,
                   Expanded(
                     child: Text(
-                      failed ? 'GITHUB UNAVAILABLE' : title,
+                      isDisconnecting
+                          ? 'REMOVING GITHUB ACCESS'
+                          : retryDisconnect
+                          ? 'DISCONNECT NOT COMPLETED'
+                          : failed
+                          ? 'GITHUB UNAVAILABLE'
+                          : title,
                       style: AppTypography.headingSmall.copyWith(
                         color: colorScheme.onSurface,
                         letterSpacing: 0.5,
@@ -101,22 +113,39 @@ class GithubConnectCallout extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () => context.read<IntegrationBloc>().add(
-                    const IntegrationConnectRequested(),
+                  onPressed: isDisconnecting
+                      ? null
+                      : () => context.read<IntegrationBloc>().add(
+                          retryDisconnect
+                              ? const IntegrationDisconnectRequested()
+                              : const IntegrationConnectRequested(),
+                        ),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                   icon: Icon(
-                    failed || expired
+                    isDisconnecting
+                        ? Icons.link_off_rounded
+                        : failed || expired
                         ? Icons.refresh_rounded
                         : Icons.link_rounded,
                     size: 18,
                   ),
-                  label: Text(
-                    failed
-                        ? 'Try Again'
-                        : expired
-                        ? 'Reconnect GitHub'
-                        : 'Connect GitHub',
-                  ),
+                  label: isDisconnecting
+                      ? Semantics(
+                          liveRegion: true,
+                          child: const Text('Disconnecting GitHub…'),
+                        )
+                      : Text(
+                          retryDisconnect
+                              ? 'Retry disconnect'
+                              : failed
+                              ? 'Try Again'
+                              : expired
+                              ? 'Reconnect GitHub'
+                              : 'Connect GitHub',
+                        ),
                 ),
               ),
             ],

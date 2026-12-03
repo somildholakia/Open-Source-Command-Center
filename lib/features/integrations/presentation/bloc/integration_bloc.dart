@@ -173,6 +173,7 @@ class IntegrationState extends Equatable {
   bool get isConnected => phase == IntegrationPhase.connected;
   bool get isConnecting => phase == IntegrationPhase.connecting;
   bool get isBusy => isLoadingData || isRefreshing;
+  bool get needsDisconnectRetry => failure is CredentialRemovalFailed;
 
   IntegrationState copyWith({
     IntegrationPhase? phase,
@@ -616,7 +617,9 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationStarted event,
     Emitter<IntegrationState> emit,
   ) async {
-    if (state.isDisconnecting) return;
+    // A generic session restore must not undo an explicit disconnect that
+    // still needs a local credential retry.
+    if (state.isDisconnecting || state.needsDisconnectRetry) return;
     final generation = ++_lifecycleGeneration;
     emit(const IntegrationState(phase: IntegrationPhase.unknown));
 
@@ -709,7 +712,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationConnectRequested event,
     Emitter<IntegrationState> emit,
   ) async {
-    if (state.isDisconnecting) return;
+    if (state.isDisconnecting || state.needsDisconnectRetry) return;
     final generation = ++_lifecycleGeneration;
 
     // OAuth may have succeeded even if the follow-up profile request failed.
