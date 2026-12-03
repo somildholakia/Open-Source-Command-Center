@@ -237,6 +237,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   after a successful retry.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.
 
+- [ ] In **Contributions**, retry a failed refresh of a saved calendar. The
+  notice says the app is checking GitHub and the saved calendar remains
+  usable, including its current history page. Only one request runs; a failure
+  returns the retry action. After a failed disconnect, **Retry disconnect**
+  replaces generic refresh actions. The installed airplane-mode check
+  exercises this with synthetic data and holds the retry at the transport.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. Close it, change period or history

@@ -12,6 +12,7 @@ import 'package:opensource_command_center/features/activity/presentation/widgets
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_milestones_card.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_calendar.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_header.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
@@ -610,10 +611,56 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(shownWeeks(), same(olderPage));
   expect(github.fetchContributionsCalls, requestsBeforeFilter);
 
-  // A failing refresh changes status and request progress, not saved content.
+  // Hold a retry at the transport boundary. The grid and its selected history
+  // stay usable, but the old failure/no-longer-actionable button must not.
   final retry = find.text('Retry');
+  final holdCalendarRetry = Completer<void>();
+  addTearDown(() {
+    if (!holdCalendarRetry.isCompleted) holdCalendarRetry.complete();
+  });
+  github.onFetch = () => holdCalendarRetry.future;
+  final requestsBeforeRetry = github.fetchContributionsCalls;
   await revealControl(retry);
   await tester.tap(retry);
+  await until(() => currentIntegration().isBusy, 'saved calendar retry begins');
+  final pending = find.text(
+    'Checking GitHub for updates. Showing saved calendar.',
+  );
+  expect(pending, findsOneWidget);
+  expect(
+    find.ancestor(
+      of: pending,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsWidgets,
+  );
+  expect(find.textContaining('No network connection'), findsNothing);
+  expect(retry, findsNothing);
+  expect(find.text('Refresh'), findsNothing);
+  expect(
+    find.descendant(
+      of: find.byType(ContributionsHeader),
+      matching: find.text('SAVED'),
+    ),
+    findsOneWidget,
+  );
+  await revealControl(pending);
+  expectReadableText(tester, pending);
+  expect(total(), '23');
+  expect(shownWeeks(), same(olderPage));
+  await revealControl(later);
+  await tester.tap(later);
+  await tester.pumpAndSettle();
+  expect(shownWeeks(), same(recentPage));
+  await revealControl(earlier);
+  await tester.tap(earlier);
+  await tester.pumpAndSettle();
+  expect(shownWeeks(), same(olderPage));
+  expect(github.fetchContributionsCalls, requestsBeforeRetry + 1);
+
+  holdCalendarRetry.complete();
   await until(
     () =>
         visible('Retry') &&
@@ -621,6 +668,9 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         github.fetchActivityCalls > activityRequests,
     'saved calendar after retry fails',
   );
+  github.onFetch = null;
+  expect(pending, findsNothing);
+  expect(find.textContaining('No network connection'), findsOneWidget);
   expect(shownWeeks(), same(olderPage));
 
   github
@@ -888,6 +938,18 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(syncPending, findsNothing);
   expect(requests(), [for (final count in beforeProfileRefresh) count + 1]);
 
+  // Leave the calendar saved before disconnecting: the failed credential
+  // removal must not also render its otherwise-available refresh card.
+  github.contributionFailure = const RateLimited();
+  await revealControl(profileRefresh);
+  await tester.tap(profileRefresh);
+  await until(
+    () =>
+        !currentIntegration().isBusy &&
+        currentIntegration().isContributionSaved,
+    'saved calendar before disconnect',
+  );
+  github.contributionFailure = null;
   final disconnect = find.text('Disconnect');
   await revealControl(disconnect);
   await tester.tap(disconnect);
@@ -992,6 +1054,9 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   // The shared error action is available in other provider views too.
   await openTab('/contributions');
   await revealControl(retryRemoval);
+  expect(currentIntegration().isContributionSaved, isTrue);
+  expect(find.text('Retry'), findsNothing);
+  expect(find.text('Refresh'), findsNothing);
   expect(github.isConnectedCalls, checksBeforeNavigation);
   await openTab('/profile');
   await revealControl(retryRemoval);
