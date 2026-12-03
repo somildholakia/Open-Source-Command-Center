@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 
@@ -179,8 +180,7 @@ class _XpProgressPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ResponsiveSummaryLine(
                 children: [
                   Text(
                     'XP Progress',
@@ -190,16 +190,11 @@ class _XpProgressPanel extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Flexible(
-                    child: Text(
-                      '${level.xpIntoLevel} / ${level.xpForNextLevel} XP',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: AppTypography.monoSmall.copyWith(
-                        color: colorScheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                  Text(
+                    '${level.xpIntoLevel} / ${level.xpForNextLevel} XP',
+                    style: AppTypography.monoSmall.copyWith(
+                      color: colorScheme.primary,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

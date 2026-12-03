@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../domain/domain.dart';
 import 'intelligence_visuals.dart';
 
@@ -103,8 +104,7 @@ class ProgressQuestCard extends StatelessWidget {
             ),
           ),
           AppSpacing.vSpaceSm,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          ResponsiveSummaryLine(
             children: [
               Text(
                 '${quest.progress} / ${quest.target}',

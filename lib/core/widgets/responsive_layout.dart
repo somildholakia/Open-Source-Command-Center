@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_spacing.dart';
@@ -243,9 +245,28 @@ class ResponsiveRowColumn extends StatelessWidget {
   }
 }
 
-/// Responsive grid layout that adjusts its column count based on available width.
-///
-/// Designed for stat cards, achievement grids, and developer dashboards.
+/// Keeps a label and its secondary value separated on wide cards, and lets
+/// the second value flow below when both no longer fit on the same line.
+class ResponsiveSummaryLine extends StatelessWidget {
+  const ResponsiveSummaryLine({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: children,
+    ),
+  );
+}
+
+/// A content-sized grid for small groups of summary cards in a page's scroll
+/// view. Rows share their height, but can grow to fit wrapped or scaled text.
 class ResponsiveGrid extends StatelessWidget {
   /// Grid item widgets.
   final List<Widget> children;
@@ -265,14 +286,8 @@ class ResponsiveGrid extends StatelessWidget {
   /// Horizontal and vertical spacing between items.
   final double spacing;
 
-  /// Aspect ratio for grid items (width / height).
+  /// Preferred minimum aspect ratio height for multi-column rows.
   final double childAspectRatio;
-
-  /// Whether the grid shrinks to fit its children.
-  final bool shrinkWrap;
-
-  /// Scroll physics for the grid.
-  final ScrollPhysics? physics;
 
   const ResponsiveGrid({
     super.key,
@@ -283,32 +298,57 @@ class ResponsiveGrid extends StatelessWidget {
     this.desktopColumns = 4,
     this.spacing = AppSpacing.md,
     this.childAspectRatio = 1.0,
-    this.shrinkWrap = true,
-    this.physics = const NeverScrollableScrollPhysics(),
-  });
+  }) : assert(compactColumns > 0 && mobileColumns > 0),
+       assert(tabletColumns > 0 && desktopColumns > 0),
+       assert(childAspectRatio > 0 && spacing >= 0);
 
   @override
   Widget build(BuildContext context) {
     return ResponsiveBuilder(
       builder: (context, screenType, constraints) {
-        final columns = switch (screenType) {
+        final preferredColumns = switch (screenType) {
           DeviceScreenType.compact => compactColumns,
           DeviceScreenType.mobile => mobileColumns,
           DeviceScreenType.tablet => tabletColumns,
           DeviceScreenType.desktop => desktopColumns,
         };
 
-        return GridView.builder(
-          shrinkWrap: shrinkWrap,
-          physics: physics,
-          itemCount: children.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: spacing,
-            mainAxisSpacing: spacing,
-            childAspectRatio: childAspectRatio,
-          ),
-          itemBuilder: (context, index) => children[index],
+        final scaledLabel = MediaQuery.textScalerOf(context).scale(12);
+        // Reserve extra width for legible labels and values as text grows.
+        final minTileWidth = 132 + 3 * math.max(0, scaledLabel - 12);
+        final fittingColumns =
+            ((constraints.maxWidth + spacing) / (minTileWidth + spacing))
+                .floor();
+        final columns = math.min(preferredColumns, math.max(1, fittingColumns));
+        final tileWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        final minTileHeight = columns > 1 ? tileWidth / childAspectRatio : 0.0;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: spacing,
+          children: [
+            for (var start = 0; start < children.length; start += columns)
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: spacing,
+                  children: [
+                    for (var offset = 0; offset < columns; offset++)
+                      Expanded(
+                        child: start + offset < children.length
+                            ? ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  minHeight: minTileHeight,
+                                ),
+                                child: children[start + offset],
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         );
       },
     );

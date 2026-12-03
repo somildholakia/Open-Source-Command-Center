@@ -14,6 +14,7 @@ on:
       - improve/foreground-github-recovery
       - improve/lazy-activity-timeline
       - improve/reduced-motion
+      - improve/responsive-route-acceptance
   pull_request:
     branches:
       - main
@@ -32,6 +33,7 @@ on:
       - improve/manual-github-refresh
       - improve/foreground-github-recovery
       - improve/lazy-activity-timeline
+      - improve/reduced-motion
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

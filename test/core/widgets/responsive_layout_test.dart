@@ -243,7 +243,13 @@ void main() {
 
       expect(find.text('Card 1'), findsOneWidget);
       expect(find.text('Card 4'), findsOneWidget);
-      expect(find.byType(GridView), findsOneWidget);
+      final first = tester.getTopLeft(find.text('Card 1'));
+      final second = tester.getTopLeft(find.text('Card 2'));
+      final third = tester.getTopLeft(find.text('Card 3'));
+      expect(second.dy, first.dy);
+      expect(second.dx, greaterThan(first.dx));
+      expect(third.dy, greaterThan(first.dy));
+      expect(find.byType(Scrollable), findsNothing);
     });
   });
 }

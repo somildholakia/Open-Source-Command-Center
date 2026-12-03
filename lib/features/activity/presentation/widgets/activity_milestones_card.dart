@@ -39,17 +39,13 @@ class ActivityMilestonesCard extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            ResponsiveSummaryLine(
               children: [
-                Expanded(
-                  child: Text(
-                    'MILESTONES',
-                    style: AppTypography.labelSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.7,
-                      ),
-                      letterSpacing: 0.8,
-                    ),
+                Text(
+                  'MILESTONES',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                    letterSpacing: 0.8,
                   ),
                 ),
                 Container(
@@ -73,14 +69,16 @@ class ActivityMilestonesCard extends StatelessWidget {
                         color: AppColors.streakAccent,
                       ),
                       AppSpacing.hSpaceXxs,
-                      Text(
-                        streak.activeToday
-                            ? '${streak.currentStreak}D STREAK • ACTIVE TODAY'
-                            : '${streak.currentStreak}D STREAK',
-                        style: AppTypography.captionSmall.copyWith(
-                          color: AppColors.streakAccent,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 9,
+                      Flexible(
+                        child: Text(
+                          streak.activeToday
+                              ? '${streak.currentStreak}D STREAK • ACTIVE TODAY'
+                              : '${streak.currentStreak}D STREAK',
+                          style: AppTypography.captionSmall.copyWith(
+                            color: AppColors.streakAccent,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 9,
+                          ),
                         ),
                       ),
                     ],
@@ -174,13 +172,14 @@ class _MilestoneTile extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
+          AppSpacing.vSpaceXxs,
           Text(value, style: AppTypography.monoLarge.copyWith(color: color)),
+          AppSpacing.vSpaceXxs,
           Text(
             label,
             style: AppTypography.captionSmall.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -232,7 +231,6 @@ class _NextUnlockRow extends StatelessWidget {
                     color: colorScheme.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
                 AppSpacing.vSpaceXxs,
                 Semantics(

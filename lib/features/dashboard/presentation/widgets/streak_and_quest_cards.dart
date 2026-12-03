@@ -58,8 +58,7 @@ class _StreakCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ResponsiveSummaryLine(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.xs),
@@ -177,8 +176,7 @@ class _DailyQuestCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ResponsiveSummaryLine(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(AppSpacing.xs),

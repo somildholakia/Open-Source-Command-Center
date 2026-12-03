@@ -25,7 +25,10 @@ Open Source Developer Command Center should feel like a friendly, colorful contr
 - Support narrow Android devices from 320 logical pixels without horizontal overflow.
 - Use wrapping layouts for chips/actions and adaptive grids based on available width, not device labels alone.
 - Use safe areas, scrollable content, minimum 48dp touch targets, and text scaling that does not clip.
-- Avoid fixed heights for text-bearing cards. Keep large illustrations decorative and allow them to shrink/hide at narrow widths.
+- Avoid fixed heights for text-bearing cards. The Home and Activity summary
+  tiles share row height but can grow with text, and reduce column count if
+  the available width is too small. Startup keeps its branding decorative in
+  a safe scroll viewport. Allow large illustrations to shrink at narrow widths.
 - Validate compact phone, regular phone, tablet, landscape, and large text scale in widget tests.
 
 ## Performance rules
