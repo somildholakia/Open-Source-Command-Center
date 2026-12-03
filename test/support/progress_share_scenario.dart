@@ -10,6 +10,7 @@ import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_level_card.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
@@ -59,7 +60,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
   );
   final provider = FakeDeveloperProvider(
     connected: true,
-    dataFailure: const NetworkUnavailable(),
+    dataFailure: const RateLimited(),
     contributions: calendar(29),
     profile: const DeveloperProfile(
       id: _username,
@@ -75,6 +76,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
   );
   final shell = find.byType(MainShell);
   final removal = Completer<void>();
+  final allowRefresh = Completer<void>();
 
   Future<void> until(bool Function() ready, String description) async {
     for (var i = 0; i < 60; i++) {
@@ -118,14 +120,55 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('navigation-/progress')));
     await tester.pumpAndSettle();
 
+    final rateLimited = find.text(
+      'GitHub rate limit reached. Try again in a little while. Showing saved progress.',
+    );
+    expect(
+      rateLimited,
+      findsOneWidget,
+      reason: 'Show the actual provider failure',
+    );
     final requestsBeforeRefresh = provider.fetchContributionsCalls;
     final saved = await copyWithCount(4);
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
     final retry = find.text('Retry');
     await tester.ensureVisible(retry);
     await tester.pumpAndSettle();
-    provider.dataFailure = null;
+    provider
+      ..dataFailure = null
+      ..onFetch = (() => allowRefresh.future);
     await tester.tap(retry);
+    final pending = find.text(
+      'Checking GitHub for updates. Showing saved progress.',
+    );
+    await until(
+      () => integration.state.isBusy && pending.evaluate().isNotEmpty,
+      'visible refresh progress without losing saved metrics',
+    );
+    expect(progress.state.intelligence.metrics.totalContributions, 4);
+    expect(find.byType(ProgressLevelCard), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: pending,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(rateLimited, findsNothing);
+    expect(retry, findsNothing);
+    final refreshing = find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton && widget.tooltip == 'Refreshing GitHub data',
+    );
+    expect(tester.widget<IconButton>(refreshing).onPressed, isNull);
+    integration.add(const IntegrationDataRefreshRequested());
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(provider.fetchContributionsCalls, requestsBeforeRefresh + 1);
+    provider.onFetch = null;
+    allowRefresh.complete();
     await until(
       () =>
           progress.state.intelligence.metrics.totalContributions == 29 &&
@@ -144,6 +187,31 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     );
     expect(saved, isNot(contains(_username)));
     expect(synced, isNot(contains(_username)));
+    expect(pending, findsNothing);
+    expect(rateLimited, findsNothing);
+
+    // A fresh Progress screen can also refresh directly. A real network
+    // failure is distinct from the first rate limit and keeps the new data.
+    final toolbarRefresh = find.byWidgetPredicate(
+      (widget) =>
+          widget is IconButton && widget.tooltip == 'Refresh GitHub data',
+    );
+    expect(toolbarRefresh.hitTestable(), findsOneWidget);
+    expect(tester.getSize(toolbarRefresh).height, greaterThanOrEqualTo(48));
+    provider.dataFailure = const NetworkUnavailable();
+    await tester.tap(toolbarRefresh);
+    await until(
+      () => progress.state.isStale && !progress.state.busy,
+      'network failure from the Progress toolbar refresh',
+    );
+    expect(
+      find.text(
+        'No network connection. Check your internet and try again. Showing saved progress.',
+      ),
+      findsOneWidget,
+    );
+    expect(progress.state.intelligence.metrics.totalContributions, 29);
+    expect(provider.fetchContributionsCalls, requestsBeforeRefresh + 2);
 
     provider.onDisconnect = () => removal.future;
     integration.add(const IntegrationDisconnectRequested());
@@ -158,6 +226,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
     expect(tester.takeException(), isNull);
   } finally {
+    if (!allowRefresh.isCompleted) allowRefresh.complete();
     if (!removal.isCompleted) removal.complete();
     await tester.pumpWidget(const SizedBox.shrink());
   }

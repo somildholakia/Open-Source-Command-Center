@@ -175,11 +175,16 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   synthetic provider. It never opens the verification link.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
-- [ ] Tap **Refresh GitHub data** in Home or Activity while online, including
+- [ ] Tap **Refresh GitHub data** in Home, Activity, or Progress while online, including
   when the feed is already current. During sync the action indicates progress
   and is disabled; existing data remains usable. The app shares this refresh
   across its tabs and does not start requests just because you change tabs.
   The action is not available in local preview.
+- [ ] In **Progress**, retry a failed refresh without leaving the screen.
+  Existing metrics stay visible and the live status says that GitHub is
+  being checked; no second request starts while the first is pending.
+  A rate limit is reported differently from a connection error. The installed
+  check uses a saved synthetic snapshot and simulates both failures.
 - [ ] In Profile, distinguish **Connected** from data freshness. An
   incomplete refresh should not look live or stay stuck in progress. Check
   **No complete sync yet** on a first failure and **Last complete sync**
