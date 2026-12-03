@@ -20,6 +20,7 @@ on:
       - improve/ready-first-startup
       - improve/calendar-daily-counts
       - improve/scoped-contribution-history
+      - improve/installed-android-landscape
   pull_request:
     branches:
       - main
@@ -44,6 +45,7 @@ on:
       - improve/installed-android-tablet
       - improve/ready-first-startup
       - improve/calendar-daily-counts
+      - improve/scoped-contribution-history
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -147,6 +149,7 @@ jobs:
             fontPercent: 100
             transitionScale: '0'
             reducedMotion: 'true'
+            verifyRotation: 'true'
           - checkName: Installed Android tablet airplane-mode preview
             display: 1200x1650
             density: 240
@@ -155,6 +158,7 @@ jobs:
             fontPercent: 130
             transitionScale: '1'
             reducedMotion: 'false'
+            verifyRotation: 'false'
     env:
       OSCC_ANDROID_DISPLAY: ${{ matrix.display }}
       OSCC_ANDROID_DENSITY: ${{ matrix.density }}
@@ -163,6 +167,7 @@ jobs:
       OSCC_ANDROID_FONT_PERCENT: ${{ matrix.fontPercent }}
       OSCC_ANDROID_TRANSITION_SCALE: ${{ matrix.transitionScale }}
       OSCC_ANDROID_REDUCED_MOTION: ${{ matrix.reducedMotion }}
+      OSCC_ANDROID_VERIFY_ROTATION: ${{ matrix.verifyRotation }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -253,7 +258,9 @@ jobs:
             --dart-define="OSCC_EXPECT_REDUCED_MOTION=$OSCC_ANDROID_REDUCED_MOTION" \
             --dart-define="OSCC_EXPECT_VIEWPORT_WIDTH=$OSCC_ANDROID_WIDTH_DP" \
             --dart-define="OSCC_EXPECT_FONT_PERCENT=$OSCC_ANDROID_FONT_PERCENT" \
-            integration_test/preview_smoke_test.dart
+            --dart-define="OSCC_VERIFY_NATIVE_ROTATION=$OSCC_ANDROID_VERIFY_ROTATION" \
+            integration_test/preview_smoke_test.dart \
+            | bash tool/drive_android_rotation.sh emulator-5554 "$OSCC_ANDROID_VERIFY_ROTATION" "$OSCC_ANDROID_DISPLAY"
 
           # Read the actual integration APK installed on this test emulator.
           # This is separate from the artifact APK and not a physical-device test.

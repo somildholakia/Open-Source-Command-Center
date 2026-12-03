@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
+import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
 import '../test/support/activity_contrast_test_helpers.dart';
@@ -16,6 +18,40 @@ import '../test/support/offline_account_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
 const _expectedFontPercent = int.fromEnvironment('OSCC_EXPECT_FONT_PERCENT');
+const _verifyNativeRotation = bool.fromEnvironment(
+  'OSCC_VERIFY_NATIVE_ROTATION',
+);
+
+// The CI stream driver sees these fixed markers and changes the disposable
+// emulator through ADB. Flutter never overrides its test viewport here.
+Future<void> _waitForNativeRotation(
+  WidgetTester tester, {
+  required String request,
+  required Orientation orientation,
+  required num width,
+}) async {
+  final shell = find.byType(MainShell);
+  debugPrint('OSCC rotation request: $request');
+  for (var i = 0; i < 120; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (shell.evaluate().isEmpty) continue;
+    final screen = MediaQuery.of(tester.element(shell));
+    if (screen.orientation == orientation &&
+        (screen.size.width - width).abs() <= 2) {
+      await tester.pumpAndSettle();
+      final settled = MediaQuery.of(tester.element(shell));
+      expect(settled.orientation, orientation);
+      expect(settled.size.width, closeTo(width, 2));
+      debugPrint(
+        'OSCC confirmed native $request: '
+        '${settled.size.width.toStringAsFixed(2)} × '
+        '${settled.size.height.toStringAsFixed(2)} dp.',
+      );
+      return;
+    }
+  }
+  fail('Android did not reach $request at ${width}dp.');
+}
 
 void _expectNativeViewport(WidgetTester tester, Finder target) {
   final context = tester.element(target);
@@ -214,6 +250,85 @@ void main() {
           'Open Source Developer Command Center | version $expectedVersion | Git $expectedRevision',
         );
         expect(find.text('Build fingerprint copied.'), findsOneWidget);
+      }
+
+      if (_verifyNativeRotation) {
+        const railPaths = <String, String>{
+          '/': 'Home',
+          '/activity': 'Activity',
+          '/contributions': 'Contributions',
+          '/progress': 'Progress',
+          '/profile': 'Profile',
+        };
+        void checkTabs(String selected, {required bool rail}) {
+          final home = tester.getRect(tab('/'));
+          final activity = tester.getRect(tab('/activity'));
+          if (rail) {
+            expect(activity.left, closeTo(home.left, 1));
+            expect(activity.top, greaterThan(home.top));
+          } else {
+            expect(activity.top, closeTo(home.top, 1));
+            expect(activity.left, greaterThan(home.left));
+          }
+          for (final MapEntry(key: path, value: label) in railPaths.entries) {
+            final target = tab(path);
+            final data = tester.getSemantics(target).getSemanticsData();
+            expect(data.role, SemanticsRole.tab);
+            expect(data.label, label);
+            expect(data.hasAction(SemanticsAction.tap), isTrue);
+            expect(
+              data.flagsCollection.isSelected,
+              selected == path ? Tristate.isTrue : Tristate.isFalse,
+            );
+            expect(target.hitTestable(), findsOneWidget);
+            expect(
+              tester.getSize(target).shortestSide,
+              greaterThanOrEqualTo(48),
+            );
+          }
+        }
+
+        await _waitForNativeRotation(
+          tester,
+          request: 'standard-portrait',
+          orientation: Orientation.portrait,
+          width: 880 / 2.25,
+        );
+        expect(find.byType(SettingsPage), findsOneWidget);
+        checkTabs('/profile', rail: false);
+        await _waitForNativeRotation(
+          tester,
+          request: 'standard-landscape',
+          orientation: Orientation.landscape,
+          width: 1920 / 2.25,
+        );
+        expect(find.byType(SettingsPage), findsOneWidget);
+        expect(await ThemePreference.getThemeMode(), ThemeMode.dark);
+        checkTabs('/profile', rail: true);
+
+        await tester.tap(tab('/activity'));
+        await tester.pumpAndSettle();
+        checkTabs('/activity', rail: true);
+        await revealActivityText(tester, 'End of sample feed');
+        await _waitForNativeRotation(
+          tester,
+          request: 'return-portrait',
+          orientation: Orientation.portrait,
+          width: 880 / 2.25,
+        );
+        expect(find.byType(ActivityPage), findsOneWidget);
+        checkTabs('/activity', rail: false);
+        // The landscape journey ended at the lazy feed footer; its heading
+        // need not still be mounted when the handset returns to portrait.
+        await revealActivityText(tester, 'Sample feed');
+        expect(find.text('Sample feed').hitTestable(), findsOneWidget);
+        await _waitForNativeRotation(
+          tester,
+          request: 'restore-compact',
+          orientation: Orientation.portrait,
+          width: _expectedWidth,
+        );
+        checkTabs('/activity', rail: false);
       }
 
       await tester.tap(tab('/profile'));

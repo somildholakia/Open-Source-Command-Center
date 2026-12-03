@@ -173,10 +173,15 @@ Profile and Settings with synthetic saved provider data, a failing network
 adapter, and Light and Dark themes. It reflows the same app across 390 × 844
 dp (phone), 844 × 390 dp (landscape), and 800 × 1100 dp (tablet) at 130% text.
 In Dark mode it also verifies startup, Home telemetry and Activity milestones
-on 320 × 568 and 640 × 304 dp viewports at 200% text. Installed Android also
-exercises the 320 dp phone and 800 dp tablet in portrait. These automated
-checks do not replace hands-on hardware, orientation, text-scaling, or
-TalkBack acceptance.
+on 320 × 568 and 640 × 304 dp viewports at 200% text. A routed widget regression
+rotates a saved Activity feed and verifies its search and selection survive,
+with no provider request. Installed Android exercises the 320 dp phone and
+800 dp tablet, and temporarily rotates a standard-phone viewport while Settings
+or Activity remains open. The device reports its native portrait, landscape and
+return-to-portrait metrics. The test checks the selected tab, reachable 48 dp
+controls and their semantics as navigation switches to the rail and back, then
+restores compact portrait for the stored-account journey. These emulator checks
+do not replace physical-device orientation, text scaling, or TalkBack acceptance.
 
 - [ ] Check a compact viewport around 320 logical pixels for horizontal overflow.
 - [ ] Check a regular phone viewport and rotate to landscape.
