@@ -104,6 +104,15 @@ device serials and unredacted screenshots in any shared report.
   The app should follow both changes without changing its saved selection.
 - [ ] Sign out and confirm the app returns to the login flow.
 
+## Hosted Android dependency failures
+
+If Maven Central rate-limits a Gradle dependency download with HTTP 429
+before Flutter builds or installs the APK, the hosted build and emulator jobs
+wait 45 seconds and try the same command once. Other errors and failures after
+APK creation or test start are not retried. If the retry fails, the check
+remains failed; inspect the reported cause instead of treating an incomplete
+run as verified.
+
 ## Automated installed preview smoke
 
 The read-only hosted Flutter quality workflow installs a debug integration APK

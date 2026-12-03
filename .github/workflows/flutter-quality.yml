@@ -25,6 +25,7 @@ on:
       - improve/readable-heatmap-key
       - improve/system-theme-acceptance
       - improve/password-reset-feedback
+      - improve/android-ci-maven-backoff
   pull_request:
     branches:
       - main
@@ -54,6 +55,7 @@ on:
       - improve/lazy-repository-explorer
       - improve/readable-heatmap-key
       - improve/system-theme-acceptance
+      - improve/password-reset-feedback
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -120,7 +122,7 @@ jobs:
           set -euo pipefail
           source tool/review_build_info.sh
           oscc_prepare_review_build "$GITHUB_SHA"
-          flutter build apk --debug --no-pub \
+          bash tool/retry_android_maven.sh flutter build apk --debug --no-pub \
             --build-name="$oscc_build_name" --build-number="$oscc_build_number" \
             "${oscc_review_defines[@]}"
           apk_dir=build/app/outputs/flutter-apk
@@ -259,7 +261,7 @@ jobs:
           test "$(adb -s emulator-5554 shell settings get global wifi_on | tr -d '\r')" = 0
           # Keep the APK installed until the read-only QA check below; the
           # disposable emulator is still stopped by the EXIT trap.
-          flutter test --no-pub --no-uninstall -d emulator-5554 --reporter expanded \
+          bash tool/retry_android_maven.sh flutter test --no-pub --no-uninstall -d emulator-5554 --reporter expanded \
             "${oscc_review_defines[@]}" \
             --dart-define="OSCC_EXPECTED_REVIEW_REVISION=$GITHUB_SHA" \
             --dart-define="OSCC_EXPECTED_REVIEW_VERSION=$oscc_version" \
