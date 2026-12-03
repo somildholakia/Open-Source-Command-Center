@@ -110,7 +110,7 @@ class _SplashPageState extends State<SplashPage>
       },
       child: Scaffold(
         backgroundColor: colorScheme.surface,
-        body: Center(
+        body: _ScrollableSplash(
           child: AnimatedBuilder(
             animation: _controller,
             builder: (context, child) {
@@ -168,29 +168,36 @@ class _SplashPageState extends State<SplashPage>
                       // App title with gradient. The gradient is re-applied
                       // after ShaderMask so the title stays readable when the
                       // system forces a light/dark swap underneath it.
-                      ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: AppColors.gradientPremium,
-                        ).createShader(bounds),
-                        child: Text(
-                          'COMMAND',
-                          style: AppTypography.displayMedium.copyWith(
-                            color: AppColors.textPrimary,
-                            letterSpacing: 6,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: AppColors.gradientPremium,
+                          ).createShader(bounds),
+                          child: Text(
+                            'COMMAND',
+                            style: AppTypography.displayMedium.copyWith(
+                              color: AppColors.textPrimary,
+                              letterSpacing: 6,
+                            ),
                           ),
                         ),
                       ),
-                      Text(
-                        'CENTER',
-                        style: AppTypography.headingLarge.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                          letterSpacing: 10,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'CENTER',
+                          style: AppTypography.headingLarge.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                            letterSpacing: 10,
+                          ),
                         ),
                       ),
                       AppSpacing.vSpaceLg,
                       // Tagline
                       Text(
                         'Your open source journey starts here',
+                        textAlign: TextAlign.center,
                         style: AppTypography.bodyMedium.copyWith(
                           color: colorScheme.onSurfaceVariant.withValues(
                             alpha: 0.6,
@@ -201,6 +208,7 @@ class _SplashPageState extends State<SplashPage>
                       if (_reduceMotion == true)
                         Text(
                           'Checking your session…',
+                          textAlign: TextAlign.center,
                           style: AppTypography.bodyMedium.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -226,6 +234,31 @@ class _SplashPageState extends State<SplashPage>
                 ),
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keep the artwork centered when it fits; use a safe vertical viewport when
+/// large text or a short landscape window needs more height.
+class _ScrollableSplash extends StatelessWidget {
+  const _ScrollableSplash({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Center(child: child),
+            ),
           ),
         ),
       ),

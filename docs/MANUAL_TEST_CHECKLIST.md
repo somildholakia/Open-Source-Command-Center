@@ -158,9 +158,14 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
 ## Layout and accessibility
 
-The automated suite includes a compact-width dashboard smoke test at 320 logical
-pixels. This does not replace manual checks of every screen, theme, orientation,
-and text scale on an emulator or device.
+The real-App widget suite runs Home, Activity, Contributions, Progress,
+Profile and Settings with synthetic saved provider data, a failing network
+adapter, and Light and Dark themes. It reflows the same app across 390 × 844
+dp (phone), 844 × 390 dp (landscape), and 800 × 1100 dp (tablet) at 130% text.
+In Dark mode it also verifies startup, Home telemetry and Activity milestones
+on 320 × 568 and 640 × 304 dp viewports at 200% text. The installed Android
+smoke remains at 320 dp. These automated checks do not replace hands-on
+hardware, orientation, text-scaling, or TalkBack acceptance.
 
 - [ ] Check a compact viewport around 320 logical pixels for horizontal overflow.
 - [ ] Check a regular phone viewport and rotate to landscape.

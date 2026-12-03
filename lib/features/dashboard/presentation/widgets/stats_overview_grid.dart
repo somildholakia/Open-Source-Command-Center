@@ -45,20 +45,15 @@ class StatsOverviewGrid extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ResponsiveSummaryLine(
               children: [
-                Expanded(
-                  child: Text(
-                    'TELEMETRY SNAPSHOT',
-                    style: AppTypography.labelLarge.copyWith(
-                      color: colorScheme.onSurface,
-                      letterSpacing: 0.5,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                Text(
+                  'TELEMETRY SNAPSHOT',
+                  style: AppTypography.labelLarge.copyWith(
+                    color: colorScheme.onSurface,
+                    letterSpacing: 0.5,
                   ),
                 ),
-                AppSpacing.hSpaceXs,
                 Text(
                   caption,
                   style: AppTypography.captionSmall.copyWith(
@@ -196,13 +191,16 @@ class _StatCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                value,
-                style: AppTypography.statsValue.copyWith(
-                  fontSize: 22,
-                  color: colorScheme.onSurface,
+              Flexible(
+                child: Text(
+                  value,
+                  style: AppTypography.statsValue.copyWith(
+                    fontSize: 22,
+                    color: colorScheme.onSurface,
+                  ),
                 ),
               ),
+              AppSpacing.hSpaceXs,
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
@@ -217,13 +215,13 @@ class _StatCard extends StatelessWidget {
               ),
             ],
           ),
+          AppSpacing.vSpaceXs,
           Text(
             label,
             style: AppTypography.captionMedium.copyWith(
               color: colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
