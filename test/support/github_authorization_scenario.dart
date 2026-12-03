@@ -3,7 +3,6 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
@@ -11,6 +10,7 @@ import 'package:opensource_command_center/features/auth/data/models/user_model.d
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 
+import 'clipboard_test_helpers.dart';
 import 'fake_developer_provider.dart';
 import 'text_contrast_test_helpers.dart';
 
@@ -26,7 +26,11 @@ class _FixtureAuth extends AuthService {
 /// Exercises the actual Profile route with a synthetic authorization prompt.
 /// The verification link is never opened, and no real token or device code exists.
 Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
-  final provider = FakeDeveloperProvider();
+  final provider = FakeDeveloperProvider(
+    connectFailure: const AuthenticationFailed(detail: 'cancelled'),
+  );
+  // Resolve the test gate normally. The provider throws in the app's own
+  // async zone, rather than sending an error from the live test's zone.
   final authorization = Completer<void>();
   provider.onConnect = () => authorization.future;
   final semantics = tester.ensureSemantics();
@@ -89,8 +93,8 @@ Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
     await checkAction(copy, 'Copy device code');
     await tester.tap(copy);
     await tester.pumpAndSettle();
-    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, 'ABCD-1234');
     expect(find.text('GitHub device code copied'), findsOneWidget);
+    await expectClipboardText(tester, 'ABCD-1234');
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     await checkAction(open, 'Open GitHub');
@@ -98,9 +102,14 @@ Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
     await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(provider.cancelAuthorizationCalls, 1);
-    authorization.completeError(
-      const AuthenticationFailed(detail: 'cancelled'),
-    );
+    authorization.complete();
+    for (
+      var attempt = 0;
+      attempt < 30 && card.evaluate().isNotEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.pumpAndSettle();
 
     expect(connect, findsOneWidget);
