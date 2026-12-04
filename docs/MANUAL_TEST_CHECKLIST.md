@@ -111,7 +111,12 @@ device serials and unredacted screenshots in any shared report.
   offline preview controls and checks that Settings still shows Light
   after a full stop and restart in a new Android process. It does not
   certify the painted palette after restart or the physical-device check.
-- [ ] Sign out and confirm the app returns to the login flow.
+- [ ] From Profile or Settings, sign out. **Signing out…** stays visible
+  with the current account while the request runs, and rapid taps start only
+  one request. A failure keeps the session and offers **Retry sign-out**.
+  On success, Login opens even if you switch tabs. Both Android emulator
+  profiles exercise these transitions with a synthetic auth adapter. Live
+  Firebase sign-out still needs a configured-device check.
 
 ## Hosted Android dependency failures
 

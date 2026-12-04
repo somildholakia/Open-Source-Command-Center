@@ -26,23 +26,32 @@ class AuthUnauthenticated extends AuthState {
   const AuthUnauthenticated();
 }
 
-/// User is authenticated with their profile data.
-class AuthAuthenticated extends AuthState {
+/// The current session still has an account, including during sign-out.
+abstract class AuthSessionState extends AuthState {
   final UserModel user;
 
-  const AuthAuthenticated({required this.user});
+  const AuthSessionState({required this.user});
 
   @override
   List<Object?> get props => [user];
 }
 
+/// User is authenticated with their profile data.
+class AuthAuthenticated extends AuthSessionState {
+  const AuthAuthenticated({required super.user});
+}
+
+/// The auth service has not yet confirmed the user requested sign-out.
+class AuthSigningOut extends AuthSessionState {
+  const AuthSigningOut({required super.user});
+}
+
 /// A sign-out attempt failed while the Firebase session remains active.
 /// Keeps the authenticated screen available so the user can retry.
-class AuthSignOutFailed extends AuthState {
-  final UserModel user;
+class AuthSignOutFailed extends AuthSessionState {
   final String message;
 
-  const AuthSignOutFailed({required this.user, required this.message});
+  const AuthSignOutFailed({required super.user, required this.message});
 
   @override
   List<Object?> get props => [user, message];

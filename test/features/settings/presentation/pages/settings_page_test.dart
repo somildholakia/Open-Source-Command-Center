@@ -18,8 +18,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class MockAuthService extends Mock implements AuthService {}
 
-/// Pumps [SettingsPage] inside a real [GoRouter] so sign-out navigation
-/// (`context.go('/login')`) resolves exactly like it does in the app.
+/// Pumps the Settings surface; app-wide sign-out routing is tested using
+/// the real App in app_sign_out_test.dart.
 GoRouter _testRouter(AuthBloc bloc) => GoRouter(
   initialLocation: '/settings',
   routes: [
@@ -189,10 +189,8 @@ void main() {
     });
   });
 
-  group('SettingsPage navigation & sign out', () {
-    testWidgets('sign out calls service and navigates to login', (
-      tester,
-    ) async {
+  group('SettingsPage sign out', () {
+    testWidgets('sign out calls the auth service', (tester) async {
       final bloc = authenticatedBloc(
         const UserModel(uid: 'u5', email: 'dev@example.com'),
       );
@@ -206,7 +204,7 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => mockAuthService.signOut()).called(1);
-      expect(find.text('Login'), findsOneWidget);
+      expect(bloc.state, isA<AuthUnauthenticated>());
 
       bloc.close();
     });
@@ -226,8 +224,8 @@ void main() {
       await tester.tap(find.text('Sign Out'));
       await tester.pumpAndSettle();
 
-      // Navigated to the login route (auth flow re-entry point)
-      expect(find.text('Login'), findsOneWidget);
+      expect(find.text('No Settings'), findsOneWidget);
+      expect(find.text('Sign Out'), findsNothing);
 
       bloc.close();
     });

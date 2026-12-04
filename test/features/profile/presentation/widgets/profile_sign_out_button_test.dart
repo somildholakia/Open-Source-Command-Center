@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:opensource_command_center/core/theme/app_theme.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/profile/presentation/widgets/profile_sign_out_button.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
@@ -17,7 +18,10 @@ void main() {
       final mockAuthService = MockAuthService();
       when(() => mockAuthService.signOut()).thenAnswer((_) async {});
 
-      final authBloc = AuthBloc(authService: mockAuthService);
+      when(() => mockAuthService.currentUser)
+          .thenReturn(const UserModel(uid: 'fixture'));
+      final authBloc = AuthBloc(authService: mockAuthService)
+        ..add(const AuthCheckRequested());
 
       await tester.pumpWidget(
         MaterialApp(

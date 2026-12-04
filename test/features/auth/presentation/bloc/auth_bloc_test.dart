@@ -384,25 +384,34 @@ void main() {
     });
 
     group('AuthSignOutRequested', () {
-      test('emits [AuthLoading, AuthUnauthenticated] on sign out', () async {
+      test('keeps the session until sign-out returns', () async {
+        when(() => mockAuthService.currentUser).thenReturn(testUser);
         when(() => mockAuthService.signOut()).thenAnswer((_) async {});
+        authBloc.add(const AuthCheckRequested());
+        await pumpEventQueue();
 
-        expectLater(
+        final expectation = expectLater(
           authBloc.stream,
-          emitsInOrder([const AuthLoading(), const AuthUnauthenticated()]),
+          emitsInOrder([
+            AuthSigningOut(user: testUser),
+            const AuthUnauthenticated(),
+          ]),
         );
 
         authBloc.add(const AuthSignOutRequested());
+        await expectation;
       });
 
       test('preserves the authenticated user when sign out fails', () async {
         when(() => mockAuthService.currentUser).thenReturn(testUser);
         when(() => mockAuthService.signOut()).thenThrow(Exception('offline'));
+        authBloc.add(const AuthCheckRequested());
+        await pumpEventQueue();
 
-        expectLater(
+        final expectation = expectLater(
           authBloc.stream,
           emitsInOrder([
-            const AuthLoading(),
+            AuthSigningOut(user: testUser),
             isA<AuthSignOutFailed>()
                 .having((state) => state.user, 'user', testUser)
                 .having(
@@ -414,6 +423,7 @@ void main() {
         );
 
         authBloc.add(const AuthSignOutRequested());
+        await expectation;
       });
     });
 

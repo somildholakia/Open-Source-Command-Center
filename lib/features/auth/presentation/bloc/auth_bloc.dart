@@ -34,6 +34,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthCheckRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state is AuthSigningOut) return;
     emit(const AuthLoading());
 
     final user = _authService.currentUser;
@@ -52,6 +53,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthDemoSessionRequested event,
     Emitter<AuthState> emit,
   ) {
+    if (state is AuthSigningOut) return;
     if (!kDebugMode || FirebaseService.instance.isInitialized) {
       emit(
         const AuthError(
@@ -78,6 +80,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state is AuthSigningOut) return;
     // 1. Client-side validations
     if (event.email.isEmpty || event.password.isEmpty) {
       emit(
@@ -135,6 +138,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSignUpRequested event,
     Emitter<AuthState> emit,
   ) async {
+    if (state is AuthSigningOut) return;
     // 1. Client-side validations
     if (event.email.isEmpty || !EmailValidator.isValid(event.email)) {
       emit(
@@ -193,33 +197,26 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSignOutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    final previousUser = _authService.currentUser;
-    emit(const AuthLoading());
+    final session = state;
+    if (session is! AuthSessionState || session is AuthSigningOut) return;
 
+    final pending = AuthSigningOut(user: session.user);
+    emit(pending);
+    String? failureMessage;
     try {
       await _authService.signOut();
-      emit(const AuthUnauthenticated());
     } on AuthFailure catch (failure) {
-      final user = _authService.currentUser ?? previousUser;
-      if (user == null) {
-        emit(const AuthUnauthenticated());
-      } else {
-        emit(AuthSignOutFailed(user: user, message: failure.message));
-      }
+      failureMessage = failure.message;
     } catch (_) {
-      // Keep the authenticated screen and its actions available for retry.
-      final user = _authService.currentUser ?? previousUser;
-      if (user == null) {
-        emit(const AuthUnauthenticated());
-      } else {
-        emit(
-          AuthSignOutFailed(
-            user: user,
-            message: 'Could not sign out. Please try again.',
-          ),
-        );
-      }
+      failureMessage = 'Could not sign out. Please try again.';
     }
+    if (emit.isDone || !identical(state, pending)) return;
+
+    emit(
+      failureMessage == null
+          ? const AuthUnauthenticated()
+          : AuthSignOutFailed(user: session.user, message: failureMessage),
+    );
   }
 
   /// Handle password reset request.
@@ -229,8 +226,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     if (_passwordResetInFlight ||
         state is AuthLoading ||
-        state is AuthAuthenticated ||
-        state is AuthSignOutFailed) {
+        state is AuthSessionState) {
       return;
     }
 

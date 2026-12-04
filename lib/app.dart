@@ -50,6 +50,7 @@ class App extends StatefulWidget {
 
 class _AppState extends State<App> {
   late final GoRouter _router;
+  final _authMessenger = GlobalKey<ScaffoldMessengerState>();
   String? _lastConnectedAccountId;
   bool _demoSessionActive = false;
 
@@ -89,7 +90,9 @@ class _AppState extends State<App> {
         listenWhen: (previous, current) =>
             (current is AuthAuthenticated && previous is! AuthAuthenticated) ||
             (current is AuthUnauthenticated &&
-                previous is! AuthUnauthenticated),
+                previous is! AuthUnauthenticated) ||
+            (current is AuthSigningOut && previous is! AuthSigningOut) ||
+            current is AuthSignOutFailed,
         listener: (context, state) {
           final integration = context.read<IntegrationBloc>();
           if (state is AuthAuthenticated) {
@@ -104,6 +107,33 @@ class _AppState extends State<App> {
               _demoSessionActive = false;
               integration.add(const IntegrationStarted());
             }
+          } else if (state is AuthSigningOut) {
+            _authMessenger.currentState?.hideCurrentSnackBar();
+          } else if (state is AuthSignOutFailed) {
+            final messenger = _authMessenger.currentState;
+            if (messenger != null) {
+              final auth = context.read<AuthBloc>();
+              final colors = Theme.of(messenger.context).colorScheme;
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    state.message,
+                    style: TextStyle(color: colors.onError),
+                  ),
+                  backgroundColor: colors.error,
+                  behavior: SnackBarBehavior.floating,
+                  action: SnackBarAction(
+                    label: 'Retry sign-out',
+                    textColor: colors.onError,
+                    onPressed: () {
+                      if (!auth.isClosed && identical(auth.state, state)) {
+                        auth.add(const AuthSignOutRequested());
+                      }
+                    },
+                  ),
+                ),
+              );
+            }
           } else if (state is AuthUnauthenticated) {
             if (_demoSessionActive || !FirebaseService.instance.isInitialized) {
               // A local preview or unavailable Firebase setup has no Firebase
@@ -114,6 +144,13 @@ class _AppState extends State<App> {
               _demoSessionActive = false;
             } else {
               integration.add(const IntegrationResetRequested());
+            }
+            final path = _router.routeInformationProvider.value.uri.path;
+            if (path != AppRouter.splash &&
+                path != AppRouter.login &&
+                path != AppRouter.signup) {
+              // The user may have changed tabs while sign-out was pending.
+              _router.go(AppRouter.login);
             }
           }
         },
@@ -157,6 +194,7 @@ class _AppState extends State<App> {
                   darkTheme: AppTheme.darkTheme,
                   themeMode: themeMode,
                   routerConfig: _router,
+                  scaffoldMessengerKey: _authMessenger,
                   builder: (context, child) =>
                       _ThemeSyncWidget(child: child ?? const SizedBox.shrink()),
                 );
