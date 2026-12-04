@@ -19,6 +19,8 @@ void main() {
       language: i == 10 ? 'Dart' : 'Rust',
       description: i == 10 ? 'Mobile archive' : '',
       stars: i == 5 ? 99 : null,
+      isPrivate: i.isOdd,
+      isFork: i % 3 == 0,
     ),
   );
 
@@ -178,6 +180,49 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'combines filters at 200% without persisting them and rejects a replaced explorer',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(app(repos));
+      await tap(tester, 'Explore 12 loaded repositories');
+      await tap(tester, 'A–Z');
+      await tap(tester, 'Filter repositories');
+      await tap(tester, 'Private only');
+      await tap(tester, 'Forks only');
+      await tap(tester, 'Apply filters');
+      expect(find.text('2 of 12 loaded repositories'), findsOneWidget);
+      expect(find.text('Filters: Private only, Forks only'), findsOneWidget);
+
+      await tap(tester, 'Filter repositories');
+      final selected = find.widgetWithText(ChoiceChip, 'Private only');
+      expect(tester.widget<ChoiceChip>(selected).selected, isTrue);
+      await tap(tester, 'Public only');
+      await tap(tester, 'Cancel');
+      expect(find.text('Filters: Private only, Forks only'), findsOneWidget);
+
+      await tap(tester, 'Filter repositories');
+      await tap(tester, 'Public only');
+      await tester.pumpWidget(app(repos, 'replacement-account'));
+      // The old dialog may remain over the same route, but its result cannot
+      // select filters on the newly mounted explorer.
+      await tap(tester, 'Apply filters');
+      await tap(tester, 'Explore 12 loaded repositories');
+      expect(find.text('12 of 12 loaded repositories'), findsOneWidget);
+      expect(find.textContaining('Filters:'), findsNothing);
+      expect(tester.takeException(), isNull);
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.reload();
+      expect(preferences.getKeys(), {'repository_explorer_sort_v1'});
+      expect(preferences.getString('repository_explorer_sort_v1'), 'name');
+    },
+  );
 
   testWidgets('does not offer a redundant expanded view for small lists', (
     tester,

@@ -278,6 +278,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   after an offline relaunch: the selected sort should remain, search should
   be empty, and results must still cover only the loaded page. Only the
   device's sort preference is saved, never its query or account identifiers.
+  Combine **Filter repositories** (visibility and repository type) with search
+  and sort; inspect the counts and active selections. **Clear repository
+  filters** keeps search and sort, while canceling does not apply draft changes.
+  Closing the explorer or changing account clears search and filters. Only the
+  loaded page is narrowed; filters do not change GitHub visibility or fetch.
   From an expanded result, choose **View activity** on a repository without
   an open-work count. Only that repository's already loaded events appear.
   Back returns to the same expanded search and sort; this drill-down does not
