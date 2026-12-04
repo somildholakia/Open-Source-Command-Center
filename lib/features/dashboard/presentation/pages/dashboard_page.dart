@@ -25,8 +25,8 @@ import '../widgets/streak_and_quest_cards.dart';
 ///
 /// Phase 2: connection hero, telemetry snapshot, and repositories consume
 /// normalized GitHub data through [IntegrationBloc] (real data when connected;
-/// clearly-labeled placeholders otherwise). Streak/quest cards remain
-/// presentation-only until the gamification phase.
+/// clearly-labeled placeholders otherwise). Quest details use the active
+/// account’s locally evaluated Progress state.
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 

@@ -1,0 +1,200 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_lifecycle_cycle.dart';
+import 'fake_developer_provider.dart';
+
+class _QuestAuth extends AuthService {
+  @override
+  UserModel get currentUser =>
+      const UserModel(uid: 'home-quest-fixture', displayName: 'Quest fixture');
+}
+
+/// Exercises Home's real, scoped quest workflow, with local Android storage
+/// and a synthetic GitHub transport. Details and date changes are read-only.
+Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  const username = 'fixture-quest';
+  const account = 'github:$username';
+  final today = DateTime(2026, 11, 29, 19);
+  final tomorrow = DateTime(2026, 11, 30, 10);
+  var clock = today;
+  final cache = LocalSnapshotStore(prefs);
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ),
+  );
+  await cache.write(
+    accountId: account,
+    namespace: 'contributions',
+    payload: ProviderSnapshotCodec.encodeContributions(
+      ContributionSummary(
+        dailyCounts: {
+          contributionDateKey(today): 1,
+          contributionDateKey(tomorrow): 9,
+        },
+        fetchedAt: today,
+      ),
+    ),
+    schemaVersion: 1,
+  );
+  final provider = FakeDeveloperProvider(
+    connected: true,
+    dataFailure: const RateLimited(),
+    profile: const DeveloperProfile(
+      id: username,
+      username: username,
+      displayName: '',
+      avatarUrl: '',
+      profileUrl: '',
+    ),
+  );
+  List<int> requests() => [
+    provider.fetchProfileCalls,
+    provider.fetchRepositoriesCalls,
+    provider.fetchActivityCalls,
+    provider.fetchContributionsCalls,
+  ];
+  final card = find.byKey(const ValueKey('home-daily-quest'));
+  Finder inCard(String title) =>
+      find.descendant(of: card, matching: find.text(title));
+  Future<void> awaitCard(String wording) async {
+    for (var attempt = 0; attempt < 60; attempt++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (inCard(wording).evaluate().isNotEmpty) return;
+    }
+    fail('Home Daily Quest did not show: $wording');
+  }
+
+  Future<void> tapVisible(Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  try {
+    await tester.pumpWidget(
+      App(
+        authService: _QuestAuth(),
+        developerProvider: provider,
+        progressionClock: () => clock,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Only the calendar is available. A missing feed is not evidence that
+    // either type of activity has a zero count.
+    await awaitCard('More quests need activity data.');
+    expect(
+      inCard('Based on your saved contribution calendar.'),
+      findsOneWidget,
+    );
+    expect(find.text('DAILY QUEST #1'), findsNothing);
+    final before = requests();
+    await tapVisible(inCard('Today’s quest details'));
+    expect(inCard('Make 1 contribution today.'), findsOneWidget);
+    expect(inCard('Push 1 commit today.'), findsOneWidget);
+    expect(inCard('Leave 1 pull request review today.'), findsOneWidget);
+    expect(inCard('Waiting for a public activity snapshot.'), findsNWidgets(2));
+    expect(requests(), before);
+
+    // With no new request, a genuine foreground return shifts the quest
+    // window, even while the list is expanded.
+    clock = tomorrow;
+    await simulateForegroundReturn(tester);
+    await tester.pumpAndSettle();
+    await awaitCard('Quest progress hasn’t loaded for today.');
+    expect(inCard('More quests need activity data.'), findsNothing);
+    expect(inCard('Make 1 contribution today.'), findsOneWidget);
+    expect(requests(), before);
+
+    final refresh = find.byTooltip('Refresh GitHub data');
+    provider
+      ..dataFailure = null
+      ..contributions = ContributionSummary(
+        dailyCounts: {contributionDateKey(tomorrow): 1},
+        fetchedAt: tomorrow,
+      )
+      ..activities = [
+        DeveloperActivity(
+          id: 'undated-review',
+          type: DeveloperActivityType.pullRequestReviewed,
+          repository: '$username/sample',
+          title: 'Undated synthetic review',
+          timestamp: tomorrow.subtract(const Duration(hours: 1)),
+          timestampReported: false,
+        ),
+        DeveloperActivity(
+          id: 'future-push',
+          type: DeveloperActivityType.commitPushed,
+          commitCount: 1,
+          repository: '$username/sample',
+          title: 'Future synthetic push',
+          timestamp: tomorrow.add(const Duration(hours: 1)),
+        ),
+      ];
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    await awaitCard('Daily Commit');
+    expect(inCard('Daily Commit'), findsNWidgets(2));
+    expect(inCard('Completed'), findsOneWidget);
+    expect(inCard('Based on your loaded public activity.'), findsOneWidget);
+    expect(inCard('Waiting for a public activity snapshot.'), findsNothing);
+    expect(requests(), [for (final count in before) count + 1]);
+
+    provider.activities = [
+      DeveloperActivity(
+        id: 'fixture-push',
+        type: DeveloperActivityType.commitPushed,
+        commitCount: 1,
+        repository: '$username/sample',
+        title: 'Synthetic commit',
+        timestamp: tomorrow.subtract(const Duration(hours: 2)),
+      ),
+      DeveloperActivity(
+        id: 'fixture-review',
+        type: DeveloperActivityType.pullRequestReviewed,
+        repository: '$username/sample',
+        title: 'Synthetic review',
+        timestamp: tomorrow.subtract(const Duration(hours: 1)),
+      ),
+    ];
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    await awaitCard('All daily quests complete.');
+    expect(inCard('Completed'), findsNWidgets(3));
+    expect(requests(), [for (final count in before) count + 2]);
+
+    await tester.tap(find.byKey(const ValueKey('navigation-/profile')));
+    await tester.pumpAndSettle();
+    await tapVisible(find.text('Disconnect'));
+    await tapVisible(find.widgetWithText(FilledButton, 'Disconnect'));
+    await tester.tap(find.byKey(const ValueKey('navigation-/')));
+    await tester.pumpAndSettle();
+    await awaitCard('Connect GitHub to track today’s quests.');
+    expect(inCard('Today’s quest details'), findsNothing);
+    expect(inCard('All daily quests complete.'), findsNothing);
+    expect(provider.disconnectCalls, 1);
+    expect(requests(), [for (final count in before) count + 2]);
+    expect(tester.takeException(), isNull, reason: 'Home and Profile reflow');
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+}

@@ -135,9 +135,13 @@ void main() {
       // Streaks & Quests
       expect(find.byType(StreakAndQuestCards), findsOneWidget);
       expect(find.text('CURRENT STREAK'), findsOneWidget);
-      expect(find.text('DAILY QUEST #1'), findsOneWidget);
-      expect(find.text('Daily Contribution'), findsOneWidget);
-      expect(find.text('+25 XP'), findsOneWidget);
+      expect(find.text('Daily quest'), findsOneWidget);
+      expect(
+        find.text('Connect GitHub to track today’s quests.'),
+        findsOneWidget,
+      );
+      expect(find.text('Daily Contribution'), findsNothing);
+      expect(find.text('+25 XP'), findsNothing);
 
       // Stats Grid (placeholder values while disconnected)
       expect(find.byType(StatsOverviewGrid), findsOneWidget);

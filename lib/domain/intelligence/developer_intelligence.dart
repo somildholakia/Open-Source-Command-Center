@@ -110,12 +110,14 @@ class DeveloperIntelligenceEngine {
       contributions: contributions,
       from: today,
       to: today,
+      asOf: nowLocal,
     );
     final weekWindow = _windowedCounts(
       activities: activities,
       contributions: contributions,
       from: weekStart,
       to: today,
+      asOf: nowLocal,
     );
 
     final questEvaluation = _evaluateQuests(
@@ -401,16 +403,26 @@ class DeveloperIntelligenceEngine {
     required ContributionSummary? contributions,
     required DateTime from,
     required DateTime to,
+    required DateTime asOf,
   }) {
     final activeDays = <String>{};
 
     var calendarContributions = 0;
     final dailyCounts = contributions?.dailyCounts;
-    if (dailyCounts != null) {
+    final fetchedAt = contributions?.fetchedAt;
+    final lastObservedDay = fetchedAt == null
+        ? to
+        : StreakEngine.startOfDay(fetchedAt);
+    if (dailyCounts != null &&
+        (fetchedAt == null || !fetchedAt.isAfter(asOf))) {
       for (final entry in dailyCounts.entries) {
         final date = StreakEngine.dateFromKey(entry.key);
         if (date == null) continue;
-        if (date.isBefore(from) || date.isAfter(to)) continue;
+        if (date.isBefore(from) ||
+            date.isAfter(to) ||
+            date.isAfter(lastObservedDay)) {
+          continue;
+        }
         if (entry.value <= 0) continue;
         calendarContributions += entry.value;
         activeDays.add(entry.key);
@@ -419,6 +431,11 @@ class DeveloperIntelligenceEngine {
 
     final eventsByDay = <String, List<DeveloperActivity>>{};
     for (final activity in activities) {
+      // Ordering-only timestamps and as-yet-unobserved events cannot earn
+      // quest rewards or count toward a dated goal.
+      if (!activity.timestampReported || activity.timestamp.isAfter(asOf)) {
+        continue;
+      }
       final day = StreakEngine.startOfDay(activity.timestamp);
       if (day.isBefore(from) || day.isAfter(to)) continue;
       eventsByDay
