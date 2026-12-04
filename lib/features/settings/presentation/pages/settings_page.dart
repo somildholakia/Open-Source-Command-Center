@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
+import '../../../auth/presentation/widgets/session_sign_out_button.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 import '../widgets/build_identity_section.dart';
 import '../widgets/settings_section_card.dart';
@@ -40,26 +39,10 @@ class SettingsPage extends StatelessWidget {
         iconTheme: IconThemeData(color: colorScheme.onSurface),
       ),
       body: SafeArea(
-        child: BlocConsumer<AuthBloc, AuthState>(
-          listener: (context, state) {
-            // Return to the auth flow when the user signs out.
-            if (state is AuthUnauthenticated) {
-              context.go(AppRouter.login);
-            } else if (state is AuthSignOutFailed) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.message),
-                  backgroundColor: Theme.of(context).colorScheme.error,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            }
-          },
+        child: BlocBuilder<AuthBloc, AuthState>(
           builder: (context, state) {
-            if (state is AuthAuthenticated || state is AuthSignOutFailed) {
-              final user = state is AuthAuthenticated
-                  ? state.user
-                  : (state as AuthSignOutFailed).user;
+            if (state is AuthSessionState) {
+              final user = state.user;
               return SingleChildScrollView(
                 child: ResponsiveContainer(
                   child: Column(
@@ -145,26 +128,7 @@ class SettingsPage extends StatelessWidget {
                         child: _AboutContent(),
                       ),
                       AppSpacing.vSpaceXl,
-                      // Sign out — functional via AuthBloc
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            context.read<AuthBloc>().add(
-                              const AuthSignOutRequested(),
-                            );
-                          },
-                          icon: const Icon(Icons.logout_rounded),
-                          label: const Text('Sign Out'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: colorScheme.error,
-                            side: BorderSide(
-                              color: colorScheme.error,
-                              width: 1,
-                            ),
-                          ),
-                        ),
-                      ),
+                      const SessionSignOutButton(),
                       AppSpacing.vSpaceMd,
                     ],
                   ),

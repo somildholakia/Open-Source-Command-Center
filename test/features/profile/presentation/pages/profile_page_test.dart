@@ -182,13 +182,13 @@ void main() {
 
       await tester.tap(signOutButton);
       await tester.pump();
-      // The BLoC handles AuthSignOutRequested: emits AuthLoading, then calls
-      // authService.signOut(), then the page navigates to /login.
+      // The app root owns navigation; this isolated Profile verifies its
+      // action and rendering once the underlying session has ended.
       await tester.pumpAndSettle();
 
       verify(() => mockAuthService.signOut()).called(1);
-      // Sign-out navigates back to the login route via go_router.
-      expect(find.text('Login'), findsOneWidget);
+      expect(authBloc.state, isA<AuthUnauthenticated>());
+      expect(find.byType(ProfileEmptyState), findsOneWidget);
 
       authBloc.close();
     });

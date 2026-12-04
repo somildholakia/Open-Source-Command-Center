@@ -19,6 +19,7 @@ import '../test/support/github_authorization_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
+import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
@@ -396,6 +397,13 @@ void main() {
     'stored account recovers offline and disconnect isolates the next account',
     (tester) async {
       await exerciseOfflineAccount(tester);
+    },
+  );
+
+  testWidgets(
+    'sign-out waits, retries and returns to Login after tab changes',
+    (tester) async {
+      await exerciseSignOut(tester);
     },
   );
 
