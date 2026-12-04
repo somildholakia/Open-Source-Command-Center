@@ -27,7 +27,11 @@ shows a missing-data state rather than a zero total. The annual heatmap
 opens on the most recent four weeks; Earlier/Later weeks page through the
 whole range independently of the period totals. The separate streak,
 current-week context and complete-week comparison appear in the annual view.
-The sample preview intentionally has no period controls.
+Week, month, or year is remembered as a device display preference, including
+when returning to the tab or reopening the app offline. It does not store any
+snapshot, account ID, date, or page number. The annual view still reopens at the
+most recent four weeks when revisiting the page. An unrecognized preference
+falls back to Last 12 Months. The sample preview has no period controls.
 
 ### Read the heatmap without relying on color
 

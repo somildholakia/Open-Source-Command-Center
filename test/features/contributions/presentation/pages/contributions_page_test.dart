@@ -200,8 +200,57 @@ void main() {
 
         await tapLabel('Last 12 Months');
         expect(firstWeek(), initial);
+        await tapLabel('Earlier weeks');
+        expect(firstWeek(), ContributionWindow.shiftDay(initial, -28));
         expect(provider.fetchContributionsCalls, requestCount);
+
+        // Only the period is a device preference, not the chosen page.
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.reload();
+        expect(preferences.get('contribution_display_period_v1'), 'lastYear');
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        expect(firstWeek(), initial);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'ignores invalid stored periods and saves only the new option',
+      (tester) async {
+        const preference = 'contribution_display_period_v1';
+        SharedPreferences.setMockInitialValues({preference: 7});
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          profile: sampleProfile(),
+          contributions: sampleSummary(),
+        );
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        final year = find.widgetWithText(ChoiceChip, 'Last 12 Months');
+        expect(tester.widget<ChoiceChip>(year).selected, isTrue);
+        final preferences = await SharedPreferences.getInstance();
+        await preferences.reload();
+        final before = {
+          for (final key in preferences.getKeys()) key: preferences.get(key),
+        };
+        final month = find.widgetWithText(ChoiceChip, 'This Month');
+        await tester.ensureVisible(month);
+        await tester.tap(month);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ChoiceChip>(month).selected, isTrue);
+        await preferences.reload();
+        expect(
+          {for (final key in preferences.getKeys()) key: preferences.get(key)},
+          {...before, preference: 'thisMonth'},
+          reason:
+              'The existing account caches must not be changed by filtering.',
+        );
       },
     );
 

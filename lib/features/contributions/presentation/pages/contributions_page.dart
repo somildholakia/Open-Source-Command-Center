@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -38,7 +40,11 @@ class ContributionsPage extends StatefulWidget {
 }
 
 class _ContributionsPageState extends State<ContributionsPage> {
+  // Only the display range is a device preference. The selected history
+  // page and calendar snapshots still belong to the current route/account.
+  static const _periodKey = 'contribution_display_period_v1';
   ContributionPeriod _period = ContributionPeriod.lastYear;
+  bool _periodChosenHere = false;
   int _historyPage = 0;
   (String?, String?)? _calendarOwner;
   ContributionSummary? _calendarSummary;
@@ -97,11 +103,48 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_restorePeriod());
+  }
+
+  Future<void> _restorePeriod() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final saved = preferences.get(_periodKey);
+      final restored = ContributionPeriod.values.firstWhere(
+        (period) => period.name == saved,
+        orElse: () => ContributionPeriod.lastYear,
+      );
+      // A late preferences read must not override an on-screen choice.
+      if (!mounted || _periodChosenHere || restored == _period) return;
+      setState(() {
+        _period = restored;
+        _historyPage = 0;
+      });
+    } catch (_) {
+      // The default view remains usable even if preferences are unavailable.
+    }
+  }
+
+  Future<void> _savePeriod(ContributionPeriod period) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      if (_period != period) return;
+      await preferences.setString(_periodKey, period.name);
+    } catch (_) {
+      // The view still changes immediately on this visit.
+    }
+  }
+
   void _changePeriod(ContributionPeriod period) {
+    _periodChosenHere = true;
     setState(() {
       _period = period;
       _historyPage = 0;
     });
+    unawaited(_savePeriod(period));
   }
 
   @override

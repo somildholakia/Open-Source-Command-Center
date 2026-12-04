@@ -45,6 +45,7 @@ on:
       - improve/repository-explorer-activity
       - improve/recent-repository-activity
       - improve/verify-android-review-archive
+      - improve/remember-contribution-period
   pull_request:
     branches:
       - main
@@ -94,6 +95,7 @@ on:
       - improve/verified-android-artifact-handoff
       - improve/repository-explorer-activity
       - improve/recent-repository-activity
+      - improve/verify-android-review-archive
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
