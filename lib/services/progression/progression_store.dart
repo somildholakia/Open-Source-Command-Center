@@ -83,8 +83,10 @@ class SharedPrefsProgressionStore implements ProgressionStore {
 
   @override
   Future<void> clear(String accountId) async {
+    if (!await _prefs.remove(_keyFor(accountId))) {
+      throw StateError('Progression history removal was not acknowledged.');
+    }
     _cache.remove(accountId);
-    await _prefs.remove(_keyFor(accountId));
   }
 
   static String _keyFor(String accountId) => '$_keyPrefix$accountId';
