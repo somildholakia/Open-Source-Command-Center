@@ -1,5 +1,6 @@
 """Regression tests for the guarded exact-artifact process smoke."""
 
+import struct
 import unittest
 from io import StringIO
 from pathlib import Path
@@ -32,6 +33,13 @@ def control(
 
 def tree(*nodes: str) -> str:
     return "<hierarchy>" + "".join(nodes) + "</hierarchy>"
+
+
+def pixels(rgb: bytes, pixel_format=1, color_space=1) -> bytearray:
+    header = struct.pack(
+        "<4I", entry.DISPLAY_WIDTH, entry.DISPLAY_HEIGHT, pixel_format, color_space
+    )
+    return bytearray(header + (rgb + b"\xff") * (entry.DISPLAY_WIDTH * entry.DISPLAY_HEIGHT))
 
 
 class ReviewEntryTest(unittest.TestCase):
@@ -99,6 +107,53 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertFalse(entry.theme_menu_shows("Light"))
         with patch.object(entry, "ui_tree", return_value=tree(control("Light"))):
             self.assertFalse(entry.theme_menu_shows("Light"))
+
+    def test_rejects_wrong_shape_format_and_non_body_capture(self):
+        dark = entry.SCAFFOLD_RGB["Dark"]
+        good = pixels(dark)
+        self.assertEqual(entry.sample_settings_gutters(good, 550), (dark,) * 18)
+        for malformed in (good[:10], good[:-1], pixels(dark, 6), pixels(dark, 1, 2)):
+            with self.subTest(capture_size=len(malformed)), self.assertRaises(entry.ReviewError):
+                entry.sample_settings_gutters(malformed, 550)
+        wrong_size = bytes(4) + good[4:]
+        with self.assertRaisesRegex(entry.ReviewError, "geometry"):
+            entry.sample_settings_gutters(wrong_size, 550)
+        with self.assertRaisesRegex(entry.ReviewError, "outside the expected app body"):
+            entry.sample_settings_gutters(good, 10)
+
+    def test_light_label_alone_cannot_pass_and_both_gutters_must_match(self):
+        dark = entry.SCAFFOLD_RGB["Dark"]
+        light = entry.SCAFFOLD_RGB["Light"]
+        light_with_overlay = pixels(light)
+        x, y = entry.DISPLAY_WIDTH - 1 - 16, 550 + 12
+        offset = 16 + (entry.DISPLAY_WIDTH * y + x) * 4
+        light_with_overlay[offset : offset + 3] = dark
+        with (
+            patch.object(entry, "theme_button", return_value=(600, 550)) as semantic,
+            patch.object(entry, "capture_emulator_pixels", side_effect=[
+                pixels(dark), light_with_overlay, pixels(light, 2),
+            ]) as screenshot,
+            patch.object(entry.time, "sleep"),
+        ):
+            self.assertEqual(entry.expect_painted_theme("Light"), light)
+        self.assertEqual(screenshot.call_count, 3)
+        self.assertEqual(semantic.call_args_list, [call("Light")] * 3)
+
+    def test_missing_settings_semantics_never_samples_a_different_screen(self):
+        with (
+            patch.object(entry, "theme_button", return_value=None),
+            patch.object(entry, "capture_emulator_pixels") as screenshot,
+            patch.object(entry.time, "monotonic", side_effect=[0, 25]),
+        ):
+            with self.assertRaisesRegex(entry.ReviewError, "painted Light Settings scaffold"):
+                entry.expect_painted_theme("Light")
+        screenshot.assert_not_called()
+
+    def test_expected_scaffold_matches_the_application_tokens(self):
+        root = Path(__file__).resolve().parent.parent
+        source = (root / "lib/core/theme/app_colors.dart").read_text(encoding="utf-8")
+        for theme, actual in entry.SCAFFOLD_RGB.items():
+            self.assertIn(f"background{theme} = Color(0xFF{actual.hex().upper()})", source)
 
     def test_verified_artifact_precedes_device_actions(self):
         with (
@@ -183,6 +238,9 @@ class ReviewEntryTest(unittest.TestCase):
             patch.object(entry, "launch_and_check", side_effect=["101", "102"]) as launch,
             patch.object(entry, "open_theme_settings") as open_settings,
             patch.object(entry, "choose_light") as choose_light,
+            patch.object(entry, "expect_painted_theme", side_effect=[
+                entry.SCAFFOLD_RGB["Dark"], entry.SCAFFOLD_RGB["Light"], entry.SCAFFOLD_RGB["Light"],
+            ]) as paint,
             patch.object(entry, "theme_menu_shows", return_value=True) as saved,
             patch.object(entry, "adb") as adb,
             patch("builtins.print"),
@@ -193,6 +251,7 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertIn("Matched the installed base APK", report)
             self.assertIn("different app process", report)
             self.assertIn("Light stayed selected", report)
+            self.assertIn("Settings scaffold RGB (Dark / Light / restarted Light): #0A0E27 / #F2F5FA / #F2F5FA.", report)
             self.assertIn("not a physical-device, TalkBack, live-auth, or release-signing check", report)
             self.assertNotIn(entry.SERIAL, report)
             self.assertNotIn(str(apk), report)
@@ -205,6 +264,7 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertEqual(open_settings.call_count, 2)
             choose_light.assert_called_once_with()
             saved.assert_called_once_with("Light")
+            self.assertEqual(paint.call_args_list, [call("Dark"), call("Light"), call("Light")])
             self.assertEqual(
                 adb.call_args_list,
                 [
@@ -253,6 +313,7 @@ class ReviewEntryTest(unittest.TestCase):
             "      - name: Upload verified debug APK", 1
         )[0]
         self.assertIn("--report", gate)
+        self.assertIn("--require-painted-theme", gate)
         self.assertNotIn("continue-on-error:", gate)
         self.assertIn("if: ${{ success() }}", quality[smoke:upload])
         self.assertIn("/emulator-smoke-evidence.md", quality[upload:])

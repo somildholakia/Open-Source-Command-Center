@@ -2,6 +2,7 @@
 
 import argparse
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -18,6 +19,15 @@ PREVIEW_LABEL = "Preview app (local demo)"
 LOGIN_LABELS = {"Login to Terminal", PREVIEW_LABEL}
 DISPLAY_WIDTH, DISPLAY_HEIGHT = 1080, 1920
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
+# Keep this in sync with AppColors.backgroundDark / backgroundLight.
+SCAFFOLD_RGB = {"Dark": bytes.fromhex("0A0E27"), "Light": bytes.fromhex("F2F5FA")}
+CHANNEL_TOLERANCE = 4
+PALETTE_LABEL = "Settings scaffold RGB (Dark / Light / restarted Light)"
+PALETTE_LINE = re.compile(
+    rf"^- {re.escape(PALETTE_LABEL)}: #([0-9A-F]{{6}}) / #([0-9A-F]{{6}}) / #([0-9A-F]{{6}})\.$",
+    re.MULTILINE,
+)
+Palette = tuple[bytes, bytes, bytes]
 
 
 def adb(*args: str, allowed: tuple[int, ...] = (0,)) -> tuple[int, str]:
@@ -208,6 +218,87 @@ def choose_light() -> None:
     wait_for(lambda: theme_menu_shows("Light"), "the saved Light selection")
 
 
+def capture_emulator_pixels() -> bytes:
+    # exec-out preserves binary stdout. The screenshot stays in memory, and
+    # only three observed RGB values may be written to the smoke evidence.
+    try:
+        result = subprocess.run(
+            ["adb", "-s", SERIAL, "exec-out", "screencap"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise ReviewError("ADB could not capture the disposable emulator's screen.") from None
+    if result.returncode:
+        raise ReviewError("ADB could not capture the disposable emulator's screen.")
+    return result.stdout
+
+
+def sample_settings_gutters(pixels: bytes, theme_y: int) -> tuple[bytes, ...]:
+    # Android 14's raw screencap sends four uint32s (width, height, pixel
+    # format, color space) followed by tightly packed rows. The exact review
+    # gate owns an x86-64 portrait emulator with this display geometry.
+    # https://android.googlesource.com/platform/frameworks/base/+/android-platform-14.0.0_r1/cmds/screencap/screencap.cpp
+    header_bytes = 16
+    if len(pixels) < header_bytes:
+        raise ReviewError("The Android screen capture is incomplete.")
+    width, height, pixel_format, color_space = struct.unpack_from("<4I", pixels)
+    if (
+        (width, height) != (DISPLAY_WIDTH, DISPLAY_HEIGHT)
+        or pixel_format not in (1, 2)
+        or color_space not in (0, 1)
+        or len(pixels) != header_bytes + width * height * 4
+    ):
+        raise ReviewError("The Android screen capture geometry, pixel format, or size was unexpected.")
+    if not 200 <= theme_y <= height - 120:
+        raise ReviewError("The Settings theme row is outside the expected app body.")
+
+    # The body has a minimum 16dp horizontal padding (~36px at 360 dpi);
+    # sample both gutters away from the card, text, status and navigation.
+    rows = (theme_y - 12, theme_y, theme_y + 12)
+    inset = (9, 16, 23)
+    columns = (*inset, *(width - 1 - x for x in inset))
+    offsets = (header_bytes + (width * y + x) * 4 for y in rows for x in columns)
+    return tuple(pixels[offset : offset + 3] for offset in offsets)
+
+
+def matches_scaffold_color(sample: bytes, expected: bytes) -> bool:
+    return len(sample) == 3 and all(
+        abs(actual - reference) <= CHANNEL_TOLERANCE
+        for actual, reference in zip(sample, expected)
+    )
+
+
+def expect_painted_theme(label: str) -> bytes:
+    def check():
+        point = theme_button(label)
+        if point is None:
+            return None
+        samples = sample_settings_gutters(capture_emulator_pixels(), point[1])
+        if all(matches_scaffold_color(sample, SCAFFOLD_RGB[label]) for sample in samples):
+            return samples[0]
+        return None
+
+    return wait_for(check, f"the painted {label} Settings scaffold", seconds=24)
+
+
+def parse_palette_evidence(report: str) -> Palette | None:
+    rows = PALETTE_LINE.findall(report)
+    if len(rows) != 1:
+        return None
+    dark_hex, light_hex, restarted_hex = rows[0]
+    palette = (bytes.fromhex(dark_hex), bytes.fromhex(light_hex), bytes.fromhex(restarted_hex))
+    if not all(
+        matches_scaffold_color(color, SCAFFOLD_RGB[label])
+        for color, label in zip(palette, ("Dark", "Light", "Light"))
+    ):
+        return None
+    return palette
+
+
 def launch_and_check(previous: str | None = None) -> str:
     # Android's optional wait-for-launch report can time out on a busy runner.
     # Start the exact Activity once; the PID and app hierarchy below are the
@@ -237,24 +328,37 @@ def smoke(apk: Path, receipt: Path, revision: str) -> str:
         first = launch_and_check()
         print("Cold launch reached the offline Login and local preview controls.", flush=True)
         open_theme_settings()
+        dark = expect_painted_theme("Dark")
         choose_light()
-        print("Changed the Theme selection from Dark to Light in native Settings.", flush=True)
+        light = expect_painted_theme("Light")
+        print("Android rendered the Dark and Light Settings scaffold before restart.", flush=True)
         adb("shell", "am", "force-stop", APP_ID)
         wait_for(lambda: current_pid() is None, "the original process to stop")
         second = launch_and_check(previous=first)
         print("A different process reached the same offline controls after force-stop.", flush=True)
         open_theme_settings()
         wait_for(lambda: theme_menu_shows("Light"), "the persisted Light selection")
+        restarted = expect_painted_theme("Light")
         if current_pid() != second:
             raise ReviewError("The new Android process changed before the saved theme check.")
         print("Settings still shows Light after full process restart, without reselecting it.", flush=True)
+        print("Android rendered the Light Settings scaffold in the restarted process.", flush=True)
     finally:
         adb("shell", "rm", "-f", UI_DUMP)
 
-    return render_smoke_evidence(verified)
+    return render_smoke_evidence(verified, (dark, light, restarted))
 
 
-def render_smoke_evidence(verified: str) -> str:
+def render_smoke_evidence(verified: str, palette: Palette | None = None) -> str:
+    sample_line = ""
+    scope = "It checks the saved theme selection, not the painted theme after restart."
+    if palette is not None:
+        swatches = " / ".join("#" + sample.hex().upper() for sample in palette)
+        sample_line = f"- {PALETTE_LABEL}: {swatches}.\n"
+        scope = (
+            "The palette check samples the Settings scaffold only. "
+            "It does not certify the rest of the screen or other routes."
+        )
     return f"""# Command Center: exact Android review APK smoke evidence
 
 ```text
@@ -267,9 +371,9 @@ Fresh disposable Android API 34 emulator. Airplane mode on; Wi-Fi and mobile dat
 - Confirmed the offline Login and local-preview controls on the first launch.
 - Selected Light in Settings, force-stopped the app, and opened the same controls in a different app process.
 - Confirmed Light stayed selected after restart without reselecting it.
-
+{sample_line}
 This is not a physical-device, TalkBack, live-auth, or release-signing check.
-It checks the saved theme selection, not the painted theme after restart.
+{scope}
 The integration-APK matrix and manual QA checklist are separate.
 """
 
