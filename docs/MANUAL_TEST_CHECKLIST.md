@@ -312,6 +312,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   A retry uses the same shared refresh; only a successful empty calendar is
   labeled empty. The installed offline suite checks failure, pending retry,
   and recovery for a synthetic replacement account.
+- [ ] In **Contributions**, choose **This Month** while offline. Change tabs,
+  return, and reopen the app to verify the same display period and saved
+  date-range total, without another refresh when opening that tab. Only the
+  period preference is stored. Earlier annual history pages are not saved and
+  no calendar/account data is written by selecting a period. Both Android
+  profiles exercise the real tab and an offline Flutter app recreation using
+  the native preferences plugin; separately verify a full physical restart.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. Close it, change period or history

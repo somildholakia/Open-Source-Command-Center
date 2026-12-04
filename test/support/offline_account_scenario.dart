@@ -544,6 +544,21 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('LIVE'), findsNothing);
   expect(find.text('SAMPLE DATA'), findsNothing);
 
+  final monthChip = find.widgetWithText(ChoiceChip, 'This Month');
+  final requestsBeforeSwitch = github.fetchContributionsCalls;
+  await checkPeriod('This Month', 21);
+  await openTab('/');
+  await openTab('/contributions');
+  expect(
+    tester.widget<ChoiceChip>(monthChip).selected,
+    isTrue,
+    reason: 'The preferred calendar period should survive a tab revisit.',
+  );
+  expect(total(), '21');
+  expect(github.fetchContributionsCalls, requestsBeforeSwitch);
+  await prefs.reload();
+  expect(prefs.getString('contribution_display_period_v1'), 'thisMonth');
+
   // Recreate the whole application while the provider still fails.
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pumpAndSettle();
@@ -583,12 +598,19 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(github.fetchRepositoriesCalls, requestsAfterRelaunch);
   expect(lastRepository, findsNothing);
 
+  final requestsAfterRestore = github.fetchContributionsCalls;
   await openTab('/contributions');
   await until(
     () => visible('SAVED') && visible('Retry'),
     'same snapshot after offline relaunch',
   );
-  expect(total(), '23');
+  expect(
+    tester.widget<ChoiceChip>(monthChip).selected,
+    isTrue,
+    reason: 'The Month preference should survive offline app recreation.',
+  );
+  expect(total(), '21');
+  expect(github.fetchContributionsCalls, requestsAfterRestore);
 
   await openTab('/activity');
   await until(
