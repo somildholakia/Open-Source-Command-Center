@@ -152,8 +152,18 @@ device serials and unredacted screenshots in any shared report.
 
 ## Hosted Android dependency failures
 
-If Maven Central rate-limits a Gradle dependency download with HTTP 429
-before Flutter builds or installs the APK, the hosted build and emulator jobs
+Hosted CI can reuse an exact-key, read-only copy of Gradle's public Maven
+downloads and dependency metadata. The key covers the runner architecture,
+pinned Flutter SDK, dependency lock, Gradle wrapper and Android build inputs.
+Only this repository's own successful push quality job stages and saves that
+cache. Pull-request jobs may restore an exact match but never publish one.
+The cache contains no app APKs, task outputs, Gradle settings, signing keys,
+or local-store data. It never replaces a build, install, or test.
+
+A cold branch or missing dependency still resolves against the normal
+repositories. GitHub may not expose a sibling branch's cache. If Maven Central
+rate-limits a Gradle dependency download with HTTP 429 before Flutter builds
+or installs the APK, the hosted build and emulator jobs
 wait 45 seconds and try the same command once. Other errors and failures after
 APK creation or test start are not retried. If the retry fails, the check
 remains failed; inspect the reported cause instead of treating an incomplete

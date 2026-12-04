@@ -46,6 +46,7 @@ on:
       - improve/recent-repository-activity
       - improve/verify-android-review-archive
       - improve/remember-contribution-period
+      - improve/cache-android-maven-dependencies
   pull_request:
     branches:
       - main
@@ -96,6 +97,7 @@ on:
       - improve/repository-explorer-activity
       - improve/recent-repository-activity
       - improve/verify-android-review-archive
+      - improve/remember-contribution-period
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -105,6 +107,7 @@ permissions:
 env:
   FLUTTER_SUPPRESS_ANALYTICS: 'true'
   DART_SUPPRESS_ANALYTICS: 'true'
+  OSCC_FLUTTER_VERSION: '3.47.2'
 
 concurrency:
   # A PR validation must not cancel the branch-push APK stamped with the review head.
@@ -123,8 +126,14 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.2'
+          flutter-version: ${{ env.OSCC_FLUTTER_VERSION }}
           cache: true
+
+      - name: Restore exact Android Maven dependencies
+        id: maven-dependencies
+        uses: ./.github/actions/restore-android-maven-cache
+        with:
+          flutter-version: ${{ env.OSCC_FLUTTER_VERSION }}
 
       - name: Show toolchain versions
         run: |
@@ -227,6 +236,33 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Only this repo's own successful branch-push quality job seeds the
+      # cache. PRs and the Android matrix have no cache-save step.
+      - name: Stage Maven downloads from a verified push
+        id: maven-seed
+        if: >-
+          ${{ success() && github.event_name == 'push' &&
+          github.repository == 'somildholakia/Open-Source-Command-Center' &&
+          startsWith(github.ref, 'refs/heads/') &&
+          steps.maven-dependencies.outputs.cache-hit != 'true' &&
+          steps.maven-dependencies.outputs.key != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tool/stage_android_maven_cache.py "${GRADLE_USER_HOME:-$HOME/.gradle}" \
+            "$RUNNER_TEMP/oscc-android-maven" >> "$GITHUB_OUTPUT"
+
+      - name: Save verified Android Maven downloads
+        if: >-
+          ${{ success() && github.event_name == 'push' &&
+          github.repository == 'somildholakia/Open-Source-Command-Center' &&
+          startsWith(github.ref, 'refs/heads/') &&
+          steps.maven-seed.outputs.staged == 'true' }}
+        uses: actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+        with:
+          path: ${{ runner.temp }}/oscc-android-maven
+          key: ${{ steps.maven-dependencies.outputs.key }}
+
   android-preview:
     name: ${{ matrix.checkName }}
     runs-on: ubuntu-latest
@@ -269,8 +305,14 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.47.2'
+          flutter-version: ${{ env.OSCC_FLUTTER_VERSION }}
           cache: true
+
+      - name: Restore exact Android Maven dependencies
+        id: maven-dependencies
+        uses: ./.github/actions/restore-android-maven-cache
+        with:
+          flutter-version: ${{ env.OSCC_FLUTTER_VERSION }}
 
       - name: Prepare Android emulator
         run: bash tool/prepare_review_emulator.sh
