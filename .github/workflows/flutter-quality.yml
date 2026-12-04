@@ -44,6 +44,7 @@ on:
       - improve/verified-android-artifact-handoff
       - improve/repository-explorer-activity
       - improve/recent-repository-activity
+      - improve/verify-android-review-archive
   pull_request:
     branches:
       - main
@@ -92,6 +93,7 @@ on:
       - improve/usable-saved-activity-refresh
       - improve/verified-android-artifact-handoff
       - improve/repository-explorer-activity
+      - improve/recent-repository-activity
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -196,6 +198,19 @@ jobs:
             test -s "$apk_dir/$file"
           done
           cat "$apk_dir/emulator-smoke-evidence.md"
+
+      - name: Verify all four review files as a ZIP before upload
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir=build/app/outputs/flutter-apk
+          work=$(mktemp -d "$RUNNER_TEMP/oscc-review-archive.XXXXXX")
+          trap 'rm -f "$work/review.zip"; rmdir "$work"' EXIT
+          python3 -m zipfile -c "$work/review.zip" "$apk_dir/app-debug.apk" \
+            "$apk_dir/build-evidence.txt" "$apk_dir/emulator-smoke-evidence.md" \
+            "$apk_dir/manual-android-qa.md"
+          python3 tool/verify_android_review_archive.py --archive "$work/review.zip" \
+            --revision "$GITHUB_SHA"
 
       - name: Upload verified debug APK and emulator evidence
         if: ${{ success() }}
