@@ -409,7 +409,7 @@ void main() {
   );
 
   testWidgets(
-    'Progress retains saved data during refresh and copies current values to Android',
+    'Progress rolls saved quests into Monday and copies current values to Android',
     (tester) async {
       await exerciseProgressShare(tester);
     },

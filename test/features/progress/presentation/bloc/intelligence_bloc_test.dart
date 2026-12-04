@@ -112,6 +112,42 @@ void main() {
     fail('Timed out waiting for bloc state. Last: ${bloc.state.status}');
   }
 
+  test(
+    'a local rollover cannot replay the previously connected account',
+    () async {
+      var local = now;
+      final bloc = IntelligenceBloc(
+        InMemoryProgressionStore(),
+        clock: () => local,
+      );
+      addTearDown(bloc.close);
+      bloc.add(connectedSource());
+      await waitFor(bloc, (state) => state.hasData);
+      const replacement = 'github:replacement';
+      bloc.add(const IntelligenceAccountDisconnected('github:octocat'));
+      bloc.add(connectedSource(accountId: replacement));
+      await waitFor(
+        bloc,
+        (state) => state.accountId == replacement && state.hasData,
+      );
+      final before = bloc.state;
+      local = StreakEngine.nextDay(local);
+      bloc.add(
+        const IntelligenceLocalDayRecheck(expectedAccountId: 'github:octocat'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(bloc.state, same(before));
+
+      bloc.add(
+        const IntelligenceLocalDayRecheck(expectedAccountId: replacement),
+      );
+      await waitFor(bloc, (state) => state.computedAt == local);
+      expect(bloc.state.accountId, replacement);
+      expect(bloc.state.intelligence.metrics.contributionsToday, 0);
+      expect(bloc.state.lastSyncedAt, syncedAt);
+    },
+  );
+
   group('initial state', () {
     test('is zeroed, disconnected and presentable', () {
       final bloc = IntelligenceBloc(

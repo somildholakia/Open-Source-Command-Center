@@ -6,7 +6,7 @@ import 'support/progress_share_scenario.dart';
 
 void main() {
   testWidgets(
-    'Progress retains saved data during refresh and copies current values',
+    'Progress rolls saved quests into Monday, retains data and copies current values',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 568);
