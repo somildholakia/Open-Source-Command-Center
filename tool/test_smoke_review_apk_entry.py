@@ -1,7 +1,9 @@
 """Regression tests for the guarded exact-artifact process smoke."""
 
 import unittest
+from io import StringIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import call, patch
 
 import smoke_review_apk_entry as entry
@@ -167,8 +169,12 @@ class ReviewEntryTest(unittest.TestCase):
     def test_full_smoke_checks_exact_install_then_stops_and_relaunches(self):
         apk = Path("review.apk")
         digest = "a" * 64
+        revision = "f" * 40
+        metadata = (
+            f"Source revision: {revision}\nApp version: 1.0.0+1\nAPK SHA-256: {digest}"
+        )
         with (
-            patch.object(entry, "read_verified_receipt", return_value="sha " + digest),
+            patch.object(entry, "read_verified_receipt", return_value=metadata),
             patch.object(entry, "require_disposable_android"),
             patch.object(entry, "configure_offline"),
             patch.object(entry, "value", return_value="Success") as value,
@@ -181,7 +187,17 @@ class ReviewEntryTest(unittest.TestCase):
             patch.object(entry, "adb") as adb,
             patch("builtins.print"),
         ):
-            entry.smoke(apk, Path("receipt.txt"), "f" * 40)
+            report = entry.smoke(apk, Path("receipt.txt"), revision)
+            self.assertIn(metadata, report)
+            self.assertIn("API 34 emulator", report)
+            self.assertIn("Matched the installed base APK", report)
+            self.assertIn("different app process", report)
+            self.assertIn("Light stayed selected", report)
+            self.assertIn("not a physical-device, TalkBack, live-auth, or release-signing check", report)
+            self.assertNotIn(entry.SERIAL, report)
+            self.assertNotIn(str(apk), report)
+            self.assertNotIn("101", report)
+            self.assertNotIn("102", report)
             value.assert_called_once_with("install", str(apk))
             installed.assert_called_once_with(entry.SERIAL, digest)
             self.assertEqual(pid.call_count, 3)
@@ -196,6 +212,48 @@ class ReviewEntryTest(unittest.TestCase):
                     call("shell", "rm", "-f", entry.UI_DUMP),
                 ],
             )
+
+    def test_report_is_created_only_after_the_full_smoke_succeeds(self):
+        with TemporaryDirectory() as workdir:
+            path = Path(workdir) / "emulator-smoke-evidence.md"
+            args = [
+                "smoke_review_apk_entry.py",
+                "--apk", "review.apk",
+                "--receipt", "receipt.txt",
+                "--revision", "f" * 40,
+                "--report", str(path),
+            ]
+            with (
+                patch.object(entry.sys, "argv", args),
+                patch.object(entry.sys, "stderr", new_callable=StringIO) as stderr,
+                patch.object(entry, "smoke", side_effect=entry.ReviewError("restart failed")) as failed,
+            ):
+                self.assertEqual(entry.main(), 1)
+                failed.assert_called_once_with(Path("review.apk"), Path("receipt.txt"), "f" * 40)
+                self.assertIn("restart failed", stderr.getvalue())
+                self.assertFalse(path.exists())
+
+            with (
+                patch.object(entry.sys, "argv", args),
+                patch.object(entry, "smoke", return_value="# completed smoke\n"),
+            ):
+                self.assertEqual(entry.main(), 0)
+            self.assertEqual(path.read_text(encoding="utf-8"), "# completed smoke\n")
+
+    def test_review_workflow_uploads_the_receipt_after_the_native_gate(self):
+        root = Path(__file__).resolve().parent.parent
+        workflow = (root / ".github/workflows/flutter-quality.yml").read_text(encoding="utf-8")
+        quality = workflow.split("\n  android-preview:", 1)[0]
+        smoke = quality.index("python3 tool/smoke_review_apk_entry.py")
+        upload = quality.index("uses: actions/upload-artifact")
+        self.assertLess(smoke, upload, "Never hand out the APK before the native gate.")
+        gate = quality.split("      - name: Cold-launch", 1)[1].split(
+            "      - name: Upload verified debug APK", 1
+        )[0]
+        self.assertIn("--report", gate)
+        self.assertNotIn("continue-on-error:", gate)
+        self.assertIn("if: ${{ success() }}", quality[smoke:upload])
+        self.assertIn("/emulator-smoke-evidence.md", quality[upload:])
 
     def test_install_digest_failure_never_launches_package(self):
         with (

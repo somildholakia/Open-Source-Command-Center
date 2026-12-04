@@ -222,7 +222,7 @@ def launch_and_check(previous: str | None = None) -> str:
     return pid
 
 
-def smoke(apk: Path, receipt: Path, revision: str) -> None:
+def smoke(apk: Path, receipt: Path, revision: str) -> str:
     verified = read_verified_receipt(apk, receipt, revision)
     require_disposable_android()
     configure_offline()
@@ -251,15 +251,39 @@ def smoke(apk: Path, receipt: Path, revision: str) -> None:
     finally:
         adb("shell", "rm", "-f", UI_DUMP)
 
+    return f"""# Command Center: exact Android review APK smoke evidence
+
+```text
+{verified}
+```
+
+Fresh disposable Android API 34 emulator. Airplane mode on; Wi-Fi and mobile data off.
+
+- Matched the installed base APK to the recorded SHA-256 via ADB.
+- Confirmed the offline Login and local-preview controls on the first launch.
+- Selected Light in Settings, force-stopped the app, and opened the same controls in a different app process.
+- Confirmed Light stayed selected after restart without reselecting it.
+
+This is not a physical-device, TalkBack, live-auth, or release-signing check.
+It checks the saved theme selection, not the painted theme after restart.
+The integration-APK matrix and manual QA checklist are separate.
+"""
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--report", type=Path, help="write the evidence only after a successful smoke")
     args = parser.parse_args()
     try:
-        smoke(args.apk, args.receipt, args.revision)
+        evidence = smoke(args.apk, args.receipt, args.revision)
+        if args.report is not None:
+            try:
+                args.report.write_text(evidence, encoding="utf-8")
+            except OSError:
+                raise ReviewError("The automated evidence report could not be written.") from None
     except ReviewError as exc:
         print(f"Exact Android APK smoke stopped: {exc}", file=sys.stderr)
         return 1
