@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../repositories/presentation/widgets/repository_explorer.dart';
@@ -29,6 +32,7 @@ class DashboardRepositoriesSection extends StatelessWidget {
           previous.connection?.account?.providerId !=
               current.connection?.account?.providerId ||
           previous.isLoadingData != current.isLoadingData ||
+          previous.isDisconnecting != current.isDisconnecting ||
           previous.failure != current.failure,
       builder: (context, state) {
         // Nothing to show until a provider is connected.
@@ -97,6 +101,30 @@ class DashboardRepositoriesSection extends StatelessWidget {
       return RepositoryExplorer(
         key: ValueKey((account?.providerId, account?.username)),
         repositories: state.repositories,
+        onViewActivity:
+            account == null || !state.isConnected || state.isDisconnecting
+            ? null
+            : (repo) async {
+                final scope = RepositoryActivityScope(
+                  repository: repo.fullName,
+                  providerId: account.providerId,
+                  username: account.username,
+                );
+                // A cached row can be tapped before a pending UI rebuild.
+                // Never carry it into a replacement or disconnecting account.
+                final current = context.read<IntegrationBloc>().state;
+                if (!current.isConnected ||
+                    current.isDisconnecting ||
+                    !scope.belongsTo(current.connection?.account) ||
+                    !current.repositories.any(
+                      (loaded) =>
+                          loaded.id == repo.id &&
+                          loaded.fullName == repo.fullName,
+                    )) {
+                  return;
+                }
+                await context.push<void>(AppRouter.activity, extra: scope);
+              },
       );
     }
     // Non-list states are ordinary boxes in the same viewport.

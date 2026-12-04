@@ -40,7 +40,13 @@ class RepositoryList extends StatelessWidget {
 class RepositoryCard extends StatelessWidget {
   final Repository repository;
 
-  const RepositoryCard({super.key, required this.repository});
+  const RepositoryCard({
+    super.key,
+    required this.repository,
+    this.onViewActivity,
+  });
+
+  final VoidCallback? onViewActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -126,6 +132,22 @@ class RepositoryCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (onViewActivity != null) ...[
+            AppSpacing.vSpaceXxs,
+            TextButton.icon(
+              onPressed: onViewActivity,
+              icon: const Icon(Icons.history_rounded),
+              label: Text(
+                'View activity',
+                semanticsLabel:
+                    'View loaded activity for ${repository.fullName}',
+              ),
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -10,9 +10,14 @@ import 'repository_list.dart';
 /// Sliver for exploring already-loaded repositories in Home's own viewport.
 /// Never fetches extra pages or presents this subset as the user's full catalog.
 class RepositoryExplorer extends StatefulWidget {
-  const RepositoryExplorer({super.key, required this.repositories});
+  const RepositoryExplorer({
+    super.key,
+    required this.repositories,
+    this.onViewActivity,
+  });
 
   final List<Repository> repositories;
+  final Future<void> Function(Repository)? onViewActivity;
 
   @override
   State<RepositoryExplorer> createState() => _RepositoryExplorerState();
@@ -28,6 +33,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   var _expanded = false;
   var _order = _Order.recent;
   var _hasChosenOrder = false;
+  var _activityOpen = false;
 
   @override
   void initState() {
@@ -72,6 +78,18 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _openActivity(Repository repository) async {
+    final open = widget.onViewActivity;
+    if (open == null || _activityOpen) return;
+    _activityOpen = true;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await open(repository);
+    } finally {
+      _activityOpen = false;
+    }
   }
 
   void _toggle() {
@@ -182,6 +200,11 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
             return RepositoryCard(
               key: ValueKey(repository.id),
               repository: repository,
+              onViewActivity:
+                  widget.onViewActivity == null ||
+                      repository.fullName.trim().isEmpty
+                  ? null
+                  : () => _openActivity(repository),
             );
           },
           separatorBuilder: (_, _) => AppSpacing.vSpaceSm,
