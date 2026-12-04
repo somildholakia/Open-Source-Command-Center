@@ -185,6 +185,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   and is disabled; existing data remains usable. The app shares this refresh
   across its tabs and does not start requests just because you change tabs.
   The action is not available in local preview.
+- [ ] In **Activity**, retry a failed refresh with a saved feed. While checking
+  for updates, the notice should stop reporting the old failure, no second
+  retry is available, and the saved feed is still searchable inside its
+  repository filter. If it fails again, the actionable error returns. The
+  installed airplane-mode suite checks this with a held synthetic request.
 - [ ] In **Progress**, retry a failed refresh without leaving the screen.
   Existing metrics stay visible and the live status says that GitHub is
   being checked; no second request starts while the first is pending.

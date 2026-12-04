@@ -190,21 +190,7 @@ class _ActivityPageState extends State<ActivityPage> {
                         ],
                         AppSpacing.vSpaceLg,
                         if (state.isConnected && state.isActivitySaved) ...[
-                          StatusMessageCard(
-                            icon: Icons.cloud_off_rounded,
-                            message: state.activityFailure == null
-                                ? 'Showing saved activity while checking for updates.'
-                                : '${failureMessage(state.activityFailure!)} Showing saved activity.',
-                            isError: state.activityFailure != null,
-                            actionLabel: state.isBusy
-                                ? null
-                                : state.activityFailure == null
-                                ? 'Refresh'
-                                : 'Retry',
-                            onAction: state.isBusy
-                                ? null
-                                : () => _refresh(context),
-                          ),
+                          _savedActivityNotice(context, state),
                           AppSpacing.vSpaceMd,
                         ],
                         ...body.details,
@@ -218,6 +204,33 @@ class _ActivityPageState extends State<ActivityPage> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  Widget _savedActivityNotice(BuildContext context, IntegrationState state) {
+    final busy = state.isBusy;
+    // The last failure remains useful after the request finishes, not while
+    // the app is actively checking again.
+    final failure = busy ? null : state.activityFailure;
+    final message = switch ((busy, failure)) {
+      (true, _) => 'Checking GitHub for updates. Showing saved activity.',
+      (false, final previous?) =>
+        '${failureMessage(previous)} Showing saved activity.',
+      _ => 'Showing saved activity. Refresh to check for updates.',
+    };
+    return Semantics(
+      liveRegion: true,
+      child: StatusMessageCard(
+        icon: busy ? Icons.hourglass_top_rounded : Icons.cloud_off_rounded,
+        message: message,
+        isError: failure != null,
+        actionLabel: busy
+            ? null
+            : failure == null
+            ? 'Refresh'
+            : 'Retry',
+        onAction: busy ? null : () => _refresh(context),
       ),
     );
   }

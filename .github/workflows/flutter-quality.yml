@@ -40,6 +40,7 @@ on:
       - improve/honest-calendar-first-load
       - improve/verified-progression-reset
       - improve/verified-app-sign-out
+      - improve/usable-saved-activity-refresh
   pull_request:
     branches:
       - main
@@ -84,6 +85,7 @@ on:
       - improve/contribution-endpoint-errors
       - improve/honest-calendar-first-load
       - improve/verified-progression-reset
+      - improve/verified-app-sign-out
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
