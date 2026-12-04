@@ -59,13 +59,15 @@ using the verifier from the same review revision:
 ```bash
 python3 tool/verify_android_review_archive.py --archive /path/to/download.zip \
   --revision "<full-review-commit-from-GitHub>" \
-  --archive-sha256 "<published-SHA-256-of-the-original-ZIP>" --require-painted-theme
+  --archive-sha256 "<published-SHA-256-of-the-original-ZIP>" --require-painted-theme --require-system-restart
 ```
 
 Use the exact branch-push run, not the pull-request merge candidate. Supply
 the trusted workflow's ZIP digest when available (not the APK digest); omit
 `--archive-sha256` and its value if unavailable. Omit `--require-painted-theme`
-only for an older archive that predates the Settings palette check. Without that digest the helper checks
+only for an older archive that predates the Settings palette check. Use
+`--require-system-restart` for new archives; omit it only for earlier
+artifacts that only verified explicit Light. Without the trusted digest, the helper checks
 only that the files agree with each other and the expected revision. It checks
 the build stamp and APK bytes, matching CI emulator evidence and an untouched
 manual checklist. It does not identify the signer, rerun the emulator, install
@@ -143,9 +145,11 @@ device serials and unredacted screenshots in any shared report.
   The downloadable APK smoke also selects Light through Android's real
   offline preview controls and checks that Settings still shows Light
   after a full stop and restart in a new Android process. A small sample of
-  the painted Settings scaffold also matches Light after restart. It does not
-  verify the complete palette, System mode across a process restart, or the
-  physical-device check.
+  the painted Settings scaffold also matches Light after restart. A separate
+  System selection check force-stops the app again, changes Android to Light
+  while the app is stopped, and verifies the new process still follows Android
+  back to Dark without reselecting System. It does not verify the complete
+  palette or the physical-device check.
 - [ ] From Profile or Settings, sign out. **Signing out…** stays visible
   with the current account while the request runs, and rapid taps start only
   one request. A failure keeps the session and offers **Retry sign-out**.
@@ -191,10 +195,11 @@ matches the installed file to its receipt, and reads the actual Android
 accessibility hierarchy before and after a full process stop and restart.
 It also checks the explicit Light selection again through Settings without
 reselecting it, and samples the painted scaffold beside the Theme row in
-Dark, Light, and restarted Light. Only representative RGB values are recorded;
-screenshots are not included. New CI archives require these samples. The
-preflight still reads older archives when not asked to require paint and
-labels their evidence as selection-only. This runs only on a fresh disposable
+Dark, Light, and restarted Light. It then checks System across a second
+force-stop and in-process Android palette update. Only representative RGB
+values are recorded; screenshots are not included. New CI archives require
+both sets of samples. The preflight can still read older selection-only and
+explicit-theme-only archives, without treating them as System restart proof. This runs only on a fresh disposable
 CI emulator; it does not certify other painted surfaces, TalkBack operation,
 or live sign-in. It does not replace a configured-device
 run: live GitHub

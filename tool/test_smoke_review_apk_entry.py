@@ -107,6 +107,10 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertFalse(entry.theme_menu_shows("Light"))
         with patch.object(entry, "ui_tree", return_value=tree(control("Light"))):
             self.assertFalse(entry.theme_menu_shows("Light"))
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("System"))):
+            self.assertTrue(entry.theme_menu_shows("System"))
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("System"), control("Light"))):
+            self.assertFalse(entry.theme_menu_shows("System"))
 
     def test_rejects_wrong_shape_format_and_non_body_capture(self):
         dark = entry.SCAFFOLD_RGB["Dark"]
@@ -221,6 +225,65 @@ class ReviewEntryTest(unittest.TestCase):
             with self.assertRaisesRegex(entry.ReviewError, "changed during startup"):
                 entry.launch_and_check()
 
+    def test_android_appearance_checks_command_readback(self):
+        with (
+            patch.object(entry, "adb") as command,
+            patch.object(entry, "value", return_value="Night mode: yes") as state,
+        ):
+            entry.set_android_appearance("Dark")
+        command.assert_called_once_with("shell", "cmd", "uimode", "night", "yes")
+        state.assert_called_once_with("shell", "cmd", "uimode", "night")
+        with (
+            patch.object(entry, "adb"),
+            patch.object(entry, "value", return_value="Night mode: yes"),
+            patch.object(entry.time, "monotonic", side_effect=[0, 17]),
+        ):
+            with self.assertRaisesRegex(entry.ReviewError, "Light appearance"):
+                entry.set_android_appearance("Light")
+
+    def test_system_restart_switches_android_while_stopped_and_never_reselects(self):
+        dark, light = entry.SCAFFOLD_RGB["Dark"], entry.SCAFFOLD_RGB["Light"]
+        events = []
+        with (
+            patch.object(entry, "set_android_appearance", side_effect=lambda paint: events.append(("os", paint))),
+            patch.object(entry, "choose_theme", side_effect=lambda *args: events.append(("choose", *args))),
+            patch.object(entry, "expect_painted_theme", side_effect=lambda mode, paint: (
+                events.append(("paint", mode, paint)) or entry.SCAFFOLD_RGB[paint]
+            )),
+            patch.object(entry, "current_pid", side_effect=["101", None, None, "102", "102"]),
+            patch.object(entry, "adb", side_effect=lambda *args: events.append(("adb", *args))),
+            patch.object(entry, "launch_and_check", side_effect=lambda previous: (
+                events.append(("launch", previous)) or "102"
+            )),
+            patch.object(entry, "open_theme_settings", side_effect=lambda: events.append(("settings",))),
+        ):
+            self.assertEqual(entry.verify_system_after_restart("101"), (dark, light, dark))
+        self.assertEqual(events, [
+            ("os", "Dark"),
+            ("choose", "Light", "System"),
+            ("paint", "System", "Dark"),
+            ("adb", "shell", "am", "force-stop", entry.APP_ID),
+            ("os", "Light"),
+            ("launch", "101"),
+            ("settings",),
+            ("paint", "System", "Light"),
+            ("os", "Dark"),
+            ("paint", "System", "Dark"),
+        ])
+
+    def test_system_gate_rejects_a_redraw_in_an_unexpected_new_process(self):
+        with (
+            patch.object(entry, "set_android_appearance"),
+            patch.object(entry, "choose_theme"),
+            patch.object(entry, "expect_painted_theme"),
+            patch.object(entry, "current_pid", side_effect=["101", None, None, "102", "103"]),
+            patch.object(entry, "adb"),
+            patch.object(entry, "launch_and_check", return_value="102"),
+            patch.object(entry, "open_theme_settings"),
+        ):
+            with self.assertRaisesRegex(entry.ReviewError, "changed during the live System"):
+                entry.verify_system_after_restart("101")
+
     def test_full_smoke_checks_exact_install_then_stops_and_relaunches(self):
         apk = Path("review.apk")
         digest = "a" * 64
@@ -242,6 +305,9 @@ class ReviewEntryTest(unittest.TestCase):
                 entry.SCAFFOLD_RGB["Dark"], entry.SCAFFOLD_RGB["Light"], entry.SCAFFOLD_RGB["Light"],
             ]) as paint,
             patch.object(entry, "theme_menu_shows", return_value=True) as saved,
+            patch.object(entry, "verify_system_after_restart", return_value=(
+                entry.SCAFFOLD_RGB["Dark"], entry.SCAFFOLD_RGB["Light"], entry.SCAFFOLD_RGB["Dark"],
+            )) as system_restart,
             patch.object(entry, "adb") as adb,
             patch("builtins.print"),
         ):
@@ -251,6 +317,7 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertIn("Matched the installed base APK", report)
             self.assertIn("different app process", report)
             self.assertIn("Light stayed selected", report)
+            self.assertIn("System before restart / restarted System / System toggled live", report)
             self.assertIn("Settings scaffold RGB (Dark / Light / restarted Light): #0A0E27 / #F2F5FA / #F2F5FA.", report)
             self.assertIn("not a physical-device, TalkBack, live-auth, or release-signing check", report)
             self.assertNotIn(entry.SERIAL, report)
@@ -264,6 +331,7 @@ class ReviewEntryTest(unittest.TestCase):
             self.assertEqual(open_settings.call_count, 2)
             choose_light.assert_called_once_with()
             saved.assert_called_once_with("Light")
+            system_restart.assert_called_once_with("102")
             self.assertEqual(paint.call_args_list, [call("Dark"), call("Light"), call("Light")])
             self.assertEqual(
                 adb.call_args_list,
@@ -314,6 +382,7 @@ class ReviewEntryTest(unittest.TestCase):
         )[0]
         self.assertIn("--report", gate)
         self.assertIn("--require-painted-theme", gate)
+        self.assertIn("--require-system-restart", gate)
         self.assertNotIn("continue-on-error:", gate)
         self.assertIn("if: ${{ success() }}", quality[smoke:upload])
         self.assertIn("/emulator-smoke-evidence.md", quality[upload:])

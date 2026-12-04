@@ -50,12 +50,14 @@ class ReviewArchiveTest(unittest.TestCase):
                 archive.writestr(name, contents)
         return path
 
-    def check_cli(self, archive, *, revision=REVISION, digest=None, require_paint=False):
+    def check_cli(self, archive, *, revision=REVISION, digest=None, require_paint=False, require_system=False):
         args = [sys.executable, str(CLI), "--archive", str(archive), "--revision", revision]
         if digest is not None:
             args += ["--archive-sha256", digest]
         if require_paint:
             args += ["--require-painted-theme"]
+        if require_system:
+            args += ["--require-system-restart"]
         return subprocess.run(args, capture_output=True, text=True, timeout=10, check=False)
 
     def assert_rejected(self, result, reason):
@@ -104,6 +106,35 @@ class ReviewArchiveTest(unittest.TestCase):
                 self.members[preflight.SMOKE] = modified
                 self.assert_rejected(
                     self.check_cli(self.make_zip(), require_paint=True),
+                    "Emulator evidence does not match",
+                )
+
+    def test_system_restart_is_required_for_new_archives_not_explicit_paint_history(self):
+        dark, light = SCAFFOLD_RGB["Dark"], SCAFFOLD_RGB["Light"]
+        explicit = (dark, light, light)
+        system = (dark, light, dark)
+        self.members[preflight.SMOKE] = render_smoke_evidence(self.receipt, explicit)
+        before = self.make_zip()
+        self.assertEqual(self.check_cli(before, require_paint=True).returncode, 0)
+        self.assert_rejected(
+            self.check_cli(before, require_system=True), "must include System theme restart evidence"
+        )
+
+        self.members[preflight.SMOKE] = render_smoke_evidence(self.receipt, explicit, system)
+        result = self.check_cli(self.make_zip(), require_paint=True, require_system=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("System preference persisted through process restart and followed Android.\nNo device", result.stdout)
+        self.assertIn("Manual QA remains NOT RUN", result.stdout)
+
+        for modified in (
+            render_smoke_evidence(self.receipt, explicit, (dark, light, light)),
+            render_smoke_evidence(self.receipt, None, system),
+            self.members[preflight.SMOKE].replace(REVISION, "b" * 40),
+        ):
+            with self.subTest(modified=modified):
+                self.members[preflight.SMOKE] = modified
+                self.assert_rejected(
+                    self.check_cli(self.make_zip(), require_system=True),
                     "Emulator evidence does not match",
                 )
 
