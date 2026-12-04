@@ -226,6 +226,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   after an offline relaunch: the selected sort should remain, search should
   be empty, and results must still cover only the loaded page. Only the
   device's sort preference is saved, never its query or account identifiers.
+  From an expanded result, choose **View activity** on a repository without
+  an open-work count. Only that repository's already loaded events appear.
+  Back returns to the same expanded search and sort; this drill-down does not
+  fetch, open a browser, or add the repository name to the route URL.
 - [ ] From **Home → Repository workload**, use **View activity** to open the
   recent local feed for that exact repository. Similar names must not match.
   Check saved data while offline; the shortcut should not fetch, populate the

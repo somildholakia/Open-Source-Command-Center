@@ -189,6 +189,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
       DeveloperActivityType.pullRequestReviewed,
     ),
     sampleActivity(
+      id: 'saved-archive-event',
+      title: 'Saved archive documentation',
+      type: DeveloperActivityType.commitPushed,
+      repository: 'FIXTURE-ALICE/ARCHIVE-30',
+    ),
+    sampleActivity(
       id: 'similar-name-event',
       title: 'Similar repository event',
       repository: 'fixture-alice/demo-workload-mirror',
@@ -351,6 +357,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'Explore 30 loaded repositories',
   );
   await revealOnHome(explore);
+  expect(
+    find.descendant(
+      of: find.byType(RepositoryList),
+      matching: find.text('View activity'),
+    ),
+    findsNothing,
+  );
   expect(tester.getSize(explore).height, greaterThanOrEqualTo(48));
   await tester.tap(explore);
   await tester.pumpAndSettle();
@@ -401,6 +414,59 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(find.text('1 of 30 loaded repositories'), findsOneWidget);
   await revealControl(lastRepository);
+  expect(
+    tester.widget<RepositoryCard>(lastRepository).repository.openIssues,
+    isNull,
+  );
+  final openArchiveActivity = find.descendant(
+    of: lastRepository,
+    matching: find.widgetWithText(TextButton, 'View activity'),
+  );
+  expect(
+    openArchiveActivity,
+    findsOneWidget,
+    reason: 'A repository with unavailable workload totals still has local activity.',
+  );
+  await revealControl(openArchiveActivity);
+  expect(tester.getSize(openArchiveActivity).height, greaterThanOrEqualTo(48));
+  final beforeArchiveProfile = github.fetchProfileCalls;
+  final beforeArchiveActivity = github.fetchActivityCalls;
+  final beforeArchiveCalendar = github.fetchContributionsCalls;
+  final archiveTap = tester.getCenter(openArchiveActivity);
+  await tester.tapAt(archiveTap);
+  await tester.tapAt(archiveTap);
+  await until(
+    () => visible('Showing loaded activity for fixture-alice/archive-30.'),
+    'scoped saved Activity from the explorer result',
+  );
+  expect(
+    GoRouterState.of(tester.element(find.byType(ActivityPage))).uri.toString(),
+    '/activity',
+  );
+  expect(loadedActivityTitles(), ['Saved archive documentation']);
+  expect(find.text('1 of 1 loaded activity'), findsOneWidget);
+  expect(find.byType(ActivityMilestonesCard), findsNothing);
+  await revealActivityText(tester, 'Saved archive documentation');
+  expect(
+    find.text('Saved archive documentation').hitTestable(),
+    findsOneWidget,
+  );
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+  expect(lastRepository, findsOneWidget);
+  // On the compact profile, preserved scroll can leave the sliver holding
+  // the search controls unmounted. Reveal it before reading the saved query.
+  await revealOnHome(repositorySearch);
+  expect(find.text('1 of 30 loaded repositories'), findsOneWidget);
+  expect(
+    tester.widget<TextField>(repositorySearch).controller!.text,
+    ' DART ARCHIVE 30 ',
+  );
+  expect(tester.widget<ChoiceChip>(mostStars).selected, isTrue);
+  expect(github.fetchProfileCalls, beforeArchiveProfile);
+  expect(github.fetchActivityCalls, beforeArchiveActivity);
+  expect(github.fetchContributionsCalls, beforeArchiveCalendar);
+
   final backToRecent = find.widgetWithText(
     TextButton,
     'Back to recent repositories',
@@ -459,7 +525,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await revealControl(clearRepo);
   await tester.tap(clearRepo);
   await tester.pumpAndSettle();
-  expect(find.text('1 of 3 loaded activities'), findsOneWidget);
+  expect(find.text('1 of 4 loaded activities'), findsOneWidget);
   expect(clearRepo, findsNothing);
   expect(find.byType(ActivityMilestonesCard), findsOneWidget);
   final all = find.widgetWithText(ChoiceChip, 'All');
@@ -536,7 +602,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.enterText(search, '  NAVIGATION    fixture-alice  ');
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
-  expect(find.text('1 of 3 loaded activities'), findsOneWidget);
+  expect(find.text('1 of 4 loaded activities'), findsOneWidget);
   expect(loadedActivityTitles(), ['Saved navigation fix']);
   expect(github.fetchActivityCalls, activityRequests);
 
