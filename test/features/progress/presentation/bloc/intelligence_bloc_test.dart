@@ -32,6 +32,22 @@ class DelayedSaveProgressionStore implements ProgressionStore {
   }
 }
 
+class DelayedClearProgressionStore extends InMemoryProgressionStore {
+  final clearStarted = Completer<void>();
+  final releaseClear = Completer<void>();
+  final clearCompleted = Completer<void>();
+  final clearedAccounts = <String>[];
+
+  @override
+  Future<void> clear(String accountId) async {
+    clearedAccounts.add(accountId);
+    if (!clearStarted.isCompleted) clearStarted.complete();
+    await releaseClear.future;
+    await super.clear(accountId);
+    if (!clearCompleted.isCompleted) clearCompleted.complete();
+  }
+}
+
 void main() {
   // Thursday 2026-10-08; the current week started Monday 2026-10-05.
   final now = DateTime(2026, 10, 8, 12);
@@ -459,6 +475,55 @@ void main() {
 
       await bloc.close();
     });
+
+    test(
+      'ignores duplicates and old confirmations after an account switch',
+      () async {
+        final store = DelayedClearProgressionStore();
+        final history = ProgressionRecord.empty.withQuestCompleted(
+          'daily_commit@daily:2020-01-01',
+        );
+        const first = 'github:octocat';
+        const second = 'github:mona';
+        await store.save(first, history);
+        await store.save(second, history);
+        final bloc = IntelligenceBloc(store, clock: () => now);
+        addTearDown(() async {
+          if (!store.releaseClear.isCompleted) store.releaseClear.complete();
+          await bloc.close();
+        });
+
+        bloc.add(connectedSource(accountId: first));
+        await waitFor(bloc, (state) => state.accountId == first);
+        const resetFirst = IntelligenceProgressionResetRequested(
+          expectedAccountId: first,
+        );
+        bloc.add(resetFirst);
+        await store.clearStarted.future;
+        expect(bloc.state.resetStatus, ProgressionResetStatus.clearing);
+
+        // A duplicate request must not clear twice, and the still-open old
+        // confirmation must never retarget a different active account.
+        bloc
+          ..add(resetFirst)
+          ..add(connectedSource(accountId: second));
+        await waitFor(bloc, (state) => state.accountId == second);
+        expect(bloc.state.resetStatus, ProgressionResetStatus.idle);
+        final secondBefore = store.load(second);
+        bloc.add(resetFirst);
+        await Future<void>.delayed(Duration.zero);
+        expect(store.clearedAccounts, [first]);
+
+        store.releaseClear.complete();
+        await store.clearCompleted.future;
+        await Future<void>.delayed(Duration.zero);
+        expect(bloc.state.accountId, second);
+        expect(bloc.state.resetStatus, ProgressionResetStatus.idle);
+        expect(store.load(first), ProgressionRecord.empty);
+        expect(store.load(second), secondBefore);
+        expect(store.clearedAccounts, [first]);
+      },
+    );
 
     test('is a no-op while disconnected', () async {
       final bloc = IntelligenceBloc(

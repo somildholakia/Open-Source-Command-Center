@@ -226,7 +226,14 @@ class _ProgressionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return BlocBuilder<IntelligenceBloc, IntelligenceState>(
+    return BlocConsumer<IntelligenceBloc, IntelligenceState>(
+      listenWhen: (previous, current) =>
+          previous.accountId == current.accountId &&
+          previous.resetStatus != current.resetStatus &&
+          current.resetStatus == ProgressionResetStatus.succeeded,
+      listener: (context, _) => ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Progression history cleared.')),
+      ),
       builder: (context, state) {
         if (!state.hasData) {
           return Text(
@@ -238,6 +245,7 @@ class _ProgressionRow extends StatelessWidget {
         }
 
         final intelligence = state.intelligence;
+        final clearing = state.resetStatus == ProgressionResetStatus.clearing;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,10 +273,30 @@ class _ProgressionRow extends StatelessWidget {
             ),
             AppSpacing.vSpaceSm,
             OutlinedButton.icon(
-              onPressed: () => _confirmReset(context),
+              onPressed: clearing || state.accountId == null
+                  ? null
+                  : () => _confirmReset(context),
               icon: const Icon(Icons.restart_alt_rounded, size: 18),
-              label: const Text('Reset progression history'),
+              label: Semantics(
+                liveRegion: clearing,
+                child: Text(
+                  clearing ? 'Clearing history…' : 'Reset progression history',
+                ),
+              ),
             ),
+            if (state.resetStatus == ProgressionResetStatus.failed) ...[
+              AppSpacing.vSpaceXs,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  'Could not confirm that progression history was cleared. '
+                  'Try again.',
+                  style: AppTypography.bodySmall.copyWith(
+                    color: colorScheme.error,
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -277,15 +305,16 @@ class _ProgressionRow extends StatelessWidget {
 
   Future<void> _confirmReset(BuildContext context) async {
     final bloc = context.read<IntelligenceBloc>();
-    final messenger = ScaffoldMessenger.of(context);
+    final accountId = bloc.state.accountId;
+    if (accountId == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Reset progression history?'),
         content: const Text(
           'This forgets recorded achievement unlocks and completed quests. '
-          'Anything your current GitHub data still shows stays unlocked and is '
-          're-derived, so your live progress is not lost.',
+          'Current GitHub activity stays and still earns progress. XP from '
+          'older unlocks or quests may change.',
         ),
         actions: [
           TextButton(
@@ -300,10 +329,9 @@ class _ProgressionRow extends StatelessWidget {
       ),
     );
 
-    if (confirmed != true) return;
-    bloc.add(const IntelligenceProgressionResetRequested());
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Progression history cleared.')),
+    if (confirmed != true || !context.mounted || bloc.isClosed) return;
+    bloc.add(
+      IntelligenceProgressionResetRequested(expectedAccountId: accountId),
     );
   }
 }

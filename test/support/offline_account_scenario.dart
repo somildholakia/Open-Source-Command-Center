@@ -17,11 +17,13 @@ import 'package:opensource_command_center/features/contributions/presentation/wi
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
+import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:opensource_command_center/services/progression/progression_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'activity_contrast_test_helpers.dart';
@@ -37,6 +39,20 @@ class _FixtureAuth extends AuthService {
     email: 'fixture@example.invalid',
     displayName: 'Fixture Developer',
   );
+}
+
+class _GatedProgressionStore extends SharedPrefsProgressionStore {
+  _GatedProgressionStore(super.preferences);
+
+  final clearedAccounts = <String>[];
+  Future<void> Function()? beforeClear;
+
+  @override
+  Future<void> clear(String accountId) async {
+    clearedAccounts.add(accountId);
+    await beforeClear?.call();
+    await super.clear(accountId);
+  }
 }
 
 class _FixtureGitHub extends FakeDeveloperProvider {
@@ -78,6 +94,15 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final prefs = await SharedPreferences.getInstance();
   final connection = SharedPrefsConnectionStore(prefs);
   final cache = LocalSnapshotStore(prefs);
+  final progression = _GatedProgressionStore(prefs);
+  const aliceProgression = 'github:fixture-alice';
+  const otherProgression = 'github:unrelated-fixture';
+  const historicalQuest = 'daily_commit@daily:2020-01-01';
+  final previousProgress = ProgressionRecord.empty.withQuestCompleted(
+    historicalQuest,
+  );
+  await progression.save(aliceProgression, previousProgress);
+  await progression.save(otherProgression, previousProgress);
   const alice = ConnectedAccount(
     providerId: 'github',
     username: 'fixture-alice',
@@ -198,7 +223,11 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
 
   Future<void> launch() async {
     await tester.pumpWidget(
-      App(authService: _FixtureAuth(), developerProvider: github),
+      App(
+        authService: _FixtureAuth(),
+        developerProvider: github,
+        progressionStore: progression,
+      ),
     );
     await until(
       () => find.byType(MainShell).evaluate().isNotEmpty,
@@ -973,6 +1002,112 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(total(), '29');
   expect(requests(), afterProfileRefresh);
   await openTab('/profile');
+
+  // Exercise actual Settings and storage. Only this fixture's persistence
+  // callback fails or waits; successful clears use Android's preferences.
+  final settings = find.text('Settings');
+  await revealControl(settings);
+  await tester.tap(settings);
+  await tester.pumpAndSettle();
+  final resetHistory = find.widgetWithText(
+    OutlinedButton,
+    'Reset progression history',
+  );
+  final clearingHistory = find.widgetWithText(
+    OutlinedButton,
+    'Clearing history…',
+  );
+  final clearedHistory = find.text('Progression history cleared.');
+  final failedHistory = find.text(
+    'Could not confirm that progression history was cleared. Try again.',
+  );
+  IntelligenceState currentProgress() => tester
+      .element(resetHistory.evaluate().isEmpty ? clearingHistory : resetHistory)
+      .read<IntelligenceBloc>()
+      .state;
+  Future<void> confirmHistoryReset({required bool confirmed}) async {
+    await revealControl(resetHistory);
+    await tester.tap(resetHistory);
+    await tester.pumpAndSettle();
+    expect(find.text('Reset progression history?'), findsOneWidget);
+    await tester.tap(find.text(confirmed ? 'Reset' : 'Cancel'));
+    await tester.pumpAndSettle();
+  }
+
+  final providerBeforeReset = requests();
+  expect(
+    currentProgress().progression.isQuestCompleted(historicalQuest),
+    isTrue,
+  );
+  final activityXpBefore = currentProgress().intelligence.xp.activityXp;
+  await confirmHistoryReset(confirmed: false);
+  expect(progression.clearedAccounts, isEmpty);
+  final failClear = Completer<void>();
+  final allowClear = Completer<void>();
+  addTearDown(() {
+    if (!failClear.isCompleted) failClear.complete();
+    if (!allowClear.isCompleted) allowClear.complete();
+  });
+  progression.beforeClear = () async {
+    await failClear.future;
+    throw StateError('Synthetic local progression storage error');
+  };
+  await confirmHistoryReset(confirmed: true);
+  expect(progression.clearedAccounts, [aliceProgression]);
+  expect(clearedHistory, findsNothing);
+  expect(clearingHistory, findsOneWidget);
+  expect(tester.widget<OutlinedButton>(clearingHistory).onPressed, isNull);
+  expect(
+    progression.load(aliceProgression).isQuestCompleted(historicalQuest),
+    isTrue,
+  );
+  failClear.complete();
+  await until(
+    () => failedHistory.evaluate().isNotEmpty,
+    'failed history reset',
+  );
+  await revealControl(failedHistory);
+  expectReadableText(tester, failedHistory);
+  expect(clearedHistory, findsNothing);
+  expect(
+    find.textContaining('Synthetic local progression storage error'),
+    findsNothing,
+  );
+  expect(
+    currentProgress().progression.isQuestCompleted(historicalQuest),
+    isTrue,
+  );
+  expect(
+    progression.load(aliceProgression).isQuestCompleted(historicalQuest),
+    isTrue,
+  );
+
+  progression.beforeClear = () => allowClear.future;
+  await confirmHistoryReset(confirmed: true);
+  expect(progression.clearedAccounts, [aliceProgression, aliceProgression]);
+  expect(clearingHistory, findsOneWidget);
+  expect(clearedHistory, findsNothing);
+  progression.beforeClear = null;
+  allowClear.complete();
+  await until(
+    () =>
+        clearedHistory.evaluate().isNotEmpty &&
+        !currentProgress().progression.isQuestCompleted(historicalQuest),
+    'confirmed history reset and re-derived metrics',
+  );
+  expect(failedHistory, findsNothing);
+  expect(currentProgress().intelligence.xp.activityXp, activityXpBefore);
+  expect(
+    progression.load(aliceProgression).isQuestCompleted(historicalQuest),
+    isFalse,
+  );
+  expect(
+    progression.load(otherProgression).isQuestCompleted(historicalQuest),
+    isTrue,
+  );
+  expect(requests(), providerBeforeReset);
+  await tester.pageBack();
+  await tester.pumpAndSettle();
 
   // Leave the calendar saved before disconnecting: the failed credential
   // removal must not also render its otherwise-available refresh card.

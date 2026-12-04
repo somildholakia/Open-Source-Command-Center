@@ -68,7 +68,10 @@ class IntelligenceSourceChanged extends IntelligenceEvent {
 /// unlocked (they are derived, not stored); what is dropped is the recorded
 /// history the data window can no longer recreate.
 class IntelligenceProgressionResetRequested extends IntelligenceEvent {
-  const IntelligenceProgressionResetRequested();
+  /// The account reviewed in the confirmation dialog.
+  final String? expectedAccountId;
+
+  const IntelligenceProgressionResetRequested({this.expectedAccountId});
 }
 
 /// The provider account was disconnected or replaced by another account.
@@ -81,6 +84,8 @@ class IntelligenceAccountDisconnected extends IntelligenceEvent {
   const IntelligenceAccountDisconnected(this.accountId);
 }
 
+enum ProgressionResetStatus { idle, clearing, succeeded, failed }
+
 /// Developer progression resolved from the source data.
 class IntelligenceState extends Equatable {
   /// Deterministic intelligence; never null. Zeroed while there is no data.
@@ -88,6 +93,9 @@ class IntelligenceState extends Equatable {
 
   /// Persisted progression history for [accountId].
   final ProgressionRecord progression;
+
+  /// Outcome of clearing local history for this account, not a sync status.
+  final ProgressionResetStatus resetStatus;
 
   final IntelligenceSourceStatus status;
 
@@ -109,6 +117,7 @@ class IntelligenceState extends Equatable {
   const IntelligenceState({
     required this.intelligence,
     this.progression = ProgressionRecord.empty,
+    this.resetStatus = ProgressionResetStatus.idle,
     this.status = IntelligenceSourceStatus.disconnected,
     this.busy = false,
     this.accountId,
@@ -142,6 +151,7 @@ class IntelligenceState extends Equatable {
   IntelligenceState copyWith({
     DeveloperIntelligence? intelligence,
     ProgressionRecord? progression,
+    ProgressionResetStatus? resetStatus,
     IntelligenceSourceStatus? status,
     bool? busy,
     String? accountId,
@@ -154,6 +164,7 @@ class IntelligenceState extends Equatable {
     return IntelligenceState(
       intelligence: intelligence ?? this.intelligence,
       progression: progression ?? this.progression,
+      resetStatus: resetStatus ?? this.resetStatus,
       status: status ?? this.status,
       busy: busy ?? this.busy,
       accountId: clearAccountId ? null : (accountId ?? this.accountId),
@@ -167,6 +178,7 @@ class IntelligenceState extends Equatable {
   List<Object?> get props => [
     intelligence,
     progression,
+    resetStatus,
     status,
     busy,
     accountId,
@@ -190,6 +202,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
   // disconnect/reset must finish before the clear, otherwise it can resurrect
   // history after the user explicitly removed it.
   final Map<String, Future<void>> _persistenceTails = {};
+  final _resetsInFlight = <String>{};
   IntelligenceSourceChanged? _lastSource;
   int _sourceGeneration = 0;
 
@@ -226,6 +239,9 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     _lastSource = event;
 
     final accountId = event.accountId;
+    // Remember the newest data, but don't re-save prior history while this
+    // account's user-requested clear is still in flight.
+    if (_resetsInFlight.contains(accountId)) return;
     var progression = accountId == null
         ? ProgressionRecord.empty
         : _progressionFor(accountId);
@@ -276,6 +292,9 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
       IntelligenceState(
         intelligence: intelligence,
         progression: progression,
+        resetStatus: state.accountId == accountId
+            ? state.resetStatus
+            : ProgressionResetStatus.idle,
         status: event.status,
         busy: event.busy,
         accountId: accountId,
@@ -314,29 +333,35 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     IntelligenceProgressionResetRequested event,
     Emitter<IntelligenceState> emit,
   ) async {
+    final accountId = state.accountId;
+    if (accountId == null ||
+        _lastSource?.accountId != accountId ||
+        (event.expectedAccountId != null &&
+            event.expectedAccountId != accountId) ||
+        !_resetsInFlight.add(accountId)) {
+      return;
+    }
+
     // Invalidate any source event still awaiting persistence before resetting.
     ++_sourceGeneration;
-    final accountId = state.accountId;
-    if (accountId == null) return;
-
-    _progressionByAccount.remove(accountId);
+    emit(state.copyWith(resetStatus: ProgressionResetStatus.clearing));
+    var result = ProgressionResetStatus.failed;
     try {
       await _enqueuePersistence(accountId, () => _store.clear(accountId));
+      _progressionByAccount.remove(accountId);
+      result = ProgressionResetStatus.succeeded;
     } catch (_) {
-      // Best-effort; in-memory history is forgotten either way.
+      // Keep the last-known record in this session if storage did not
+      // acknowledge the clear. Do not expose the platform exception.
+    } finally {
+      _resetsInFlight.remove(accountId);
     }
-    if (isClosed) return;
 
+    if (isClosed || state.accountId != accountId) return;
     final source = _lastSource;
-    if (source != null) {
-      add(source);
-    } else {
-      emit(
-        state.copyWith(
-          progression: ProgressionRecord.empty,
-          computedAt: _clock(),
-        ),
-      );
-    }
+    if (source == null || source.accountId != accountId) return;
+    emit(state.copyWith(resetStatus: result));
+    // Do not enqueue an old snapshot behind a newer account/source event.
+    await _onSourceChanged(source, emit);
   }
 }

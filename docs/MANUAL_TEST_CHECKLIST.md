@@ -226,6 +226,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   screen and copy again; it should include the newly displayed numbers
   and no stale warning. Copy must be unavailable during a disconnect.
   The installed offline test uses Android's clipboard and synthetic data only.
+- [ ] In **Profile → Settings → Progression**, cancel a reset and confirm
+  history stays. Confirm a reset and check that **Clearing history…** cannot
+  be repeated while storage is pending. A failure leaves the history usable
+  and offers another attempt, without a success message. Retrying clears
+  only the current account after storage acknowledges it; current activity
+  still earns progress. The installed fixture uses synthetic history and
+  the Android preferences plugin, not a real account.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots,
   and account-scoped progression history are cleared. Profile announces
   **Disconnecting GitHub…** until local removal finishes. If credential removal
