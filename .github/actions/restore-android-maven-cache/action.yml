@@ -1,0 +1,43 @@
+name: Restore Android Maven downloads
+description: Restore a matching, read-only Gradle dependency cache on a GitHub-hosted runner.
+inputs:
+  flutter-version:
+    description: Pinned Flutter SDK version used to resolve Android plugins.
+    required: true
+outputs:
+  key:
+    description: Exact dependency key for the separate trusted push save step.
+    value: ${{ steps.restore.outputs.cache-primary-key }}
+  cache-hit:
+    description: Whether GitHub matched the exact scoped key.
+    value: ${{ steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - name: Restore into a separate runner directory
+      id: restore
+      uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1
+      with:
+        path: ${{ runner.temp }}/oscc-android-maven
+        key: >-
+          oscc-android-maven-v1-${{ runner.os }}-${{ runner.arch }}-flutter-${{ inputs.flutter-version }}-${{
+          hashFiles('pubspec.lock', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties',
+          'android/**/*.gradle', 'android/**/*.gradle.kts', 'android/**/*.toml',
+          'android/**/gradle.lockfile', 'android/**/verification-metadata.xml',
+          'tool/stage_android_maven_cache.py') }}-end
+
+    # GitHub can report a prefix match even without restore-keys. Never
+    # expose anything except an exact hit to Gradle's dependency resolver.
+    - name: Expose only the exact cache to Gradle
+      if: ${{ steps.restore.outputs.cache-hit == 'true' }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        directory="$RUNNER_TEMP/oscc-android-maven"
+        if [[ ! -d "$directory/modules-2/files-2.1" ]]; then
+          echo "Exact Android Maven cache has no files; Gradle will resolve normally."
+          exit 0
+        fi
+        chmod -R a-w "$directory"
+        printf 'GRADLE_RO_DEP_CACHE=%s\n' "$directory" >> "$GITHUB_ENV"
+        echo "Exact Android Maven downloads enabled read-only; APK and test gates still run."
