@@ -59,12 +59,13 @@ using the verifier from the same review revision:
 ```bash
 python3 tool/verify_android_review_archive.py --archive /path/to/download.zip \
   --revision "<full-review-commit-from-GitHub>" \
-  --archive-sha256 "<published-SHA-256-of-the-original-ZIP>"
+  --archive-sha256 "<published-SHA-256-of-the-original-ZIP>" --require-painted-theme
 ```
 
 Use the exact branch-push run, not the pull-request merge candidate. Supply
 the trusted workflow's ZIP digest when available (not the APK digest); omit
-the last flag entirely if unavailable. Without that digest the helper checks
+`--archive-sha256` and its value if unavailable. Omit `--require-painted-theme`
+only for an older archive that predates the Settings palette check. Without that digest the helper checks
 only that the files agree with each other and the expected revision. It checks
 the build stamp and APK bytes, matching CI emulator evidence and an untouched
 manual checklist. It does not identify the signer, rerun the emulator, install
@@ -141,8 +142,10 @@ device serials and unredacted screenshots in any shared report.
   The app should follow both changes without changing its saved selection.
   The downloadable APK smoke also selects Light through Android's real
   offline preview controls and checks that Settings still shows Light
-  after a full stop and restart in a new Android process. It does not
-  certify the painted palette after restart or the physical-device check.
+  after a full stop and restart in a new Android process. A small sample of
+  the painted Settings scaffold also matches Light after restart. It does not
+  verify the complete palette, System mode across a process restart, or the
+  physical-device check.
 - [ ] From Profile or Settings, sign out. **Signing out…** stays visible
   with the current account while the request runs, and rapid taps start only
   one request. A failure keeps the session and offers **Retry sign-out**.
@@ -187,9 +190,13 @@ A separate check installs the downloadable APK built from `lib/main.dart`,
 matches the installed file to its receipt, and reads the actual Android
 accessibility hierarchy before and after a full process stop and restart.
 It also checks the explicit Light selection again through Settings without
-reselecting it after that restart. This runs only on a fresh disposable
-CI emulator; it does not verify the painted palette after restart,
-TalkBack operation, or live sign-in. It does not replace a configured-device
+reselecting it, and samples the painted scaffold beside the Theme row in
+Dark, Light, and restarted Light. Only representative RGB values are recorded;
+screenshots are not included. New CI archives require these samples. The
+preflight still reads older archives when not asked to require paint and
+labels their evidence as selection-only. This runs only on a fresh disposable
+CI emulator; it does not certify other painted surfaces, TalkBack operation,
+or live sign-in. It does not replace a configured-device
 run: live GitHub
 authorization, airplane-mode cached refresh, screen-reader interaction,
 and release signing remain manual gates. To repeat the Flutter integration

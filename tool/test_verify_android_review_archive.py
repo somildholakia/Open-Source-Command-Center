@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import verify_android_review_archive as preflight
 from prepare_android_qa import render_manual_report
-from smoke_review_apk_entry import render_smoke_evidence
+from smoke_review_apk_entry import SCAFFOLD_RGB, render_smoke_evidence
 from verify_review_apk import verify
 
 
@@ -50,10 +50,12 @@ class ReviewArchiveTest(unittest.TestCase):
                 archive.writestr(name, contents)
         return path
 
-    def check_cli(self, archive, *, revision=REVISION, digest=None):
+    def check_cli(self, archive, *, revision=REVISION, digest=None, require_paint=False):
         args = [sys.executable, str(CLI), "--archive", str(archive), "--revision", revision]
         if digest is not None:
             args += ["--archive-sha256", digest]
+        if require_paint:
+            args += ["--require-painted-theme"]
         return subprocess.run(args, capture_output=True, text=True, timeout=10, check=False)
 
     def assert_rejected(self, result, reason):
@@ -74,6 +76,36 @@ class ReviewArchiveTest(unittest.TestCase):
                 self.assertIn(status, result.stdout)
                 self.assertIn("Manual QA remains NOT RUN", result.stdout)
                 self.assertIn("No device, TalkBack, live sign-in, or release signing", result.stdout)
+
+    def test_legacy_reports_are_only_accepted_without_the_new_ci_gate(self):
+        archive = self.make_zip()
+        current = self.check_cli(archive)
+        self.assertEqual(current.returncode, 0, current.stderr)
+        self.assertIn("only checked the saved theme selection, not its paint", current.stdout)
+        self.assert_rejected(
+            self.check_cli(archive, require_paint=True), "must include painted Settings theme"
+        )
+
+    def test_requires_well_formed_dark_light_light_samples_for_new_artifact(self):
+        dark, light = SCAFFOLD_RGB["Dark"], SCAFFOLD_RGB["Light"]
+        correctly_sampled = render_smoke_evidence(self.receipt, (dark, light, light))
+        self.members[preflight.SMOKE] = correctly_sampled
+        result = self.check_cli(self.make_zip(), require_paint=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("match Dark, Light, and restarted Light", result.stdout)
+        self.assertIn("Manual QA remains NOT RUN", result.stdout)
+
+        for modified in (
+            render_smoke_evidence(self.receipt, (dark, light, dark)),
+            correctly_sampled.replace("#F2F5FA", "#FFFFFA", 1),
+            correctly_sampled.replace(REVISION, "b" * 40),
+        ):
+            with self.subTest(modified=modified):
+                self.members[preflight.SMOKE] = modified
+                self.assert_rejected(
+                    self.check_cli(self.make_zip(), require_paint=True),
+                    "Emulator evidence does not match",
+                )
 
     def test_rejects_wrong_zip_digest_or_revision(self):
         archive = self.make_zip()

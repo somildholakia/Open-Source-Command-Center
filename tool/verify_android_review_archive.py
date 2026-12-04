@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile
 from zlib import error as ZipPayloadError
 
 from prepare_android_qa import REVISION, ReviewError, read_verified_receipt, render_manual_report
-from smoke_review_apk_entry import render_smoke_evidence
+from smoke_review_apk_entry import parse_palette_evidence, render_smoke_evidence
 
 APK = "app-debug.apk"
 RECEIPT = "build-evidence.txt"
@@ -28,7 +28,13 @@ def require_size(size: int, limit: int) -> None:
         raise ReviewError("A review ZIP member or the archive itself exceeds its allowed size.")
 
 
-def verify_archive(archive_path: Path, revision: str, expected_digest: str | None) -> str:
+def verify_archive(
+    archive_path: Path,
+    revision: str,
+    expected_digest: str | None,
+    *,
+    require_painted_theme: bool = False,
+) -> str:
     if not REVISION.fullmatch(revision):
         raise ReviewError("Use the full expected Git revision from the review.")
     if expected_digest is not None:
@@ -77,19 +83,29 @@ def verify_archive(archive_path: Path, revision: str, expected_digest: str | Non
                 receipt = root / RECEIPT
                 receipt.write_bytes(archive.read(RECEIPT))
                 verified = read_verified_receipt(apk, receipt, revision)
-                if read_report(archive, SMOKE) != render_smoke_evidence(verified):
+                report = read_report(archive, SMOKE)
+                palette = parse_palette_evidence(report)
+                if report != render_smoke_evidence(verified, palette):
                     raise ReviewError("Emulator evidence does not match the verified APK and CI template.")
+                if require_painted_theme and palette is None:
+                    raise ReviewError("The exact APK must include painted Settings theme evidence.")
                 if read_report(archive, MANUAL) != render_manual_report(verified):
                     raise ReviewError("The manual checklist is not blank or does not match the verified APK.")
     except (OSError, BadZipFile, EOFError, UnicodeError, RuntimeError, ZipPayloadError):
         raise ReviewError("The review ZIP or embedded APK could not be read intact.") from None
 
     digest_status = "matches the published digest" if expected_digest is not None else "recorded only"
+    palette_status = (
+        "Archived Settings scaffold samples match Dark, Light, and restarted Light."
+        if palette is not None
+        else "The archived emulator report only checked the saved theme selection, not its paint."
+    )
     return (
         "Review ZIP preflight passed.\n"
         f"{verified}\n"
         f"ZIP SHA-256: {archive_digest} ({digest_status}).\n"
         "The archived emulator report matches the APK receipt. Manual QA remains NOT RUN.\n"
+        f"{palette_status}\n"
         "No device, TalkBack, live sign-in, or release signing was verified by this command."
     )
 
@@ -103,9 +119,16 @@ def main() -> int:
     parser.add_argument("--archive", type=Path, required=True, help="downloaded GitHub Actions ZIP")
     parser.add_argument("--revision", required=True, help="expected full review commit")
     parser.add_argument("--archive-sha256", help="optional trusted ZIP digest from the workflow")
+    parser.add_argument(
+        "--require-painted-theme", action="store_true",
+        help="require Settings palette evidence on newly produced review artifacts",
+    )
     args = parser.parse_args()
     try:
-        result = verify_archive(args.archive, args.revision, args.archive_sha256)
+        result = verify_archive(
+            args.archive, args.revision, args.archive_sha256,
+            require_painted_theme=args.require_painted_theme,
+        )
     except ReviewError as exc:
         print(f"Android review ZIP preflight stopped: {exc}", file=sys.stderr)
         return 1
