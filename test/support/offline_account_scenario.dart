@@ -579,9 +579,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(tester.widget<ChoiceChip>(reviews).selected, isTrue);
   expect(tester.widget<TextField>(detailSearch).controller!.text, '#274');
   expect(github.fetchActivityCalls, beforeShortcut);
-  await tester.enterText(detailSearch, '');
-  await tester.testTextInput.receiveAction(TextInputAction.search);
+  final clearDetailSearch = find.byTooltip('Clear activity search');
+  await revealControl(clearDetailSearch);
+  await tester.tap(clearDetailSearch);
   await tester.pumpAndSettle();
+  expect(tester.widget<TextField>(detailSearch).controller!.text, isEmpty);
+  expect(clearDetailSearch, findsNothing);
+  expect(tester.widget<ChoiceChip>(reviews).selected, isTrue);
 
   final clearRepo = find.text('Clear repository filter');
   await revealControl(clearRepo);
