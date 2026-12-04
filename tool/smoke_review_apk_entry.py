@@ -23,11 +23,20 @@ BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 SCAFFOLD_RGB = {"Dark": bytes.fromhex("0A0E27"), "Light": bytes.fromhex("F2F5FA")}
 CHANNEL_TOLERANCE = 4
 PALETTE_LABEL = "Settings scaffold RGB (Dark / Light / restarted Light)"
-PALETTE_LINE = re.compile(
-    rf"^- {re.escape(PALETTE_LABEL)}: #([0-9A-F]{{6}}) / #([0-9A-F]{{6}}) / #([0-9A-F]{{6}})\.$",
-    re.MULTILINE,
-)
+SYSTEM_PALETTE_LABEL = "Settings scaffold RGB (System before restart / restarted System / System toggled live)"
 Palette = tuple[bytes, bytes, bytes]
+THEME_LABELS = {"Dark", "Light", "System"}
+
+
+def palette_pattern(label: str) -> re.Pattern[str]:
+    return re.compile(
+        rf"^- {re.escape(label)}: #([0-9A-F]{{6}}) / #([0-9A-F]{{6}}) / #([0-9A-F]{{6}})\.$",
+        re.MULTILINE,
+    )
+
+
+PALETTE_LINE = palette_pattern(PALETTE_LABEL)
+SYSTEM_PALETTE_LINE = palette_pattern(SYSTEM_PALETTE_LABEL)
 
 
 def adb(*args: str, allowed: tuple[int, ...] = (0,)) -> tuple[int, str]:
@@ -203,7 +212,7 @@ def theme_button(label: str) -> tuple[int, int] | None:
     labels = app_labels(xml)
     # Check the closed row, not an identically named menu choice. Its menu
     # button is to the right of the static Theme heading and value.
-    if "Theme" not in labels or "System" in labels:
+    if "Theme" not in labels or THEME_LABELS.intersection(labels) != {label}:
         return None
     return control_point(xml, label, right_half=True)
 
@@ -212,15 +221,19 @@ def theme_menu_shows(label: str) -> bool:
     return theme_button(label) is not None
 
 
+def choose_theme(previous: str, selected: str) -> None:
+    tap_point(wait_for(lambda: theme_button(previous), f"the previous {previous} selection"))
+    tap_control(selected)
+    wait_for(lambda: theme_menu_shows(selected), f"the saved {selected} selection")
+
+
 def choose_light() -> None:
-    tap_point(wait_for(lambda: theme_button("Dark"), "the initial Dark selection"))
-    tap_control("Light")
-    wait_for(lambda: theme_menu_shows("Light"), "the saved Light selection")
+    choose_theme("Dark", "Light")
 
 
 def capture_emulator_pixels() -> bytes:
     # exec-out preserves binary stdout. The screenshot stays in memory, and
-    # only three observed RGB values may be written to the smoke evidence.
+    # only representative RGB values may be written to the smoke evidence.
     try:
         result = subprocess.run(
             ["adb", "-s", SERIAL, "exec-out", "screencap"],
@@ -272,31 +285,44 @@ def matches_scaffold_color(sample: bytes, expected: bytes) -> bool:
     )
 
 
-def expect_painted_theme(label: str) -> bytes:
+def expect_painted_theme(label: str, paint: str | None = None) -> bytes:
+    expected_paint = paint or label
+    expected_rgb = SCAFFOLD_RGB[expected_paint]
+
     def check():
         point = theme_button(label)
         if point is None:
             return None
         samples = sample_settings_gutters(capture_emulator_pixels(), point[1])
-        if all(matches_scaffold_color(sample, SCAFFOLD_RGB[label]) for sample in samples):
+        if all(matches_scaffold_color(sample, expected_rgb) for sample in samples):
             return samples[0]
         return None
 
-    return wait_for(check, f"the painted {label} Settings scaffold", seconds=24)
+    return wait_for(check, f"the painted {expected_paint} Settings scaffold ({label} selection)", seconds=24)
 
 
-def parse_palette_evidence(report: str) -> Palette | None:
-    rows = PALETTE_LINE.findall(report)
+def parse_palette_row(
+    report: str, pattern: re.Pattern[str], expected: tuple[str, str, str]
+) -> Palette | None:
+    rows = pattern.findall(report)
     if len(rows) != 1:
         return None
-    dark_hex, light_hex, restarted_hex = rows[0]
-    palette = (bytes.fromhex(dark_hex), bytes.fromhex(light_hex), bytes.fromhex(restarted_hex))
+    first, second, third = rows[0]
+    palette = (bytes.fromhex(first), bytes.fromhex(second), bytes.fromhex(third))
     if not all(
         matches_scaffold_color(color, SCAFFOLD_RGB[label])
-        for color, label in zip(palette, ("Dark", "Light", "Light"))
+        for color, label in zip(palette, expected)
     ):
         return None
     return palette
+
+
+def parse_palette_evidence(report: str) -> Palette | None:
+    return parse_palette_row(report, PALETTE_LINE, ("Dark", "Light", "Light"))
+
+
+def parse_system_evidence(report: str) -> Palette | None:
+    return parse_palette_row(report, SYSTEM_PALETTE_LINE, ("Dark", "Light", "Dark"))
 
 
 def launch_and_check(previous: str | None = None) -> str:
@@ -311,6 +337,43 @@ def launch_and_check(previous: str | None = None) -> str:
     if pid != current_pid():
         raise ReviewError("The Command Center process changed during startup.")
     return pid
+
+
+def set_android_appearance(paint: str) -> None:
+    # The caller has already validated this fresh, disposable API 34 AVD.
+    # uiMode also reports its saved setting for independent readback.
+    night = {"Dark": "yes", "Light": "no"}[paint]
+    adb("shell", "cmd", "uimode", "night", night)
+    wait_for(
+        lambda: value("shell", "cmd", "uimode", "night") == f"Night mode: {night}",
+        f"Android's {paint} appearance selection",
+        seconds=16,
+    )
+
+
+def verify_system_after_restart(previous: str) -> Palette:
+    set_android_appearance("Dark")
+    choose_theme("Light", "System")
+    dark_before = expect_painted_theme("System", "Dark")
+    if current_pid() != previous:
+        raise ReviewError("The process changed before the saved System theme restart.")
+    adb("shell", "am", "force-stop", APP_ID)
+    wait_for(lambda: current_pid() is None, "the saved System process to stop")
+    # Deliberately change Android while the app is stopped. Explicit Dark or
+    # Light fallback cannot satisfy the claimed System choice and both colors.
+    set_android_appearance("Light")
+    if current_pid() is not None:
+        raise ReviewError("The app started before the offline System restart check.")
+    restarted_pid = launch_and_check(previous=previous)
+    open_theme_settings()
+    light_after = expect_painted_theme("System", "Light")
+    if current_pid() != restarted_pid:
+        raise ReviewError("The restarted process changed before the System palette check.")
+    set_android_appearance("Dark")
+    dark_after = expect_painted_theme("System", "Dark")
+    if current_pid() != restarted_pid:
+        raise ReviewError("The restarted process changed during the live System theme check.")
+    return (dark_before, light_after, dark_after)
 
 
 def smoke(apk: Path, receipt: Path, revision: str) -> str:
@@ -343,14 +406,19 @@ def smoke(apk: Path, receipt: Path, revision: str) -> str:
             raise ReviewError("The new Android process changed before the saved theme check.")
         print("Settings still shows Light after full process restart, without reselecting it.", flush=True)
         print("Android rendered the Light Settings scaffold in the restarted process.", flush=True)
+        system = verify_system_after_restart(second)
+        print("System stayed selected in a new process and followed Android without reselecting.", flush=True)
     finally:
         adb("shell", "rm", "-f", UI_DUMP)
 
-    return render_smoke_evidence(verified, (dark, light, restarted))
+    return render_smoke_evidence(verified, (dark, light, restarted), system)
 
 
-def render_smoke_evidence(verified: str, palette: Palette | None = None) -> str:
+def render_smoke_evidence(
+    verified: str, palette: Palette | None = None, system: Palette | None = None
+) -> str:
     sample_line = ""
+    system_line = ""
     scope = "It checks the saved theme selection, not the painted theme after restart."
     if palette is not None:
         swatches = " / ".join("#" + sample.hex().upper() for sample in palette)
@@ -358,6 +426,12 @@ def render_smoke_evidence(verified: str, palette: Palette | None = None) -> str:
         scope = (
             "The palette check samples the Settings scaffold only. "
             "It does not certify the rest of the screen or other routes."
+        )
+    if system is not None:
+        shades = " / ".join("#" + sample.hex().upper() for sample in system)
+        system_line = (
+            "- Kept System selected across a separate process restart and confirmed a live Android appearance change.\n"
+            f"- {SYSTEM_PALETTE_LABEL}: {shades}.\n"
         )
     return f"""# Command Center: exact Android review APK smoke evidence
 
@@ -371,7 +445,7 @@ Fresh disposable Android API 34 emulator. Airplane mode on; Wi-Fi and mobile dat
 - Confirmed the offline Login and local-preview controls on the first launch.
 - Selected Light in Settings, force-stopped the app, and opened the same controls in a different app process.
 - Confirmed Light stayed selected after restart without reselecting it.
-{sample_line}
+{sample_line}{system_line}
 This is not a physical-device, TalkBack, live-auth, or release-signing check.
 {scope}
 The integration-APK matrix and manual QA checklist are separate.

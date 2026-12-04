@@ -54,6 +54,7 @@ on:
       - improve/refresh-local-quest-windows
       - improve/verify-painted-apk-theme
       - improve/profile-earned-achievements
+      - improve/verify-system-theme-restart
   pull_request:
     branches:
       - main
@@ -112,6 +113,7 @@ on:
       - improve/filter-loaded-repositories
       - improve/refresh-local-quest-windows
       - improve/verify-painted-apk-theme
+      - improve/profile-earned-achievements
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -235,7 +237,7 @@ jobs:
             "$apk_dir/build-evidence.txt" "$apk_dir/emulator-smoke-evidence.md" \
             "$apk_dir/manual-android-qa.md"
           python3 tool/verify_android_review_archive.py --archive "$work/review.zip" \
-            --revision "$GITHUB_SHA" --require-painted-theme
+            --revision "$GITHUB_SHA" --require-painted-theme --require-system-restart
 
       - name: Upload verified debug APK and emulator evidence
         if: ${{ success() }}
