@@ -71,7 +71,7 @@ The app should remain useful when offline and should not require a paid applicat
 | Connected account metadata | Device | Persist locally; clear on disconnect |
 | Repositories, activity, contribution snapshots | GitHub is authoritative | Cache normalized snapshots locally, show cached data offline, refresh on demand |
 | XP, levels, streaks, achievements, quests | Deterministic local engine over normalized activity | Persist only non-derivable history and recompute derived metrics |
-| User-owned notes, filters, dismissed items | Device | Persist locally |
+| User-owned notes, filters, dismissed items | Device | Persist locally where implemented. Activity saves only the main event-type category; no query, repository scope or identity is saved. |
 | Firebase account | Firebase Auth | Remains an external service unless the product later adopts an entirely local-only account mode |
 | Analytics/crash reporting | Optional external Firebase services | Make the trade-off explicit; allow development/local mode without requiring a paid backend |
 

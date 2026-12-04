@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -13,6 +15,7 @@ import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../integrations/presentation/widgets/github_sync_action.dart';
+import '../activity_type_preference.dart';
 import '../repository_activity_scope.dart';
 import '../widgets/activity_details_sheet.dart';
 import '../widgets/activity_header.dart';
@@ -43,18 +46,32 @@ class ActivityPage extends StatefulWidget {
 }
 
 class _ActivityPageState extends State<ActivityPage> {
-  ActivityFilter _filter = ActivityFilter.all;
+  ActivityFilter _mainFilter = ActivityFilter.all;
+  ActivityFilter _scopedFilter = ActivityFilter.all;
+  bool _mainChoiceMadeHere = false;
   final _searchController = TextEditingController();
   String _query = '';
   bool _scopeDismissed = false;
   bool _detailsOpen = false;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(_restoreMainFilter());
+  }
+
+  Future<void> _restoreMainFilter() async {
+    final value = await ActivityTypePreference.load();
+    if (!mounted || _mainChoiceMadeHere || value == _mainFilter) return;
+    setState(() => _mainFilter = value);
+  }
+
+  @override
   void didUpdateWidget(covariant ActivityPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.repositoryScope != widget.repositoryScope) {
       _scopeDismissed = false;
-      _clearSearchAndType();
+      _clearTransientFilters();
     }
   }
 
@@ -64,15 +81,46 @@ class _ActivityPageState extends State<ActivityPage> {
     super.dispose();
   }
 
-  void _clearSearchAndType() {
+  void _clearSearch() {
     _searchController.clear();
     _query = '';
-    _filter = ActivityFilter.all;
   }
 
-  void _resetFilters() => setState(_clearSearchAndType);
+  void _clearTransientFilters() {
+    _clearSearch();
+    _scopedFilter = ActivityFilter.all;
+  }
 
-  void _clearRepository() => setState(() => _scopeDismissed = true);
+  void _applyFilter(
+    BuildContext context,
+    ActivityFilter filter, {
+    required RepositoryActivityScope? scope,
+    required String? owner,
+    bool clearSearch = false,
+  }) {
+    final current = context.read<IntegrationBloc>().state;
+    if (!_detailsAllowed(current) ||
+        _activityAccount(current) != owner ||
+        _scopeFor(current) != scope) {
+      return;
+    }
+
+    setState(() {
+      if (clearSearch) _clearSearch();
+      if (scope == null) {
+        _mainChoiceMadeHere = true;
+        _mainFilter = filter;
+      } else {
+        _scopedFilter = filter;
+      }
+    });
+    if (scope == null) unawaited(ActivityTypePreference.save(filter));
+  }
+
+  void _clearRepository() => setState(() {
+    _scopeDismissed = true;
+    _clearTransientFilters();
+  });
 
   RepositoryActivityScope? _scopeFor(IntegrationState state) {
     final scope = widget.repositoryScope;
@@ -173,7 +221,7 @@ class _ActivityPageState extends State<ActivityPage> {
             if (widget.repositoryScope?.belongsTo(account) == false) {
               _scopeDismissed = true;
             }
-            _clearSearchAndType();
+            _clearTransientFilters();
           }),
           builder: (context, state) {
             final scope = _scopeFor(state);
@@ -182,7 +230,14 @@ class _ActivityPageState extends State<ActivityPage> {
                 : state.activities
                       .where(scope.includes)
                       .toList(growable: false);
-            final body = _buildBody(context, state, loaded, scope: scope);
+            final filter = scope == null ? _mainFilter : _scopedFilter;
+            final body = _buildBody(
+              context,
+              state,
+              loaded,
+              scope: scope,
+              filter: filter,
+            );
             return ResponsiveContainer(
               child: CustomScrollView(
                 key: const ValueKey('activity-feed-viewport'),
@@ -211,9 +266,14 @@ class _ActivityPageState extends State<ActivityPage> {
                         AppSpacing.vSpaceLg,
                         ActivityHeader(
                           source: _source(state),
-                          selected: _filter,
-                          onChanged: loaded.isNotEmpty && state.isConnected
-                              ? (filter) => setState(() => _filter = filter)
+                          selected: filter,
+                          onChanged: loaded.isNotEmpty && _detailsAllowed(state)
+                              ? (value) => _applyFilter(
+                                  context,
+                                  value,
+                                  scope: scope,
+                                  owner: _activityAccount(state),
+                                )
                               : null,
                         ),
                         if (state.isConnected && loaded.isNotEmpty) ...[
@@ -300,6 +360,7 @@ class _ActivityPageState extends State<ActivityPage> {
     IntegrationState state,
     List<DeveloperActivity> loaded, {
     required RepositoryActivityScope? scope,
+    required ActivityFilter filter,
   }) {
     if (!state.isConnected) {
       return _buildDisconnected(context, state);
@@ -366,7 +427,7 @@ class _ActivityPageState extends State<ActivityPage> {
         .toList(growable: false);
     final items = loaded
         .where((activity) {
-          if (!_filter.matches(activityTypeFromDomain(activity.type))) {
+          if (!filter.matches(activityTypeFromDomain(activity.type))) {
             return false;
           }
           if (terms.isEmpty) return true;
@@ -389,12 +450,18 @@ class _ActivityPageState extends State<ActivityPage> {
           StatusMessageCard(
             icon: Icons.filter_alt_off_rounded,
             message: terms.isEmpty
-                ? 'No ${_filter.label} activity in your recent events. Try another filter.'
+                ? 'No ${filter.label} activity in your recent events. Try another filter.'
                 : 'No loaded activities match your search and filters.',
             actionLabel: scope == null
                 ? 'Reset activity filters'
                 : 'Reset search and type',
-            onAction: _resetFilters,
+            onAction: () => _applyFilter(
+              context,
+              ActivityFilter.all,
+              scope: scope,
+              owner: _activityAccount(state),
+              clearSearch: true,
+            ),
           ),
         ],
       );
