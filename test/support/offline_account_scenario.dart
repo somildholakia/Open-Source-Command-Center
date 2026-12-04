@@ -177,16 +177,22 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     type: type,
     repository: '$owner/demo-workload',
   );
+  const savedReviewTitle =
+      'Saved review notes for the offline repository timeline, including the complete reference and exact event time';
+  final savedReviewAt = DateTime(2026, 10, 2, 12);
   final savedActivities = [
     activity(
       'FIXTURE-ALICE',
       'Saved navigation fix',
       DeveloperActivityType.pullRequestOpened,
     ),
-    activity(
-      'fixture-alice',
-      'Saved review notes',
-      DeveloperActivityType.pullRequestReviewed,
+    sampleActivity(
+      id: 'saved-review-details',
+      title: savedReviewTitle,
+      type: DeveloperActivityType.pullRequestReviewed,
+      repository: 'fixture-alice/demo-workload',
+      identifier: '#274',
+      timestamp: savedReviewAt,
     ),
     sampleActivity(
       id: 'saved-archive-event',
@@ -505,10 +511,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await revealActivityText(tester, 'Saved feed');
   expectReadableActivityText(tester, 'Saved feed');
   expect(find.text('2 of 2 loaded activities'), findsOneWidget);
-  expect(loadedActivityTitles(), [
-    'Saved navigation fix',
-    'Saved review notes',
-  ]);
+  expect(loadedActivityTitles(), ['Saved navigation fix', savedReviewTitle]);
   await revealActivityText(tester, 'Saved navigation fix');
   expect(find.text('Saved navigation fix').hitTestable(), findsOneWidget);
   expect(find.byType(ActivityMilestonesCard), findsNothing);
@@ -519,7 +522,66 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.tap(reviews);
   await tester.pumpAndSettle();
   expect(find.text('1 of 2 loaded activities'), findsOneWidget);
-  expect(loadedActivityTitles(), ['Saved review notes']);
+  expect(loadedActivityTitles(), [savedReviewTitle]);
+
+  final detailSearch = find.byType(TextField);
+  await revealControl(detailSearch);
+  await tester.enterText(detailSearch, '#274');
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
+  await revealActivityText(tester, savedReviewTitle);
+  final activityCard = find.widgetWithText(ActivityItem, savedReviewTitle);
+  final detailsAction = find.descendant(
+    of: activityCard,
+    matching: find.byTooltip('View activity details'),
+  );
+  expect(
+    detailsAction,
+    findsOneWidget,
+    reason: 'Saved events need an offline way to read the full title and time.',
+  );
+  await revealControl(detailsAction);
+  expect(tester.getSize(detailsAction).height, greaterThanOrEqualTo(48));
+  final point = tester.getCenter(detailsAction);
+  await tester.tapAt(point);
+  await tester.tapAt(point);
+  await tester.pumpAndSettle();
+  final detailSheet = find.byKey(const ValueKey('activity-details-sheet'));
+  expect(detailSheet, findsOneWidget);
+  Finder inDetails(Finder finder) =>
+      find.descendant(of: detailSheet, matching: finder);
+  final fullDetailTitle = inDetails(find.text(savedReviewTitle));
+  expect(fullDetailTitle, findsOneWidget);
+  expect(tester.widget<Text>(fullDetailTitle).maxLines, isNull);
+  expect(inDetails(find.text('Saved activity')), findsOneWidget);
+  expect(inDetails(find.text('fixture-alice/demo-workload')), findsOneWidget);
+  expect(inDetails(find.text('#274')), findsOneWidget);
+  final sheetContext = tester.element(detailSheet);
+  final localizations = MaterialLocalizations.of(sheetContext);
+  final time = localizations.formatTimeOfDay(
+    TimeOfDay.fromDateTime(savedReviewAt),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(sheetContext),
+  );
+  final localizedDate = localizations.formatFullDate(savedReviewAt);
+  expect(inDetails(find.text('$localizedDate • $time')), findsOneWidget);
+  final closeDetails = inDetails(find.byTooltip('Close activity details'));
+  expect(tester.getSize(closeDetails).height, greaterThanOrEqualTo(48));
+  await tester.tap(closeDetails);
+  await tester.pumpAndSettle();
+  expect(detailSheet, findsNothing);
+  expect(detailsAction.hitTestable(), findsOneWidget);
+  expect(loadedActivityTitles(), [savedReviewTitle]);
+  expect(
+    find.text('Showing loaded activity for fixture-alice/demo-workload.'),
+    findsOneWidget,
+  );
+  await returnToActivityControls(tester);
+  expect(tester.widget<ChoiceChip>(reviews).selected, isTrue);
+  expect(tester.widget<TextField>(detailSearch).controller!.text, '#274');
+  expect(github.fetchActivityCalls, beforeShortcut);
+  await tester.enterText(detailSearch, '');
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pumpAndSettle();
 
   final clearRepo = find.text('Clear repository filter');
   await revealControl(clearRepo);

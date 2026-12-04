@@ -71,6 +71,24 @@ void main() {
       );
     });
 
+    test('does not promote legacy ordering values to reported event times', () {
+      final legacy = {
+        'id': 'legacy',
+        'type': 'commitPushed',
+        'title': 'Older event',
+        'timestamp': '2026-10-10T10:00:00Z',
+      };
+      final result = ProviderSnapshotCodec.decodeActivity(legacy);
+      expect(result.timestamp, DateTime.utc(2026, 10, 10, 10));
+      expect(result.timestampReported, isFalse);
+      expect(
+        ProviderSnapshotCodec.decodeActivity(
+          ProviderSnapshotCodec.encodeActivity(result),
+        ).timestampReported,
+        isFalse,
+      );
+    });
+
     test('round-trips contribution counts and fetched timestamp', () {
       final value = ContributionSummary(
         dailyCounts: const {'2026-10-09': 3, '2026-10-10': 5},

@@ -18,6 +18,7 @@ class ActivityItemData {
   final String repository;
   final String? identifier; // PR/Issue number or commit hash
   final String timestamp;
+  final String? eventId;
 
   const ActivityItemData({
     required this.type,
@@ -26,6 +27,7 @@ class ActivityItemData {
     required this.repository,
     this.identifier,
     required this.timestamp,
+    this.eventId,
   });
 
   /// Maps a normalized [DeveloperActivity] into presentation data.
@@ -42,7 +44,10 @@ class ActivityItemData {
       subtitle: activity.subtitle,
       repository: activity.repository,
       identifier: activity.identifier,
-      timestamp: formatTimeAgo(activity.timestamp, now: now),
+      timestamp: activity.timestampReported
+          ? formatTimeAgo(activity.timestamp, now: now)
+          : 'Time not recorded',
+      eventId: activity.id.trim().isEmpty ? null : activity.id,
     );
   }
 }
@@ -92,6 +97,7 @@ class ActivityItem extends StatelessWidget {
   final bool showTimelineConnector;
   final bool isFirst;
   final bool isLast;
+  final VoidCallback? onDetails;
 
   const ActivityItem({
     super.key,
@@ -99,6 +105,7 @@ class ActivityItem extends StatelessWidget {
     this.showTimelineConnector = true,
     this.isFirst = false,
     this.isLast = false,
+    this.onDetails,
   });
 
   @override
@@ -154,6 +161,16 @@ class ActivityItem extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (onDetails != null)
+                      IconButton(
+                        tooltip: 'View activity details',
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
+                        icon: const Icon(Icons.info_outline_rounded),
+                        onPressed: onDetails,
+                      ),
                   ],
                 ),
                 AppSpacing.vSpaceXs,

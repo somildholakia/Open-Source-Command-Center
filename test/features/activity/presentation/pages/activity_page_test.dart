@@ -110,6 +110,7 @@ void main() {
       expect(find.text('Sample feed'), findsOneWidget);
       expect(find.text('Synced feed'), findsNothing);
       expect(find.byType(TextField), findsNothing);
+      expect(find.byTooltip('View activity details'), findsNothing);
     });
 
     testWidgets('connected: renders real normalized activity', (tester) async {
@@ -200,6 +201,101 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets(
+      'shows unknown event time accessibly and hides details during account replacement',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 568);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        const title =
+            'An older cached review with a long title and no trustworthy event date';
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          activities: [
+            DeveloperActivity(
+              id: 'same-event-id',
+              type: DeveloperActivityType.pullRequestReviewed,
+              repository: 'org/reader',
+              title: title,
+              timestamp: DateTime.utc(2026, 10, 2, 12),
+              timestampReported: false,
+            ),
+          ],
+        );
+        final removal = Completer<void>();
+        addTearDown(() {
+          if (!removal.isCompleted) removal.complete();
+        });
+        provider.onDisconnect = () => removal.future;
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        final bloc = tester
+            .element(find.byType(ActivityPage))
+            .read<IntegrationBloc>();
+        final requestsBefore = provider.fetchActivityCalls;
+        await revealActivityText(tester, title);
+        expect(find.text('Time not recorded'), findsOneWidget);
+        final button = find.byTooltip('View activity details');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        final sheet = find.byKey(const ValueKey('activity-details-sheet'));
+        Finder within(Finder other) =>
+            find.descendant(of: sheet, matching: other);
+        final unknown = within(find.text('Exact event time was not recorded.'));
+        await tester.ensureVisible(unknown);
+        await tester.pumpAndSettle();
+        expect(unknown.hitTestable(), findsOneWidget);
+        expect(within(find.text(title)), findsOneWidget);
+        expect(provider.fetchActivityCalls, requestsBefore);
+        expect(tester.takeException(), isNull);
+
+        bloc.add(const IntegrationDisconnectRequested());
+        await settle(tester);
+        expect(bloc.state.isDisconnecting, isTrue);
+        expect(
+          within(find.text('This event is no longer available in this feed.')),
+          findsOneWidget,
+        );
+        expect(within(find.text(title)), findsNothing);
+
+        removal.complete();
+        await settle(tester);
+        provider
+          ..profile = sampleProfile(username: 'other-account')
+          ..activities = [
+            sampleActivity(
+              id: 'same-event-id',
+              repository: 'org/reader',
+              title: 'Replacement event',
+            ),
+          ];
+        bloc.add(const IntegrationConnectRequested());
+        await settle(tester);
+        expect(bloc.state.connection?.account?.username, 'other-account');
+        expect(within(find.text(title)), findsNothing);
+        expect(within(find.text('Replacement event')), findsNothing);
+        expect(
+          within(find.text('This event is no longer available in this feed.')),
+          findsOneWidget,
+        );
+        final close = within(find.byTooltip('Close activity details'));
+        expect(close.hitTestable(), findsOneWidget);
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(sheet, findsNothing);
+      },
+    );
 
     testWidgets(
       'search matches multiple fields, composes with type and resets',

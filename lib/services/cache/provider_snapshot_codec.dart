@@ -77,6 +77,7 @@ class ProviderSnapshotCodec {
     'identifier': value.identifier,
     'rawType': value.rawType,
     'timestamp': value.timestamp.toUtc().toIso8601String(),
+    'timestampReported': value.timestampReported,
     'commitCount': value.commitCount,
   };
 
@@ -99,6 +100,8 @@ class ProviderSnapshotCodec {
       identifier: json['identifier'] as String?,
       rawType: json['rawType'] as String?,
       timestamp: timestamp,
+      // An older cache may contain the ordering fallback as its timestamp.
+      timestampReported: json['timestampReported'] == true,
       commitCount: _intOrNull(json['commitCount']),
     );
   }

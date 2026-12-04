@@ -130,6 +130,20 @@ void main() {
       expect(activity.commitCount, 3);
     });
 
+    test('distinguishes a provider timestamp from an ordering fallback', () {
+      final valid = GitHubMappers.activityFromJson(event('ForkEvent', {}));
+      expect(valid!.timestamp, DateTime.utc(2026, 10, 1, 12));
+      expect(valid.timestampReported, isTrue);
+      final invalid = GitHubMappers.activityFromJson(
+        event('ForkEvent', {}, createdAt: 'not a timestamp'),
+      );
+      expect(invalid!.timestampReported, isFalse);
+      final missing = GitHubMappers.activityFromJson(
+        event('ForkEvent', {})..remove('created_at'),
+      );
+      expect(missing!.timestampReported, isFalse);
+    });
+
     test('maps opened and merged pull request events', () {
       final opened = GitHubMappers.activityFromJson(
         event('PullRequestEvent', {
