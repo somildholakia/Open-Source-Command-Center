@@ -295,6 +295,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   No personal values appear in local preview or after GitHub disconnect; the
   confirmation is scrollable at 200% text. The installed synthetic fixture
   covers the saved/live and disconnect flows.
+- [ ] On Home, open **Streak details** while offline. Only the current
+  account’s reported work contributes. A fallback event time, a future event,
+  and an unobserved calendar day do not sustain a run. The saved label,
+  last recorded day, and longest observed run should remain readable. Return
+  on the next local day and verify the current streak is recalculated without
+  a new request. Preview and disconnect do not show personal streak values.
 - [ ] On **Home**, check that **Recent events** lists only the three newest
   loaded public events (including when offline), labels the source as saved or
   synced, and does not imply a full GitHub history. **View loaded activity**

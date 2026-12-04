@@ -20,6 +20,7 @@ import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/clipboard_test_helpers.dart';
 import '../test/support/github_authorization_scenario.dart';
 import '../test/support/home_daily_quest_scenario.dart';
+import '../test/support/home_streak_scenario.dart';
 import '../test/support/home_today_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
@@ -455,6 +456,12 @@ void main() {
     'Profile summarizes only its own calendar and opens Contributions offline',
     (tester) async {
       await exerciseProfileContributionSummary(tester);
+    },
+  );
+  testWidgets(
+    'Home streak counts only recorded dates and rolls over from saved data',
+    (tester) async {
+      await exerciseHomeStreak(tester);
     },
   );
 }

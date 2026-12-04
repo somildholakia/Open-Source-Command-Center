@@ -69,6 +69,7 @@ class StreakEngine {
 
   /// Parses a `yyyy-MM-dd` key into local midnight, or null when malformed.
   static DateTime? dateFromKey(String key) {
+    if (!isValidContributionDate(key)) return null;
     final parts = key.split('-');
     if (parts.length != 3 ||
         parts[0].length != 4 ||
@@ -117,23 +118,48 @@ class StreakEngine {
   static Set<String> activeDateKeys({
     List<DeveloperActivity> activities = const [],
     ContributionSummary? contributions,
+    DateTime? now,
   }) {
-    final keys = <String>{};
-    final counts = contributions?.dailyCounts;
-    if (counts != null) {
-      for (final entry in counts.entries) {
-        if (entry.value > 0 && dateFromKey(entry.key) != null) {
-          keys.add(entry.key);
-        }
-      }
-    }
+    final clock = now ?? DateTime.now();
+    final keys = <String>{
+      for (final entry in _observedCalendarEntries(contributions, clock))
+        if (entry.value > 0) entry.key,
+    };
     for (final activity in activities) {
-      // Stars remain visible in the activity feed, but are not meaningful
-      // contributions and must not sustain a streak or earn consistency XP.
-      if (activity.type == DeveloperActivityType.starred) continue;
+      // Ordering-only fallback dates, future events, and stars cannot earn
+      // a dated streak. They can still be visible in the Activity feed.
+      if (!activity.timestampReported ||
+          activity.timestamp.isAfter(clock) ||
+          activity.type == DeveloperActivityType.starred) {
+        continue;
+      }
       keys.add(dateKey(activity.timestamp));
     }
     return keys;
+  }
+
+  /// Whether this calendar carries any genuine observation available at [now],
+  /// including a reported zero. Used to distinguish missing data from no run.
+  static bool hasCalendarObservations(
+    ContributionSummary? contributions, {
+    required DateTime now,
+  }) => _observedCalendarEntries(contributions, now).isNotEmpty;
+
+  static Iterable<MapEntry<String, int>> _observedCalendarEntries(
+    ContributionSummary? contributions,
+    DateTime now,
+  ) sync* {
+    if (contributions == null) return;
+    final fetchedAt = contributions.fetchedAt;
+    if (fetchedAt != null && fetchedAt.isAfter(now)) return;
+    final recordedThrough = dateKey(fetchedAt ?? now);
+    for (final entry in contributions.dailyCounts.entries) {
+      if (entry.value >= 0 &&
+          entry.key.compareTo(recordedThrough) <= 0 &&
+          dateFromKey(entry.key) != null) {
+        yield entry;
+      }
+    }
   }
 
   /// Computes [StreakStats] from already-normalized data.
@@ -144,9 +170,14 @@ class StreakEngine {
     ContributionSummary? contributions,
     DateTime? now,
   }) {
+    final clock = now ?? DateTime.now();
     return fromActiveDateKeys(
-      activeDateKeys(activities: activities, contributions: contributions),
-      now: now,
+      activeDateKeys(
+        activities: activities,
+        contributions: contributions,
+        now: clock,
+      ),
+      now: clock,
     );
   }
 
@@ -155,13 +186,14 @@ class StreakEngine {
     Set<String> activeDateKeys, {
     DateTime? now,
   }) {
-    final validKeys = activeDateKeys
-        .where((key) => dateFromKey(key) != null)
-        .toSet();
-    if (validKeys.isEmpty) return const StreakStats();
-
     final today = startOfDay(now ?? DateTime.now());
     final todayKey = dateKey(today);
+    final validKeys = activeDateKeys
+        .where(
+          (key) => key.compareTo(todayKey) <= 0 && dateFromKey(key) != null,
+        )
+        .toSet();
+    if (validKeys.isEmpty) return const StreakStats();
     final sorted = validKeys.toList()..sort();
 
     // --- Longest streak: longest run of consecutive calendar days. ---
