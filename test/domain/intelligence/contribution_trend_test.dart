@@ -36,6 +36,35 @@ void main() {
     expect(trend({for (final k in data.keys) k: 0})!.delta, 0);
   });
 
+  test('reports exact coverage but no delta for an incomplete window', () {
+    final counts = {...data, '2026-03-04': -2, '2026-03-05': 0}
+      ..remove('2026-03-02');
+    final split = ContributionTrendBreakdown.from(
+      ContributionSummary(dailyCounts: counts, fetchedAt: fetched),
+      now: DateTime(2026, 12),
+    );
+
+    expect(split.previous.start, DateTime(2026, 3));
+    expect(split.previous.end, DateTime(2026, 3, 7));
+    expect(split.recent.start, DateTime(2026, 3, 8));
+    expect(split.recent.end, DateTime(2026, 3, 14));
+    expect(split.previous.days.map((row) => row.count), [
+      2,
+      null,
+      2,
+      null,
+      0,
+      2,
+      2,
+    ]);
+    expect(split.recordedDays, 12);
+    expect(split.previous.recordedDays, 5);
+    expect(split.recent.recordedDays, 7);
+    expect(split.previous.total, isNull);
+    expect(split.recent.total, 21);
+    expect(split.comparison, isNull);
+  });
+
   test('does not use future snapshot dates', () {
     final result = ContributionTrend.from(
       ContributionSummary(dailyCounts: data, fetchedAt: DateTime(2030)),

@@ -58,6 +58,7 @@ on:
       - improve/home-todays-contributions
       - improve/home-daily-quest-details
       - improve/remember-activity-display-type
+      - improve/explain-contribution-comparison
   pull_request:
     branches:
       - main
@@ -120,6 +121,7 @@ on:
       - improve/verify-system-theme-restart
       - improve/home-todays-contributions
       - improve/home-daily-quest-details
+      - improve/remember-activity-display-type
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

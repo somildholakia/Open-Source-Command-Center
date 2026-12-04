@@ -11,6 +11,7 @@ import 'package:opensource_command_center/features/dashboard/presentation/pages/
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
+import '../test/support/contribution_comparison_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
@@ -441,6 +442,12 @@ void main() {
     'Activity remembers the main type after reload without saving search or repository scope',
     (tester) async {
       await exerciseActivityTypePreference(tester);
+    },
+  );
+  testWidgets(
+    'Contributions compares two seven-day windows and explains missing saved observations',
+    (tester) async {
+      await exerciseContributionComparison(tester);
     },
   );
 }

@@ -18,35 +18,82 @@ class ContributionTrend {
   final int recent;
   int get delta => recent - previous;
 
-  static ContributionTrend? from(ContributionSummary summary, {DateTime? now}) {
+  static ContributionTrend? from(
+    ContributionSummary summary, {
+    DateTime? now,
+  }) => ContributionTrendBreakdown.from(summary, now: now).comparison;
+}
+
+/// The actual dates and observations behind the complete-week comparison.
+/// Incomplete windows retain their coverage but never have a numeric total
+/// eligible for comparison.
+class ContributionTrendBreakdown {
+  const ContributionTrendBreakdown._(this.previous, this.recent);
+
+  factory ContributionTrendBreakdown.from(
+    ContributionSummary summary, {
+    DateTime? now,
+  }) {
     final clock = (now ?? DateTime.now()).toLocal();
     final snapshot = summary.fetchedAt?.toLocal();
     final asOf = snapshot != null && snapshot.isBefore(clock)
         ? snapshot
         : clock;
-    // Construct civil dates instead of subtracting 24-hour durations across DST.
+    // Construct civil dates rather than subtracting 24h across DST changes.
     DateTime dayAt(int offset) =>
         DateTime(asOf.year, asOf.month, asOf.day + offset);
-    var recent = 0;
-    var previous = 0;
-    for (var offset = -14; offset < 0; offset++) {
-      final day = dayAt(offset);
-      final key =
-          '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-      final count = summary.dailyCounts[key];
-      if (count == null || count < 0) return null;
-      if (offset < -7) {
-        previous += count;
-      } else {
-        recent += count;
-      }
-    }
+
+    ({DateTime date, int? count}) observation(DateTime date) =>
+        (date: date, count: _observedCount(summary, date));
+
+    ContributionTrendWindow weekAt(int start) => ContributionTrendWindow._([
+      for (var offset = start; offset < start + 7; offset++)
+        observation(dayAt(offset)),
+    ]);
+
+    return ContributionTrendBreakdown._(weekAt(-14), weekAt(-7));
+  }
+
+  final ContributionTrendWindow previous;
+  final ContributionTrendWindow recent;
+
+  int get recordedDays => previous.recordedDays + recent.recordedDays;
+
+  ContributionTrend? get comparison {
+    final earlier = previous.total;
+    final later = recent.total;
+    if (earlier == null || later == null) return null;
     return ContributionTrend._(
-      dayAt(-14),
-      dayAt(-7),
-      dayAt(-1),
-      previous,
-      recent,
+      previous.start,
+      recent.start,
+      recent.end,
+      earlier,
+      later,
     );
+  }
+
+  static int? _observedCount(ContributionSummary summary, DateTime day) {
+    final count = summary.dailyCounts[contributionDateKey(day)];
+    return count != null && count >= 0 ? count : null;
+  }
+}
+
+class ContributionTrendWindow {
+  ContributionTrendWindow._(List<({DateTime date, int? count})> days)
+    : days = List.unmodifiable(days);
+
+  final List<({DateTime date, int? count})> days;
+  DateTime get start => days.first.date;
+  DateTime get end => days.last.date;
+  int get recordedDays => days.where((day) => day.count != null).length;
+
+  int? get total {
+    var sum = 0;
+    for (final day in days) {
+      final count = day.count;
+      if (count == null) return null;
+      sum += count;
+    }
+    return sum;
   }
 }
