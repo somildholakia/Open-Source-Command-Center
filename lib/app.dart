@@ -37,11 +37,15 @@ class App extends StatefulWidget {
   /// store loaded in `main`; tests fall back to an in-memory store.
   final ProgressionStore? progressionStore;
 
+  /// Overrides the local progression clock for deterministic rollover tests.
+  final DateTime Function()? progressionClock;
+
   const App({
     super.key,
     this.authService,
     this.developerProvider,
     this.progressionStore,
+    this.progressionClock,
   });
 
   @override
@@ -82,6 +86,7 @@ class _AppState extends State<App> {
         BlocProvider<IntelligenceBloc>(
           create: (context) => IntelligenceBloc(
             widget.progressionStore ?? InMemoryProgressionStore(),
+            clock: widget.progressionClock,
           ),
         ),
       ],
@@ -184,6 +189,19 @@ class _AppState extends State<App> {
             intelligenceBloc.add(_intelligenceSourceOf(state));
           },
           child: GitHubForegroundSync(
+            onForegroundReturn: (context) {
+              final source = context.read<IntegrationBloc>().state;
+              final accountId = _accountIdOf(source);
+              if (accountId == null ||
+                  !source.isConnected ||
+                  source.isDisconnecting ||
+                  source.needsDisconnectRetry) {
+                return;
+              }
+              context.read<IntelligenceBloc>().add(
+                IntelligenceLocalDayRecheck(expectedAccountId: accountId),
+              );
+            },
             child: ValueListenableBuilder<ThemeMode>(
               valueListenable: ThemePreference.notifier,
               builder: (context, themeMode, _) {

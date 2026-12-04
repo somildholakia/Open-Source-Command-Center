@@ -51,6 +51,7 @@ on:
       - improve/home-recent-activity
       - improve/copy-public-developer-profile
       - improve/filter-loaded-repositories
+      - improve/refresh-local-quest-windows
   pull_request:
     branches:
       - main
@@ -106,6 +107,7 @@ on:
       - improve/offline-activity-details
       - improve/home-recent-activity
       - improve/copy-public-developer-profile
+      - improve/filter-loaded-repositories
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

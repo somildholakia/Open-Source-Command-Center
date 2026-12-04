@@ -61,6 +61,13 @@ class IntelligenceSourceChanged extends IntelligenceEvent {
   });
 }
 
+/// Rechecks local quest and streak windows on a genuine foreground return.
+class IntelligenceLocalDayRecheck extends IntelligenceEvent {
+  final String expectedAccountId;
+
+  const IntelligenceLocalDayRecheck({required this.expectedAccountId});
+}
+
 /// The developer asked to forget persisted progression history for the
 /// connected account.
 ///
@@ -210,6 +217,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     : _clock = clock ?? DateTime.now,
       super(IntelligenceState.empty()) {
     on<IntelligenceSourceChanged>(_onSourceChanged);
+    on<IntelligenceLocalDayRecheck>(_onLocalDayRecheck);
     on<IntelligenceProgressionResetRequested>(_onProgressionResetRequested);
     on<IntelligenceAccountDisconnected>(_onAccountDisconnected);
   }
@@ -305,6 +313,34 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     );
   }
 
+  Future<void> _onLocalDayRecheck(
+    IntelligenceLocalDayRecheck event,
+    Emitter<IntelligenceState> emit,
+  ) async {
+    final source = _lastSource;
+    final accountId = event.expectedAccountId;
+    if (source == null ||
+        source.accountId != accountId ||
+        state.accountId != accountId ||
+        !state.hasData ||
+        _resetsInFlight.contains(accountId)) {
+      return;
+    }
+
+    // Compare against the evaluated period, not the age of the GitHub
+    // snapshot. Only a local day change can affect these windows. This
+    // reuses source freshness and history and does not request a refresh.
+    final now = _clock();
+    final dayChanged = state.intelligence.quests.any(
+      (quest) =>
+          quest.definition.period == QuestPeriod.daily &&
+          quest.periodKey != quest.definition.periodKey(now),
+    );
+    if (!dayChanged) return;
+
+    await _onSourceChanged(source, emit);
+  }
+
   bool _hasNewProgression(DeveloperIntelligence intelligence) =>
       intelligence.newlyUnlockedAchievementIds.isNotEmpty ||
       intelligence.newlyCompletedQuestKeys.isNotEmpty;
@@ -317,6 +353,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     // account's history. This event intentionally does not recompute derived
     // achievements, because the account is no longer connected.
     ++_sourceGeneration;
+    if (_lastSource?.accountId == event.accountId) _lastSource = null;
     _progressionByAccount.remove(event.accountId);
     try {
       await _enqueuePersistence(

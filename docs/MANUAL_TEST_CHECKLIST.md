@@ -363,6 +363,16 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   or a date outside the selected period. Close it, change period or history
   page, and reopen to inspect that view only. The sheet never refreshes GitHub.
 
+- [ ] Leave **Progress** in the background across local midnight and return
+  when GitHub data is unavailable. Daily quest and streak windows recalculate
+  from the already loaded snapshot; the weekly window changes on Monday.
+  Earned XP/history and saved-source indicators stay intact. Brief focus loss
+  or returning again on the same date does not recalculate. The installed
+  airplane-mode fixture crosses Sunday/Monday with a controlled app clock
+  while the provider is rate-limited and verifies no additional request.
+  This does not change the Android device clock or disable the existing
+  network-recovery policy on other applicable foreground returns.
+
 ## Layout and accessibility
 
 The real-App widget suite runs Home, Activity, Contributions, Progress,

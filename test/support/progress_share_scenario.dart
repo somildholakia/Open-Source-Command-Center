@@ -11,12 +11,15 @@ import 'package:opensource_command_center/features/auth/data/models/user_model.d
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_level_card.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_quest_card.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:opensource_command_center/services/progression/progression_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_lifecycle_cycle.dart';
 import 'fake_developer_provider.dart';
 
 const _username = 'fixture-share';
@@ -35,7 +38,10 @@ class _ProgressAuth extends AuthService {
 /// synthetic; installed Android uses its usual clipboard and preference plugin.
 Future<void> exerciseProgressShare(WidgetTester tester) async {
   final prefs = await SharedPreferences.getInstance();
-  final clock = DateTime.now();
+  // Cross a local Sunday/Monday boundary without touching the device clock.
+  final clock = DateTime(2026, 11, 29, 23, 59);
+  var progressClock = clock;
+  final history = SharedPrefsProgressionStore(prefs);
   ContributionSummary calendar(int count) => ContributionSummary(
     dailyCounts: {contributionDateKey(clock): count},
     fetchedAt: clock,
@@ -105,7 +111,12 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
 
   try {
     await tester.pumpWidget(
-      App(authService: _ProgressAuth(), developerProvider: provider),
+      App(
+        authService: _ProgressAuth(),
+        developerProvider: provider,
+        progressionStore: history,
+        progressionClock: () => progressClock,
+      ),
     );
     await tester.pumpAndSettle();
     final integration = tester.element(shell).read<IntegrationBloc>();
@@ -131,6 +142,71 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     final requestsBeforeRefresh = provider.fetchContributionsCalls;
     final saved = await copyWithCount(4);
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
+
+    final dailyCard = find.widgetWithText(
+      ProgressQuestCard,
+      'Daily Contribution',
+    );
+    Finder questText(String text) =>
+        find.descendant(of: dailyCard, matching: find.text(text));
+    QuestProgress evaluated(String id) => progress.state.intelligence.quests
+        .firstWhere((quest) => quest.id == id);
+    List<int> requests() => [
+      provider.fetchProfileCalls,
+      provider.fetchRepositoriesCalls,
+      provider.fetchActivityCalls,
+      provider.fetchContributionsCalls,
+    ];
+
+    await tester.ensureVisible(dailyCard);
+    await tester.pumpAndSettle();
+    expect(questText('COMPLETED').hitTestable(), findsOneWidget);
+    expect(questText('1 / 1'), findsOneWidget);
+    final sundayDaily = evaluated('daily_contribution');
+    final sundayWeekly = evaluated('weekly_contributions');
+    expect(sundayWeekly.progress, 4);
+    expect(progress.state.intelligence.streak.activeToday, isTrue);
+    expect(
+      history.load(_accountId).isQuestCompleted(sundayDaily.periodKey),
+      isTrue,
+    );
+    final priorQuestXp = progress.state.intelligence.xp.questXp;
+    final beforeRollover = requests();
+    final sourceBefore = progress.state.lastSyncedAt;
+    final pendingBeforeRollover = progress.state.intelligence;
+
+    progressClock = DateTime(2026, 11, 30, 0, 1);
+    await simulateForegroundReturn(tester, backgrounded: false);
+    expect(progress.state.intelligence, same(pendingBeforeRollover));
+    expect(requests(), beforeRollover);
+
+    await simulateForegroundReturn(tester);
+    await until(
+      () => evaluated('daily_contribution').periodKey != sundayDaily.periodKey,
+      'daily quest rollover from saved data on genuine foreground return',
+    );
+    expect(questText('COMPLETED'), findsNothing);
+    expect(questText('0 / 1').hitTestable(), findsOneWidget);
+    expect(
+      evaluated('weekly_contributions').periodKey,
+      isNot(sundayWeekly.periodKey),
+    );
+    expect(evaluated('weekly_contributions').progress, 0);
+    expect(progress.state.intelligence.streak.activeToday, isFalse);
+    expect(progress.state.intelligence.xp.questXp, priorQuestXp);
+    expect(progress.state.intelligence.metrics.totalContributions, 4);
+    expect(
+      history.load(_accountId).isQuestCompleted(sundayDaily.periodKey),
+      isTrue,
+    );
+    expect(progress.state.isStale, isTrue);
+    expect(progress.state.lastSyncedAt, sourceBefore);
+    expect(requests(), beforeRollover);
+    final afterRollover = progress.state.intelligence;
+    await simulateForegroundReturn(tester);
+    expect(progress.state.intelligence, same(afterRollover));
+    expect(requests(), beforeRollover);
+
     final retry = find.text('Retry');
     await tester.ensureVisible(retry);
     await tester.pumpAndSettle();

@@ -7,9 +7,16 @@ import '../bloc/integration_bloc.dart';
 /// Bridges a genuine background return to the existing connected sync flow.
 /// The BLoC owns retry eligibility and never schedules background work.
 class GitHubForegroundSync extends StatefulWidget {
-  const GitHubForegroundSync({super.key, required this.child});
+  const GitHubForegroundSync({
+    super.key,
+    required this.child,
+    this.onForegroundReturn,
+  });
 
   final Widget child;
+
+  /// An optional local app action, independent of GitHub retry eligibility.
+  final ValueChanged<BuildContext>? onForegroundReturn;
 
   @override
   State<GitHubForegroundSync> createState() => _GitHubForegroundSyncState();
@@ -49,6 +56,7 @@ class _GitHubForegroundSyncState extends State<GitHubForegroundSync>
 
     final auth = context.read<AuthBloc>().state;
     if (auth is! AuthAuthenticated || auth.user.uid == 'local-demo') return;
+    widget.onForegroundReturn?.call(context);
     context.read<IntegrationBloc>().add(
       const IntegrationForegroundResumeRequested(),
     );
