@@ -14,6 +14,7 @@ import '../../../integrations/presentation/widgets/github_authorization_prompt_c
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../repository_activity_scope.dart';
+import '../widgets/activity_details_sheet.dart';
 import '../widgets/activity_header.dart';
 import '../widgets/activity_item.dart';
 import '../widgets/activity_milestones_card.dart';
@@ -46,6 +47,7 @@ class _ActivityPageState extends State<ActivityPage> {
   final _searchController = TextEditingController();
   String _query = '';
   bool _scopeDismissed = false;
+  bool _detailsOpen = false;
 
   @override
   void didUpdateWidget(covariant ActivityPage oldWidget) {
@@ -98,6 +100,58 @@ class _ActivityPageState extends State<ActivityPage> {
     return account == null
         ? null
         : '${account.providerId}:${account.username.toLowerCase()}';
+  }
+
+  static bool _detailsAllowed(IntegrationState state) =>
+      _activityAccount(state) != null &&
+      !state.isDisconnecting &&
+      !state.needsDisconnectRetry;
+
+  static DeveloperActivity? _matchActivity(
+    IntegrationState state,
+    String owner,
+    ActivityItemData requested,
+  ) {
+    if (!_detailsAllowed(state) || _activityAccount(state) != owner) {
+      return null;
+    }
+    for (final event in state.activities) {
+      if (event.id == requested.eventId &&
+          event.repository == requested.repository) {
+        return event;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _showDetails(
+    BuildContext context,
+    String owner,
+    ActivityItemData requested,
+  ) async {
+    final bloc = context.read<IntegrationBloc>();
+    if (_detailsOpen || _matchActivity(bloc.state, owner, requested) == null) {
+      return;
+    }
+    _detailsOpen = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        useRootNavigator: true,
+        builder: (_) => BlocBuilder<IntegrationBloc, IntegrationState>(
+          bloc: bloc,
+          builder: (_, state) => ActivityDetailsSheet(
+            activity: _matchActivity(state, owner, requested),
+            isSaved: state.isActivitySaved,
+          ),
+        ),
+      );
+    } finally {
+      _detailsOpen = false;
+    }
   }
 
   @override
@@ -346,6 +400,7 @@ class _ActivityPageState extends State<ActivityPage> {
       );
     }
 
+    final owner = _activityAccount(state);
     return _ActivityContent(
       details: [
         Semantics(
@@ -362,7 +417,12 @@ class _ActivityPageState extends State<ActivityPage> {
           AppSpacing.vSpaceLg,
         ],
       ],
-      timeline: ActivityTimeline(items: items),
+      timeline: ActivityTimeline(
+        items: items,
+        onDetails: owner == null || !_detailsAllowed(state)
+            ? null
+            : (item) => _showDetails(context, owner, item),
+      ),
       eventCount: items.length,
     );
   }

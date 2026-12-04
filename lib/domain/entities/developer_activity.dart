@@ -44,8 +44,11 @@ class DeveloperActivity extends Equatable {
   /// Provider-internal event type label (e.g. `PushEvent`).
   final String? rawType;
 
-  /// When the event happened.
+  /// Provider time if reported, otherwise a fallback for ordering only.
   final DateTime timestamp;
+
+  /// False for missing provider times and older caches with no provenance.
+  final bool timestampReported;
 
   /// Number of underlying items this event represents, when the provider
   /// exposes it (e.g. commits contained in a push). Null when unknown —
@@ -58,6 +61,7 @@ class DeveloperActivity extends Equatable {
     required this.repository,
     required this.title,
     required this.timestamp,
+    this.timestampReported = true,
     this.subtitle,
     this.identifier,
     this.rawType,
@@ -74,6 +78,7 @@ class DeveloperActivity extends Equatable {
     identifier,
     rawType,
     timestamp,
+    timestampReported,
     commitCount,
   ];
 }

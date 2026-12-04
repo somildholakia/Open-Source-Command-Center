@@ -247,6 +247,16 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
+- [ ] Open **View activity details** on a saved result with a long title in a
+  searched, repository-scoped feed. The read-only sheet shows the complete
+  stored event, repository/reference, and localized date and clock time if
+  reported. Legacy cached events without timestamp provenance say it was not
+  recorded; refresh to obtain the original event time when available. Closing
+  returns to the same filtered feed without a provider request. While
+  disconnecting or after an account change, an open sheet must hide its old
+  event instead of showing another account's data. Installed Android fixture
+  checks offline navigation; account replacement inside the sheet is exercised
+  by a routed widget test.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the

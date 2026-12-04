@@ -9,11 +9,13 @@ import 'activity_item.dart';
 class ActivityTimeline extends StatelessWidget {
   final List<ActivityItemData> items;
   final bool isSample;
+  final ValueChanged<ActivityItemData>? onDetails;
 
   const ActivityTimeline({
     super.key,
     required this.items,
     this.isSample = false,
+    this.onDetails,
   });
 
   @override
@@ -22,16 +24,20 @@ class ActivityTimeline extends StatelessWidget {
       delegate: SliverChildBuilderDelegate(
         (context, index) {
           if (index == items.length) return _TimelineEnd(isSample: isSample);
+          final item = items[index];
+          final open = onDetails;
           return ActivityItem(
-            data: items[index],
+            data: item,
+            onDetails: open == null || item.eventId == null
+                ? null
+                : () => open(item),
             showTimelineConnector: true,
             isFirst: index == 0,
             isLast: index == items.length - 1,
           );
         },
         childCount: items.length + 1,
-        // Cards contain no transient controls or state. Drop their render
-        // objects after they leave the viewport's cache window.
+        // The page owns details; drop offscreen cards outside the cache window.
         addAutomaticKeepAlives: false,
         semanticIndexCallback: (_, index) =>
             index < items.length ? index : null,

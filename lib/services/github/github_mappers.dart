@@ -78,8 +78,9 @@ class GitHubMappers {
         ? (repo['name'] ?? '') as String
         : '';
     final payload = (json['payload'] ?? const {}) as Map<String, dynamic>;
-    final timestamp =
-        _parseDate(json['created_at'] as String?) ?? DateTime.now();
+    final rawTime = json['created_at'];
+    final reportedTime = rawTime is String ? _parseDate(rawTime) : null;
+    final timestamp = reportedTime ?? DateTime.now();
     final id = (json['id'] ?? '').toString();
 
     switch (type) {
@@ -110,6 +111,7 @@ class GitHubMappers {
           subtitle: lastMessage,
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
           commitCount: count,
         );
 
@@ -143,6 +145,7 @@ class GitHubMappers {
           subtitle: _prActionLabel(action, merged),
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'PullRequestReviewEvent':
@@ -158,6 +161,7 @@ class GitHubMappers {
           subtitle: 'Reviewed pull request',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'PullRequestReviewCommentEvent':
@@ -173,6 +177,7 @@ class GitHubMappers {
           subtitle: 'Commented on pull request review',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'IssuesEvent':
@@ -191,6 +196,7 @@ class GitHubMappers {
           subtitle: _issueActionLabel(action),
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'IssueCommentEvent':
@@ -205,6 +211,7 @@ class GitHubMappers {
           subtitle: 'Commented on issue',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'CreateEvent':
@@ -218,6 +225,7 @@ class GitHubMappers {
           title: 'Created repository',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'ForkEvent':
@@ -228,6 +236,7 @@ class GitHubMappers {
           title: 'Forked repository',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'ReleaseEvent':
@@ -243,6 +252,7 @@ class GitHubMappers {
           identifier: tag.isNotEmpty ? tag : null,
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       case 'WatchEvent':
@@ -256,6 +266,7 @@ class GitHubMappers {
           title: 'Starred repository',
           rawType: type,
           timestamp: timestamp,
+          timestampReported: reportedTime != null,
         );
 
       default:
