@@ -11,6 +11,7 @@ import 'package:opensource_command_center/features/dashboard/presentation/pages/
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
 import 'package:opensource_command_center/main.dart' as entry;
 
+import '../test/support/profile_contribution_summary_scenario.dart';
 import '../test/support/contribution_comparison_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
@@ -448,6 +449,12 @@ void main() {
     'Contributions compares two seven-day windows and explains missing saved observations',
     (tester) async {
       await exerciseContributionComparison(tester);
+    },
+  );
+  testWidgets(
+    'Profile summarizes only its own calendar and opens Contributions offline',
+    (tester) async {
+      await exerciseProfileContributionSummary(tester);
     },
   );
 }

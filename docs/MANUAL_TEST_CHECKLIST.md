@@ -262,6 +262,16 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   refresh should be called synced. The installed synthetic account scenario
   exercises first offline restore, a partial refresh, and a pending/recovered
   Profile refresh without visiting GitHub.
+- [ ] In Profile, check **Contribution summary** against the active account's
+  available annual calendar. Recorded zero and no observations must be
+  distinct, and the date range should end at the snapshot rather than imply
+  current data. **Open contribution history** takes you to Contributions
+  without refreshing, sharing, or changing the selected calendar period.
+  No personal counts or shortcut appear while disconnecting or in local preview.
+  When a different account connects without a calendar, its history can be
+  opened to check availability, but no previous counts appear. The installed
+  synthetic check covers saved zero, explicit refresh, retrying disconnect,
+  and replacement.
 - [ ] In **Profile**, compare **Achievements** with the active account's
   Progress unlock count. Tap the card offline to read its earned badges,
   including historical unlocks, without fetching. Unavailable progress is

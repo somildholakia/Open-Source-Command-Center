@@ -9,6 +9,7 @@ import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/widgets/github_connection_card.dart';
 import '../widgets/profile_achievements_card.dart';
+import '../widgets/profile_contribution_summary_card.dart';
 import '../widgets/profile_empty_state.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_loading_state.dart';
@@ -66,6 +67,7 @@ class ProfilePage extends StatelessWidget {
                       const GithubConnectionCard(),
                       const ProfilePublicLinkAction(),
                       AppSpacing.vSpaceMd,
+                      const ProfileContributionSummaryCard(),
                       const ProfileAchievementsCard(),
                       AppSpacing.vSpaceMd,
                       ProfileSectionCard(
