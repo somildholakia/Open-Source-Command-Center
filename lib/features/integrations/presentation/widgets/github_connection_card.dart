@@ -368,6 +368,7 @@ class _ConnectedCard extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const Text('Disconnect GitHub?'),
         content: const Text(
           'Real GitHub data will be removed from this app. You can reconnect '

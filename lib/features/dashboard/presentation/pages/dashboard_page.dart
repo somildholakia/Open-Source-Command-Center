@@ -12,6 +12,7 @@ import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../widgets/repository_workload_section.dart';
 import '../widgets/dashboard_header.dart';
 import '../widgets/dashboard_activity_summary.dart';
+import '../widgets/dashboard_today_summary.dart';
 import '../widgets/dashboard_repositories_section.dart';
 import '../widgets/github_connect_hero_card.dart';
 import '../widgets/stats_overview_grid.dart';
@@ -76,6 +77,8 @@ class DashboardPage extends StatelessWidget {
                     // Telemetry & Contribution Overview Metrics
                     const StatsOverviewGrid(),
                     AppSpacing.vSpaceLg,
+
+                    const DashboardTodaySummary(),
 
                     // Recent provider activity, kept compact for the dashboard.
                     const DashboardActivitySummary(),

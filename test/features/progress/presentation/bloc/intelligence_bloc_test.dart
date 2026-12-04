@@ -148,6 +148,35 @@ void main() {
     },
   );
 
+  test(
+    'a zero-only calendar can advance the local day without inventing progress',
+    () async {
+      var local = now;
+      final bloc = IntelligenceBloc(
+        InMemoryProgressionStore(),
+        clock: () => local,
+      );
+      addTearDown(bloc.close);
+      bloc.add(
+        connectedSource(
+          withContributions: const ContributionSummary(
+            dailyCounts: {'2026-10-08': 0},
+          ),
+        ),
+      );
+      await waitFor(bloc, (state) => state.computedAt == local);
+      expect(bloc.state.hasData, isFalse);
+      local = StreakEngine.nextDay(local);
+      bloc.add(
+        const IntelligenceLocalDayRecheck(expectedAccountId: 'github:octocat'),
+      );
+      await waitFor(bloc, (state) => state.computedAt == local);
+      expect(bloc.state.hasData, isFalse);
+      expect(bloc.state.intelligence.xp.totalXp, 0);
+      expect(bloc.state.lastSyncedAt, syncedAt);
+    },
+  );
+
   group('initial state', () {
     test('is zeroed, disconnected and presentable', () {
       final bloc = IntelligenceBloc(

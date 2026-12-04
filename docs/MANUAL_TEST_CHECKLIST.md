@@ -270,6 +270,15 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   is unavailable in local preview and when disconnecting or disconnected.
   Reconnecting as another account must not offer the old link. The installed
   airplane-mode fixture exercises both profiles and the Android clipboard.
+- [ ] On **Home**, check that **Today** separates the current local date’s
+  contribution calendar count from loaded public events with a recorded date.
+  A saved calendar can report zero or have no count; events do not replace or
+  add to that count. Counts need a valid same-day fetch time. Old, future and
+  undated events are not today's tally. New dates after a foreground return
+  and later successful refresh should update both rows without extra requests.
+  No personal values appear in local preview or after GitHub disconnect; the
+  confirmation is scrollable at 200% text. The installed synthetic fixture
+  covers the saved/live and disconnect flows.
 - [ ] On **Home**, check that **Recent events** lists only the three newest
   loaded public events (including when offline), labels the source as saved or
   synced, and does not imply a full GitHub history. **View loaded activity**

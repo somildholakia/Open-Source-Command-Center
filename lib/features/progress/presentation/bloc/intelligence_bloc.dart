@@ -322,14 +322,14 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     if (source == null ||
         source.accountId != accountId ||
         state.accountId != accountId ||
-        !state.hasData ||
         _resetsInFlight.contains(accountId)) {
       return;
     }
 
     // Compare against the evaluated period, not the age of the GitHub
-    // snapshot. Only a local day change can affect these windows. This
-    // reuses source freshness and history and does not request a refresh.
+    // snapshot. A loaded zero-only calendar can still age out of Home’s
+    // Today card even when Progress has no positive data. Reuse the source
+    // freshness and history without requesting a refresh.
     final now = _clock();
     final dayChanged = state.intelligence.quests.any(
       (quest) =>
