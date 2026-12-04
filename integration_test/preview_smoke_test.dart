@@ -16,6 +16,7 @@ import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/clipboard_test_helpers.dart';
 import '../test/support/github_authorization_scenario.dart';
+import '../test/support/home_daily_quest_scenario.dart';
 import '../test/support/home_today_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
@@ -427,6 +428,12 @@ void main() {
     'Home separates today’s saved calendar from dated public activity',
     (tester) async {
       await exerciseHomeToday(tester);
+    },
+  );
+  testWidgets(
+    'Home daily quests explain missing activity and change at local midnight',
+    (tester) async {
+      await exerciseHomeDailyQuest(tester);
     },
   );
 }

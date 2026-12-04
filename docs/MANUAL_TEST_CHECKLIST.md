@@ -2,6 +2,12 @@
 
 Use this checklist only after downloading the debug APK artifact from the latest successful GitHub Actions run.
 
+Home’s **Daily quest** uses saved or loaded GitHub data. For the offline
+review, expand **Today’s quest details** and verify the requirements remain
+readable at maximum font size; unavailable sources must not show fabricated
+progress. After a local date change, background and reopen the app and verify
+that the same panel evaluates the new day without requesting another refresh.
+
 ## Build configuration preflight
 
 The public CI debug APK deliberately has no live Firebase or GitHub identity

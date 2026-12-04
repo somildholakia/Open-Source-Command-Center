@@ -12,6 +12,7 @@ void main() {
     required DeveloperActivityType type,
     required DateTime at,
     int? commitCount,
+    bool timestampReported = true,
   }) {
     return DeveloperActivity(
       id: id,
@@ -19,6 +20,7 @@ void main() {
       repository: 'octocat/command-center',
       title: 'event $id',
       timestamp: at,
+      timestampReported: timestampReported,
       commitCount: commitCount,
     );
   }
@@ -373,6 +375,33 @@ void main() {
         'weekly_consistency@weekly:2026-10-05',
       });
       expect(intelligence.completedQuests, hasLength(4));
+    });
+
+    test('dated quests reject guessed or future observations', () {
+      final intelligence = compute(
+        withActivities: [
+          event(
+            id: 'undated',
+            type: DeveloperActivityType.pullRequestReviewed,
+            at: now.subtract(const Duration(hours: 1)),
+            timestampReported: false,
+          ),
+          event(
+            id: 'future-commit',
+            type: DeveloperActivityType.commitPushed,
+            at: now.add(const Duration(hours: 1)),
+            commitCount: 3,
+          ),
+        ],
+        withContributions: ContributionSummary(
+          fetchedAt: now.subtract(const Duration(days: 1)),
+          dailyCounts: const {'2026-10-08': 10},
+        ),
+      );
+
+      expect(intelligence.newlyCompletedQuestKeys, isEmpty);
+      expect(intelligence.metrics.contributionsToday, 0);
+      expect(intelligence.quests.where((quest) => quest.isCompleted), isEmpty);
     });
 
     test('recorded completions survive an empty data window', () {
