@@ -82,6 +82,65 @@ void main() {
     });
   });
 
+  test('streak sources exclude unreported and future work', () {
+    DeveloperActivity event(String id, DateTime at, {bool reported = true}) =>
+        DeveloperActivity(
+          id: id,
+          type: DeveloperActivityType.pullRequestReviewed,
+          repository: 'fixture/example',
+          title: id,
+          timestamp: at,
+          timestampReported: reported,
+        );
+    final summary = ContributionSummary(
+      fetchedAt: DateTime(2026, 10, 4, 6),
+      dailyCounts: const {
+        '2026-10-02': 0,
+        '2026-10-03': 4,
+        '2026-10-04': 2,
+        '2026-10-05': 1,
+        '2026-10-06': 1,
+        '2026-10-+2': 17,
+      },
+    );
+    final result = StreakEngine.compute(
+      activities: [
+        event('undated', DateTime(2026, 10, 5, 9), reported: false),
+        event('same-day future', DateTime(2026, 10, 5, 16)),
+      ],
+      contributions: summary,
+      now: monday,
+    );
+    expect(result.currentStreak, 2);
+    expect(result.longestStreak, 2);
+    expect(result.activeToday, isFalse);
+    expect(result.activeDays, 2);
+    expect(result.lastActivityDayKey, '2026-10-04');
+
+    expect(
+      StreakEngine.hasCalendarObservations(
+        ContributionSummary(
+          fetchedAt: monday,
+          dailyCounts: const {'2026-10-05': 0},
+        ),
+        now: monday,
+      ),
+      isTrue,
+      reason: 'A reported zero is still an observation.',
+    );
+    expect(
+      StreakEngine.hasCalendarObservations(
+        ContributionSummary(
+          fetchedAt: monday.add(const Duration(hours: 1)),
+          dailyCounts: const {'2026-10-05': 2},
+        ),
+        now: monday,
+      ),
+      isFalse,
+      reason: 'A snapshot from the future cannot support a streak.',
+    );
+  });
+
   group('StreakEngine.fromActiveDateKeys', () {
     test('empty data has no streak at all', () {
       final stats = StreakEngine.fromActiveDateKeys(const {});
@@ -104,6 +163,18 @@ void main() {
       expect(stats.longestStreak, 1);
       expect(stats.activeDays, 1);
       expect(stats.lastActivityDayKey, '2026-10-08');
+    });
+
+    test('direct future keys do not affect any streak or latest day', () {
+      final stats = StreakEngine.fromActiveDateKeys({
+        '2026-10-05',
+        '2026-10-06',
+        '2026-10-07',
+      }, now: monday);
+      expect(stats.currentStreak, 1);
+      expect(stats.longestStreak, 1);
+      expect(stats.lastActivityDayKey, '2026-10-05');
+      expect(stats.activeDays, 1);
     });
 
     test('a single active day builds a streak of one', () {
