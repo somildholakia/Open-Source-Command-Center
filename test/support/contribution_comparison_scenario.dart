@@ -1,0 +1,176 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contribution_trend_card.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_developer_provider.dart';
+
+class _ComparisonAuth extends AuthService {
+  @override
+  UserModel get currentUser => const UserModel(
+    uid: 'contribution-comparison-fixture',
+    displayName: 'Comparison fixture',
+  );
+}
+
+/// Saved coverage on the actual Contributions route, refreshed only through
+/// the explicit UI control. Both weekly detail groups are calculated locally.
+Future<void> exerciseContributionComparison(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  const username = 'fixture-compare';
+  const account = 'github:$username';
+  final fetched = DateTime(2026, 3, 15, 12);
+  final counts = {
+    for (var i = 1; i <= 14; i++)
+      if (i != 3) contributionDateKey(DateTime(2026, 3, i)): i == 7 ? 0 : 2,
+    '2026-03-15': 912,
+  };
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ),
+  );
+  await LocalSnapshotStore(prefs).write(
+    accountId: account,
+    namespace: 'contributions',
+    payload: ProviderSnapshotCodec.encodeContributions(
+      ContributionSummary(dailyCounts: counts, fetchedAt: fetched),
+    ),
+    schemaVersion: 1,
+  );
+  final provider = FakeDeveloperProvider(
+    connected: true,
+    dataFailure: const RateLimited(),
+    profile: const DeveloperProfile(
+      id: username,
+      username: username,
+      displayName: '',
+      avatarUrl: '',
+      profileUrl: '',
+    ),
+  );
+  List<int> requests() => [
+    provider.fetchProfileCalls,
+    provider.fetchRepositoriesCalls,
+    provider.fetchActivityCalls,
+    provider.fetchContributionsCalls,
+  ];
+  final card = find.byType(ContributionTrendCard);
+  final breakdown = find.byKey(const ValueKey('contribution-trend-breakdown'));
+  Finder inCard(String label) =>
+      find.descendant(of: card, matching: find.text(label));
+  Finder inDay(int day, String label) => find.descendant(
+    of: find.byKey(
+      ValueKey('trend-day-${contributionDateKey(DateTime(2026, 3, day))}'),
+    ),
+    matching: find.text(label),
+  );
+  Finder nav(String route) => find.byKey(ValueKey('navigation-$route'));
+  Future<void> awaitVisible(Finder target, String label) async {
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (target.evaluate().isNotEmpty) return;
+    }
+    fail('Contribution comparison did not show $label');
+  }
+
+  Future<void> tap(Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  try {
+    await tester.pumpWidget(
+      App(
+        authService: _ComparisonAuth(),
+        developerProvider: provider,
+        progressionClock: () => fetched,
+      ),
+    );
+    await awaitVisible(nav('/contributions'), 'the route');
+    await tap(nav('/contributions'));
+    final annual = find.widgetWithText(ChoiceChip, 'Last 12 Months');
+    await awaitVisible(annual, 'calendar period controls');
+    if (!tester.widget<ChoiceChip>(annual).selected) await tap(annual);
+    final partial = inCard('13 of 14 complete calendar days are recorded.');
+    await awaitVisible(partial, 'the saved calendar coverage');
+    expect(inCard('Saved contribution calendar'), findsOneWidget);
+    expect(inCard('6 of 7 days recorded'), findsOneWidget);
+    expect(inCard('7 of 7 days recorded'), findsOneWidget);
+    expect(breakdown, findsNothing);
+    final before = requests();
+    await tap(inCard('View comparison days'));
+    expect(breakdown, findsOneWidget);
+    expect(inDay(3, 'Not reported'), findsOneWidget);
+    expect(inDay(7, '0 contributions'), findsOneWidget);
+    expect(inDay(14, '2 contributions'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trend-day-2026-03-15')), findsNothing);
+    expect(inCard('14 contributions · 2 more'), findsNothing);
+    expect(requests(), before);
+
+    // The comparison is tied to the snapshot, not the chosen heatmap page.
+    await tap(find.text('Earlier weeks'));
+    expect(inDay(3, 'Not reported'), findsOneWidget);
+    expect(inDay(14, '2 contributions'), findsOneWidget);
+    expect(partial, findsOneWidget);
+    await tap(find.text('Later weeks'));
+    expect(requests(), before);
+
+    provider
+      ..dataFailure = null
+      ..contributions = ContributionSummary(
+        fetchedAt: fetched,
+        dailyCounts: {...counts, '2026-03-03': 2},
+      );
+    await tap(find.text('Retry'));
+    await awaitVisible(
+      inCard('14 contributions · 2 more'),
+      'a complete comparison',
+    );
+    expect(partial, findsNothing);
+    expect(inCard('Loaded contribution calendar'), findsOneWidget);
+    expect(inDay(3, '2 contributions'), findsOneWidget);
+    expect(inDay(7, '0 contributions'), findsOneWidget);
+    expect(requests(), [for (final count in before) count + 1]);
+    expect(tester.takeException(), isNull);
+
+    final month = find.widgetWithText(ChoiceChip, 'This Month');
+    await tap(month);
+    expect(card, findsNothing);
+    await tap(find.widgetWithText(ChoiceChip, 'Last 12 Months'));
+    expect(inCard('14 contributions · 2 more'), findsOneWidget);
+    expect(breakdown, findsNothing);
+    expect(requests(), [for (final count in before) count + 1]);
+
+    await tap(nav('/profile'));
+    await tap(find.text('Disconnect'));
+    await tap(find.widgetWithText(FilledButton, 'Disconnect'));
+    await tap(nav('/contributions'));
+    expect(card, findsNothing);
+    expect(provider.disconnectCalls, 1);
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: '320/800dp Contributions and Profile reflow',
+    );
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  }
+}

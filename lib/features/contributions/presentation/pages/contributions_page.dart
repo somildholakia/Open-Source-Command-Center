@@ -69,6 +69,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       !identical(previous.contributions, current.contributions) ||
       previous.isContributionSaved != current.isContributionSaved ||
       previous.isDisconnecting != current.isDisconnecting ||
+      previous.needsDisconnectRetry != current.needsDisconnectRetry ||
       ((current.isContributionSaved || current.contributions == null) &&
           previous.isBusy != current.isBusy) ||
       _visibleFailure(previous) != _visibleFailure(current);
@@ -406,9 +407,13 @@ class _ContributionsPageState extends State<ContributionsPage> {
           child: Text('Weeks ${start + 1}–$end of ${calendar.weekCount}'),
         ),
       ],
-      if (isYear) ...[
+      if (isYear && !state.isDisconnecting && !state.needsDisconnectRetry) ...[
         AppSpacing.vSpaceLg,
-        ContributionTrendCard(summary: summary),
+        ContributionTrendCard(
+          key: ValueKey(_owner(state)),
+          summary: summary,
+          isSaved: state.isContributionSaved,
+        ),
       ],
     ];
   }

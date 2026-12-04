@@ -11,6 +11,13 @@ The display reports the absolute difference, not a percentage against zero.
 All processing uses the already-fetched calendar on the device. No additional
 provider call, permission, scheduled sync, or server-side storage is needed.
 
+In **Last 12 Months**, the card shows each comparison range, how many
+of its seven days were observed, and a total only for a complete range.
+**View comparison days** expands both groups of exact dated counts and labels
+unreported days separately from observed zero. The card marks saved versus
+loaded source, stays independent of heatmap paging, and updates only when
+the available calendar changes. It never fetches data by itself.
+
 To check the calendar transition behavior locally:
 
     TZ=America/New_York flutter test test/domain/intelligence/contribution_trend_test.dart
