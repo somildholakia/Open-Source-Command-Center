@@ -15,6 +15,7 @@ import 'package:opensource_command_center/features/contributions/presentation/wi
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_header.dart';
 import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:opensource_command_center/features/dashboard/presentation/widgets/dashboard_activity_summary.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
@@ -354,6 +355,63 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await checkIncompleteProfile(hadFullSync: false);
   expect(github.fetchProfileCalls, failedRestoreRequests);
   await openTab('/');
+  final dashboardSnapshot = find.byType(DashboardActivitySummary);
+  await revealOnHome(find.text('YOUR ACTIVITY SNAPSHOT'));
+  final recentHomeEvents = find.byKey(
+    const ValueKey('home-recent-activity-preview'),
+  );
+  expect(
+    recentHomeEvents,
+    findsOneWidget,
+    reason:
+        'Home should show the actual loaded events, not only aggregate counts.',
+  );
+  Finder withinHomeActivity(Finder finder) =>
+      find.descendant(of: dashboardSnapshot, matching: finder);
+  for (final title in [
+    'Saved navigation fix',
+    savedReviewTitle,
+    'Saved archive documentation',
+  ]) {
+    expect(
+      find.descendant(of: recentHomeEvents, matching: find.text(title)),
+      findsOneWidget,
+    );
+  }
+  expect(
+    withinHomeActivity(find.text('Similar repository event')),
+    findsNothing,
+  );
+  expect(
+    withinHomeActivity(find.text('Saved activity on this device')),
+    findsOneWidget,
+  );
+  expect(withinHomeActivity(find.text('Synced activity')), findsNothing);
+  List<int> homeActivityRequests() => [
+    github.fetchActivityCalls,
+    github.fetchProfileCalls,
+    github.fetchRepositoriesCalls,
+    github.fetchContributionsCalls,
+  ];
+  final beforeHomeFeed = homeActivityRequests();
+  final openHomeFeed = withinHomeActivity(
+    find.widgetWithText(TextButton, 'View loaded activity'),
+  );
+  await revealOnHome(openHomeFeed);
+  expect(tester.getSize(openHomeFeed).height, greaterThanOrEqualTo(48));
+  await tester.tap(openHomeFeed);
+  await tester.pumpAndSettle();
+  expect(find.byType(ActivityPage), findsOneWidget);
+  expect(
+    GoRouterState.of(tester.element(find.byType(ActivityPage))).uri.toString(),
+    '/activity',
+  );
+  expect(find.text('Saved feed'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsNothing);
+  expect(loadedActivityTitles(), contains('Similar repository event'));
+  expect(homeActivityRequests(), beforeHomeFeed);
+  await openTab('/');
+  expect(homeActivityRequests(), beforeHomeFeed);
   await revealOnHome(find.text('8 open issues and pull requests'));
   expect(find.text('Saved repository data'), findsOneWidget);
   expect(currentIntegration().repositories, hasLength(30));
@@ -1400,6 +1458,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Refresh'), findsNothing);
   await openTab('/');
   expect(syncOn(DashboardPage), findsNothing);
+  expect(recentHomeEvents, findsNothing);
+  expect(withinHomeActivity(find.text('View loaded activity')), findsNothing);
   await openTab('/profile');
   expect(pendingRemoval, findsOneWidget);
 
@@ -1645,6 +1705,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Archive project 30'), findsNothing);
   expect(find.text('Explore 2 loaded repositories'), findsNothing);
   expect(find.byTooltip('View activity for fixture-bob/archive'), findsNothing);
+  await revealOnHome(withinHomeActivity(find.text('Synced activity')));
+  expect(
+    withinHomeActivity(find.text('Replacement account commit')),
+    findsOneWidget,
+  );
+  expect(withinHomeActivity(find.text(savedReviewTitle)), findsNothing);
 
   // Fail a refresh to prove the compact row works with saved data, with no
   // expanded explorer and no workload shortcut for the unreported count.

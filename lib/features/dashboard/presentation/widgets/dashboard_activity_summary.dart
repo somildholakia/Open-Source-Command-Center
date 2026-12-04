@@ -1,17 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../domain/domain.dart';
+import '../../../activity/presentation/widgets/activity_item.dart';
+import '../../../activity/presentation/widgets/activity_type_badge.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 
-/// A compact, live snapshot of recent contribution activity on the dashboard.
+/// A compact snapshot of the current account's loaded public activities.
 /// All values are derived from the normalized, cached provider feed.
 class DashboardActivitySummary extends StatelessWidget {
   const DashboardActivitySummary({super.key});
+
+  static bool _hasActiveAccount(IntegrationState state) =>
+      state.isConnected &&
+      state.connection?.account != null &&
+      !state.isDisconnecting &&
+      !state.needsDisconnectRetry;
+
+  static String _emptyMessage(IntegrationState state) {
+    if (state.hasActivitySnapshot) {
+      return state.isActivitySaved
+          ? 'The saved feed contains no public events.'
+          : 'No recent public events were reported.';
+    }
+    if (state.isBusy) return 'Loading your recent activity…';
+    final failure = state.activityFailure;
+    return failure == null
+        ? 'Recent activity has not loaded yet.'
+        : failureMessage(failure);
+  }
+
+  static void _openActivity(BuildContext context, ConnectedAccount account) {
+    final current = context.read<IntegrationBloc>().state;
+    final identity = current.connection?.account;
+    // A stale card tapped before rebuild cannot open for a different account.
+    if (!_hasActiveAccount(current) ||
+        identity?.providerId != account.providerId ||
+        identity?.username.toLowerCase() != account.username.toLowerCase() ||
+        !current.hasActivitySnapshot ||
+        current.activities.isEmpty) {
+      return;
+    }
+    context.go(AppRouter.activity);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,17 +56,23 @@ class DashboardActivitySummary extends StatelessWidget {
     return BlocBuilder<IntegrationBloc, IntegrationState>(
       buildWhen: (previous, current) =>
           previous.phase != current.phase ||
+          previous.connection?.account != current.connection?.account ||
           previous.activities != current.activities ||
-          previous.failure != current.failure ||
-          previous.isLoadingData != current.isLoadingData,
+          previous.hasActivitySnapshot != current.hasActivitySnapshot ||
+          previous.isActivitySaved != current.isActivitySaved ||
+          previous.activityFailure != current.activityFailure ||
+          previous.isDisconnecting != current.isDisconnecting ||
+          previous.needsDisconnectRetry != current.needsDisconnectRetry ||
+          previous.isBusy != current.isBusy,
       builder: (context, state) {
-        if (!state.isConnected &&
-            state.phase != IntegrationPhase.error &&
-            state.phase != IntegrationPhase.expired) {
+        final account = state.connection?.account;
+        if (account == null || !_hasActiveAccount(state)) {
           return const SizedBox.shrink();
         }
 
-        final recent = state.activities.take(5).toList(growable: false);
+        final recent = state.hasActivitySnapshot
+            ? state.activities.take(5).toList(growable: false)
+            : const <DeveloperActivity>[];
         final pullRequests = recent
             .where(
               (event) =>
@@ -75,7 +118,7 @@ class DashboardActivitySummary extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (state.isLoadingData)
+                  if (state.isBusy && !state.hasActivitySnapshot)
                     const SizedBox(
                       width: 16,
                       height: 16,
@@ -84,46 +127,28 @@ class DashboardActivitySummary extends StatelessWidget {
                 ],
               ),
               AppSpacing.vSpaceMd,
-              if (state.failure != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.cloud_off_rounded,
-                        color: scheme.error,
-                        size: 18,
-                      ),
-                      AppSpacing.hSpaceXs,
-                      Expanded(
-                        child: Text(
-                          failureMessage(state.failure!),
-                          style: AppTypography.bodySmall.copyWith(
-                            color: scheme.error,
-                          ),
-                        ),
-                      ),
-                      if (state.repositories.isNotEmpty)
-                        TextButton(
-                          onPressed: () => context.read<IntegrationBloc>().add(
-                            const IntegrationDataRefreshRequested(),
-                          ),
-                          child: const Text('Retry'),
-                        ),
-                    ],
-                  ),
-                ),
-              if (recent.isEmpty)
+              if (state.hasActivitySnapshot) ...[
                 Text(
-                  state.isLoadingData
-                      ? 'Loading your recent activity…'
-                      : 'Your recent GitHub activity will show up here.',
-                  style: AppTypography.bodySmall.copyWith(
+                  state.isActivitySaved
+                      ? 'Saved activity on this device'
+                      : 'Synced activity',
+                  style: AppTypography.captionSmall.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
+                ),
+                AppSpacing.vSpaceSm,
+              ],
+              if (recent.isEmpty)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _emptyMessage(state),
+                    style: AppTypography.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 )
-              else
+              else ...[
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
@@ -139,16 +164,95 @@ class DashboardActivitySummary extends StatelessWidget {
                       accent: AppColors.successAccent,
                     ),
                     _ActivityMetric(
-                      label: 'Events loaded',
+                      label: 'Events in snapshot',
                       value: recent.length,
                       accent: const Color(0xFFFF8A4C),
                     ),
                   ],
                 ),
+                AppSpacing.vSpaceLg,
+                Column(
+                  key: const ValueKey('home-recent-activity-preview'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        'Recent events',
+                        style: AppTypography.labelLarge.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    AppSpacing.vSpaceXs,
+                    for (final event in recent.take(3))
+                      _RecentActivityRow(event: event),
+                  ],
+                ),
+                TextButton.icon(
+                  onPressed: () => _openActivity(context, account),
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text('View loaded activity'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                ),
+              ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _RecentActivityRow extends StatelessWidget {
+  const _RecentActivityRow({required this.event});
+
+  final DeveloperActivity event;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final kind = activityTypeFromDomain(event.type);
+    final metadata = [
+      kind.label,
+      if (event.repository.isNotEmpty) event.repository,
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ActivityTypeBadge(type: kind, size: 26),
+          AppSpacing.hSpaceSm,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  event.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  metadata,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.captionSmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
