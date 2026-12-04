@@ -819,6 +819,95 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(loadedActivityTitles(), contains('Synced navigation fix'));
   expect(find.text('Clear repository filter'), findsOneWidget);
 
+  final oldActivityError = find.text(
+    'No network connection. Check your internet and try again. '
+    'Showing saved activity.',
+  );
+  expect(oldActivityError, findsOneWidget);
+  final heldActivityRetry = Completer<void>();
+  addTearDown(() {
+    if (!heldActivityRetry.isCompleted) heldActivityRetry.complete();
+  });
+  github.onFetch = () => heldActivityRetry.future;
+  final beforeSavedActivityRetry = requests();
+  await revealControl(activityRetry);
+  await tester.tap(activityRetry);
+  await until(
+    () => inProgress.evaluate().isNotEmpty && currentIntegration().isBusy,
+    'pending retry of scoped saved Activity',
+  );
+  expect(
+    oldActivityError,
+    findsNothing,
+    reason: 'The previous failure is not the status of an in-flight check.',
+  );
+  final savedActivityPending = find.text(
+    'Checking GitHub for updates. Showing saved activity.',
+  );
+  Future<void> revealWhileActivityIsBusy(Finder control) async {
+    // The toolbar has an indeterminate spinner; it must not be settled while
+    // the test intentionally holds the provider response open.
+    await tester.ensureVisible(control);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(control.hitTestable(), findsOneWidget);
+  }
+
+  await revealWhileActivityIsBusy(savedActivityPending);
+  expectReadableText(tester, savedActivityPending);
+  expect(
+    find.ancestor(
+      of: savedActivityPending,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsWidgets,
+  );
+  expect(inProgress, findsOneWidget);
+  expect(tester.widget<IconButton>(inProgress).onPressed, isNull);
+  expect(activityRetry, findsNothing);
+  expect(find.text('Refresh'), findsNothing);
+  expect(find.text('Saved feed'), findsOneWidget);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+
+  // A refresh does not block filtering the snapshot, reset its repository
+  // scope, or issue a new request when the user edits or clears their query.
+  await revealWhileActivityIsBusy(search);
+  await tester.enterText(search, 'not-a-fixture-event');
+  await tester.testTextInput.receiveAction(TextInputAction.search);
+  await tester.pump(const Duration(milliseconds: 300));
+  expect(
+    find.text('No loaded activities match your search and filters.'),
+    findsOneWidget,
+  );
+  final clearSearchDuringRetry = find.byTooltip('Clear activity search');
+  await revealWhileActivityIsBusy(clearSearchDuringRetry);
+  await tester.tap(clearSearchDuringRetry);
+  await tester.pump(const Duration(milliseconds: 300));
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
+  final savedCard = find.text('Synced navigation fix');
+  if (savedCard.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(
+      savedCard,
+      260,
+      scrollable: activityFeedScrollable(),
+    );
+  }
+  await revealWhileActivityIsBusy(savedCard);
+  expect(find.text('Clear repository filter'), findsOneWidget);
+  expect(requests(), [for (final count in beforeSavedActivityRetry) count + 1]);
+
+  github.onFetch = null;
+  heldActivityRetry.complete();
+  await until(
+    () =>
+        oldActivityError.evaluate().isNotEmpty && !currentIntegration().isBusy,
+    'typed offline failure returns after the held Activity retry',
+  );
+  expect(savedActivityPending, findsNothing);
+  expect(activityRetry, findsOneWidget);
+  expect(loadedActivityTitles(), contains('Synced navigation fix'));
+
   // An overlay may briefly report inactive. Only a full background return
   // gets one automatic attempt, and it may fail without replacing the feed.
   expect(currentIntegration().canRetryNetworkOnResume, isTrue);
