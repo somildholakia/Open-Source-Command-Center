@@ -248,6 +248,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   network failure and a Contributions rate limit with a known reset time. The
   saved calendar remains usable; switching tabs does not retry. A subsequent
   successful refresh clears the calendar warning.
+- [ ] If a new account has repositories or Activity but no calendar snapshot,
+  retry the first failed calendar request. Contributions says it is loading
+  and does not claim there is no history or show another Retry while waiting.
+  A retry uses the same shared refresh; only a successful empty calendar is
+  labeled empty. The installed offline suite checks failure, pending retry,
+  and recovery for a synthetic replacement account.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. Close it, change period or history

@@ -1167,7 +1167,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         ),
     ]
     ..failActivity = false
-    ..failContributions = false;
+    ..failContributions = true;
   final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
   await revealControl(connect);
   await tester.tap(connect);
@@ -1176,10 +1176,67 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'replacement account',
   );
   await openTab('/contributions');
+  final firstCalendarError = find.text(
+    'No network connection. Check your internet and try again.',
+  );
+  await until(
+    () =>
+        firstCalendarError.evaluate().isNotEmpty &&
+        !currentIntegration().isBusy,
+    'replacement account without a contribution snapshot',
+  );
+  expect(currentIntegration().hasActivitySnapshot, isTrue);
+  expect(currentIntegration().repositories, hasLength(1));
+  expect(currentIntegration().contributions, isNull);
+  expect(calendarWidget, findsNothing);
+  expect(total(), isNull);
+
+  final allowFirstCalendar = Completer<void>();
+  addTearDown(() {
+    if (!allowFirstCalendar.isCompleted) allowFirstCalendar.complete();
+  });
+  github
+    ..failContributions = false
+    ..onFetch = () => allowFirstCalendar.future;
+  final beforeFirstCalendar = requests();
+  await revealControl(retry);
+  await tester.tap(retry);
+  await until(
+    () => currentIntegration().isRefreshing,
+    'first calendar retry while other account data is already loaded',
+  );
+  expect(currentIntegration().isLoadingData, isFalse);
+  final firstCalendarLoading = find.text('Loading your contribution calendar…');
+  expect(
+    firstCalendarLoading,
+    findsOneWidget,
+    reason: 'A pending first calendar is not an empty contribution history.',
+  );
+  await revealControl(firstCalendarLoading);
+  expectReadableText(tester, firstCalendarLoading);
+  expect(
+    find.ancestor(
+      of: firstCalendarLoading,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsWidgets,
+  );
+  expect(find.textContaining('No contributions recorded'), findsNothing);
+  expect(firstCalendarError, findsNothing);
+  expect(retry, findsNothing);
+  expect(calendarWidget, findsNothing);
+  expect(requests(), [for (final count in beforeFirstCalendar) count + 1]);
+
+  github.onFetch = null;
+  allowFirstCalendar.complete();
   await until(
     () => visible('LIVE') && total() == '37',
     'replacement account calendar',
   );
+  expect(firstCalendarLoading, findsNothing);
+  expect(requests(), [for (final count in beforeFirstCalendar) count + 1]);
   expect(total(), '37');
   expect(shownWeeks(), isNot(same(olderPage)));
   expect(shownWeeks().first.first.date, recentFirst);

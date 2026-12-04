@@ -63,9 +63,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
       !identical(previous.contributions, current.contributions) ||
       previous.isContributionSaved != current.isContributionSaved ||
       previous.isDisconnecting != current.isDisconnecting ||
-      (current.isContributionSaved && previous.isBusy != current.isBusy) ||
-      (current.contributions == null &&
-          previous.isLoadingData != current.isLoadingData) ||
+      ((current.isContributionSaved || current.contributions == null) &&
+          previous.isBusy != current.isBusy) ||
       _visibleFailure(previous) != _visibleFailure(current);
 
   void _updateCalendarSource(IntegrationState state) {
@@ -213,12 +212,16 @@ class _ContributionsPageState extends State<ContributionsPage> {
 
     final summary = state.contributions;
 
-    // First load (no data yet).
-    if (summary == null && state.isLoadingData) {
-      return const [
-        StatusMessageCard(
-          icon: Icons.calendar_month_rounded,
-          message: 'Loading your contribution calendar…',
+    // This can be the calendar's first load even if another tab already has
+    // data and the shared integration is performing a refresh.
+    if (summary == null && state.isBusy) {
+      return [
+        Semantics(
+          liveRegion: true,
+          child: const StatusMessageCard(
+            icon: Icons.calendar_month_rounded,
+            message: 'Loading your contribution calendar…',
+          ),
         ),
       ];
     }
@@ -239,7 +242,16 @@ class _ContributionsPageState extends State<ContributionsPage> {
       ];
     }
 
-    if (summary == null || summary.dailyCounts.isEmpty) {
+    if (summary == null) {
+      return const [
+        StatusMessageCard(
+          icon: Icons.calendar_month_rounded,
+          message: 'Contribution history hasn’t loaded yet.',
+        ),
+      ];
+    }
+
+    if (summary.dailyCounts.isEmpty) {
       return const [
         StatusMessageCard(
           icon: Icons.inbox_rounded,
