@@ -53,6 +53,7 @@ on:
       - improve/filter-loaded-repositories
       - improve/refresh-local-quest-windows
       - improve/verify-painted-apk-theme
+      - improve/profile-earned-achievements
   pull_request:
     branches:
       - main
@@ -110,6 +111,7 @@ on:
       - improve/copy-public-developer-profile
       - improve/filter-loaded-repositories
       - improve/refresh-local-quest-windows
+      - improve/verify-painted-apk-theme
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

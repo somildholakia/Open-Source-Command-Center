@@ -19,7 +19,9 @@ import 'package:opensource_command_center/features/dashboard/presentation/pages/
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/dashboard_activity_summary.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
+import 'package:opensource_command_center/features/profile/presentation/widgets/profile_section_card.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_achievement_card.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -104,7 +106,10 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final previousProgress = ProgressionRecord.empty.withQuestCompleted(
     historicalQuest,
   );
-  await progression.save(aliceProgression, previousProgress);
+  await progression.save(
+    aliceProgression,
+    previousProgress.withAchievement('release_engineer', DateTime(2020, 1, 1)),
+  );
   await progression.save(otherProgression, previousProgress);
   const alice = ConnectedAccount(
     providerId: 'github',
@@ -365,6 +370,75 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await openTab('/profile');
   await checkIncompleteProfile(hadFullSync: false);
   expect(github.fetchProfileCalls, failedRestoreRequests);
+
+  final achievements = find.widgetWithText(ProfileSectionCard, 'Achievements');
+  final earnedDialog = find.widgetWithText(AlertDialog, 'Earned achievements');
+  IntelligenceState displayedProgress() =>
+      tester.element(find.byType(MainShell)).read<IntelligenceBloc>().state;
+
+  Future<void> openEarnedAchievements(String accountId) async {
+    await until(
+      () =>
+          displayedProgress().accountId == accountId &&
+          displayedProgress().hasData &&
+          !displayedProgress().busy,
+      'account-scoped achievements available in Progress',
+    );
+    final current = displayedProgress();
+    final count = current.intelligence.unlockedAchievementCount;
+    expect(count, greaterThan(0));
+    await revealControl(achievements);
+    expect(tester.getSize(achievements).height, greaterThanOrEqualTo(48));
+    final summary = tester.widget<ProfileSectionCard>(achievements);
+    expect(
+      summary.subtitle,
+      contains('$count unlocked'),
+      reason: 'Profile must agree with the actual saved unlock count.',
+    );
+    expect(summary.onTap, isNotNull);
+    await tester.tap(achievements);
+    await tester.pumpAndSettle();
+    expect(earnedDialog, findsOneWidget);
+    final cards = find.descendant(
+      of: earnedDialog,
+      matching: find.byType(ProgressAchievementCard),
+    );
+    expect(cards, findsNWidgets(count));
+    expect(
+      tester
+          .widgetList<ProgressAchievementCard>(cards)
+          .every((card) => card.status.unlocked),
+      isTrue,
+    );
+  }
+
+  Future<void> closeEarnedAchievements() async {
+    final close = find.descendant(
+      of: earnedDialog,
+      matching: find.widgetWithText(TextButton, 'Close'),
+    );
+    await revealControl(close);
+    expect(tester.getSize(close).height, greaterThanOrEqualTo(48));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(earnedDialog, findsNothing);
+  }
+
+  final beforeBadges = requests();
+  await openEarnedAchievements(aliceProgression);
+  final priorBadge = find.descendant(
+    of: earnedDialog,
+    matching: find.text('Release Engineer'),
+  );
+  await revealControl(priorBadge);
+  expect(
+    find.descendant(of: earnedDialog, matching: find.text('Saved progress')),
+    findsOneWidget,
+  );
+  expect(requests(), beforeBadges);
+  await closeEarnedAchievements();
+  expect(requests(), beforeBadges);
+
   final shareProfile = find.widgetWithText(
     OutlinedButton,
     'Share GitHub profile',
@@ -1605,6 +1679,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await openTab('/profile');
   expect(pendingRemoval, findsOneWidget);
   expect(shareProfile, findsNothing);
+  expect(tester.widget<ProfileSectionCard>(achievements).onTap, isNull);
+  expect(find.text('0 unlocked'), findsNothing);
 
   final integration = tester
       .element(find.byType(MainShell))
@@ -1730,6 +1806,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await expectAliceSnapshots(retained: false);
   await openTab('/profile');
   expect(shareProfile, findsNothing);
+  expect(tester.widget<ProfileSectionCard>(achievements).onTap, isNull);
 
   const replacementArchive = Repository(
     id: 'fixture-bob-archive',
@@ -1767,6 +1844,15 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   await until(() => !currentIntegration().isBusy, 'replacement profile data');
   final beforeReplacementShare = requests();
+  await openEarnedAchievements('github:fixture-bob');
+  expect(priorBadge, findsNothing);
+  final replacementBadge = find.descendant(
+    of: earnedDialog,
+    matching: find.text('First Steps'),
+  );
+  await revealControl(replacementBadge);
+  await closeEarnedAchievements();
+  expect(requests(), beforeReplacementShare);
   await showPublicProfile('fixture-bob');
   expect(find.text('https://github.com/fixture-alice'), findsNothing);
   await tester.tap(copyProfile);

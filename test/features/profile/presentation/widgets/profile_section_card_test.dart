@@ -5,13 +5,15 @@ import 'package:opensource_command_center/features/profile/presentation/widgets/
 
 void main() {
   group('ProfileSectionCard', () {
-    testWidgets('renders icon, title, subtitle, and chevron', (
+    testWidgets('renders icon, title, subtitle, and actionable chevron', (
       WidgetTester tester,
     ) async {
+      var taps = 0;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
-          home: const ProfileSectionCard(
+          home: ProfileSectionCard(
+            onTap: () => taps++,
             icon: Icons.link_rounded,
             title: 'Connected Accounts',
             subtitle: 'No accounts connected',
@@ -24,12 +26,14 @@ void main() {
       expect(find.text('No accounts connected'), findsOneWidget);
       expect(find.byIcon(Icons.link_rounded), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      await tester.tap(find.text('Connected Accounts'));
+      expect(taps, 1);
     });
 
-    testWidgets('onTap does not navigate (presentation-only)', (
+    testWidgets('informational card has no phantom tap or chevron', (
       WidgetTester tester,
     ) async {
-      // Tap the card — it should not throw or navigate.
+      // A card with no action should not look or announce that it opens more.
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.darkTheme,
@@ -41,6 +45,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNothing);
+      expect(tester.widget<InkWell>(find.byType(InkWell)).onTap, isNull);
 
       await tester.tap(find.text('Settings'));
       await tester.pump();
