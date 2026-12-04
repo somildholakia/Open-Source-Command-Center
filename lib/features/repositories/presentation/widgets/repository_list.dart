@@ -14,22 +14,30 @@ import '../../../../domain/domain.dart';
 class RepositoryList extends StatelessWidget {
   final List<Repository> repositories;
   final int maxItems;
+  final ValueChanged<Repository>? onViewActivity;
 
   const RepositoryList({
     super.key,
     required this.repositories,
     this.maxItems = 3,
+    this.onViewActivity,
   });
 
   @override
   Widget build(BuildContext context) {
     final visible = repositories.take(maxItems).toList(growable: false);
+    final openActivity = onViewActivity;
 
     return Column(
       children: [
         for (var i = 0; i < visible.length; i++) ...[
           if (i > 0) AppSpacing.vSpaceSm,
-          RepositoryCard(repository: visible[i]),
+          RepositoryCard(
+            repository: visible[i],
+            onViewActivity: openActivity == null
+                ? null
+                : () => openActivity(visible[i]),
+          ),
         ],
       ],
     );
@@ -132,7 +140,8 @@ class RepositoryCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (onViewActivity != null) ...[
+          if (onViewActivity != null &&
+              repository.fullName.trim().isNotEmpty) ...[
             AppSpacing.vSpaceXxs,
             TextButton.icon(
               onPressed: onViewActivity,

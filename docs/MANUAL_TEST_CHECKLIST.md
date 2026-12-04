@@ -230,6 +230,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   an open-work count. Only that repository's already loaded events appear.
   Back returns to the same expanded search and sort; this drill-down does not
   fetch, open a browser, or add the repository name to the route URL.
+- [ ] With three or fewer loaded repositories, use **View activity** on a
+  recent repository without a reported workload count. No expanded explorer
+  is necessary. Back returns to the same Home card without a provider request.
+  The installed airplane-mode suite checks a saved two-repository replacement
+  account, exact Activity scoping, and one Back even after rapid taps.
 - [ ] From **Home → Repository workload**, use **View activity** to open the
   recent local feed for that exact repository. Similar names must not match.
   Check saved data while offline; the shortcut should not fetch, populate the

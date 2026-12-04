@@ -29,6 +29,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   // A device display preference only. Search terms and account data never
   // leave the screen through this key.
   static const _sortKey = 'repository_explorer_sort_v1';
+  static const _previewLimit = 3;
   final _search = TextEditingController();
   var _expanded = false;
   var _order = _Order.recent;
@@ -102,13 +103,20 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   @override
   Widget build(BuildContext context) {
     final repositories = widget.repositories;
-    if (!_expanded || repositories.length <= 3) {
+    final hasExpandedView = repositories.length > _previewLimit;
+    final openActivity = widget.onViewActivity == null ? null : _openActivity;
+    if (!_expanded || !hasExpandedView) {
       return SliverToBoxAdapter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            RepositoryList(repositories: repositories),
-            if (repositories.length > 3)
+            RepositoryList(
+              repositories: repositories,
+              maxItems: _previewLimit,
+              // Small accounts have no expanded result to open instead.
+              onViewActivity: hasExpandedView ? null : openActivity,
+            ),
+            if (hasExpandedView)
               TextButton.icon(
                 onPressed: _toggle,
                 style: _buttonStyle,
@@ -200,11 +208,9 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
             return RepositoryCard(
               key: ValueKey(repository.id),
               repository: repository,
-              onViewActivity:
-                  widget.onViewActivity == null ||
-                      repository.fullName.trim().isEmpty
+              onViewActivity: openActivity == null
                   ? null
-                  : () => _openActivity(repository),
+                  : () => openActivity(repository),
             );
           },
           separatorBuilder: (_, _) => AppSpacing.vSpaceSm,

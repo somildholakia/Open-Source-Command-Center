@@ -17,6 +17,7 @@ import 'package:opensource_command_center/features/dashboard/presentation/widget
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/streak_and_quest_cards.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
@@ -250,12 +251,19 @@ void main() {
       expect(find.text('2'), findsWidgets); // pull requests opened + merged
       expect(find.text('1'), findsWidgets); // issues solved / reviews
 
-      // Repositories section renders real normalized repositories.
-      await revealHomeControl(tester, find.text('command-center'));
-      expect(find.text('REPOSITORIES'), findsOneWidget);
+      // The heading and the recent card may occupy different viewport
+      // positions once the small-list action is present.
+      await revealHomeControl(tester, find.text('REPOSITORIES'));
       expect(find.text('MOST RECENT'), findsOneWidget);
-      expect(find.text('command-center'), findsOneWidget);
+      await revealHomeControl(tester, find.text('command-center'));
       expect(find.text('Dart'), findsOneWidget);
+      await revealHomeControl(
+        tester,
+        find.descendant(
+          of: find.widgetWithText(RepositoryCard, 'command-center'),
+          matching: find.text('View activity'),
+        ),
+      );
       await revealHomeControl(tester, find.text('Repository workload'));
       expect(
         find.textContaining('review requests and CI checks are not synced'),
