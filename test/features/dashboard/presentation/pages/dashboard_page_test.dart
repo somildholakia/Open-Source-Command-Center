@@ -10,6 +10,7 @@ import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/pages/dashboard_page.dart';
+import 'package:opensource_command_center/features/dashboard/presentation/widgets/dashboard_activity_summary.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/repository_workload_section.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/dashboard_header.dart';
 import 'package:opensource_command_center/features/dashboard/presentation/widgets/github_connect_hero_card.dart';
@@ -276,6 +277,56 @@ void main() {
       expect(provider.fetchActivityCalls, greaterThan(0));
     });
 
+    testWidgets(
+      'Home distinguishes a known empty feed from a failed first fetch',
+      (tester) async {
+        final provider = FakeDeveloperProvider(connected: true);
+        await tester.pumpWidget(
+          createTestWidget(
+            provider: provider,
+            store: InMemoryConnectionStore(
+              ProviderConnectionRecord.connected(
+                providerId: 'github',
+                account: const ConnectedAccount(
+                  providerId: 'github',
+                  username: 'octocat',
+                  avatarUrl: '',
+                  profileUrl: '',
+                ),
+              ),
+            ),
+          ),
+        );
+        await settleIntegration(tester);
+        final summary = find.byType(DashboardActivitySummary);
+        Finder within(Finder item) =>
+            find.descendant(of: summary, matching: item);
+        final knownEmpty = within(
+          find.text('No recent public events were reported.'),
+        );
+        await revealHomeControl(tester, knownEmpty);
+        expect(within(find.text('Synced activity')), findsOneWidget);
+        expect(within(find.text('View loaded activity')), findsNothing);
+
+        provider.dataFailure = const NetworkUnavailable();
+        tester
+            .element(summary)
+            .read<IntegrationBloc>()
+            .add(const IntegrationDataRefreshRequested());
+        await settleIntegration(tester);
+        final emptySaved = within(
+          find.text('The saved feed contains no public events.'),
+        );
+        await revealHomeControl(tester, emptySaved);
+        expect(
+          within(find.text('Saved activity on this device')),
+          findsOneWidget,
+        );
+        expect(knownEmpty, findsNothing);
+        expect(within(find.text('View loaded activity')), findsNothing);
+      },
+    );
+
     testWidgets('shows typed failure copy when a connected sync fails', (
       WidgetTester tester,
     ) async {
@@ -309,6 +360,18 @@ void main() {
         findsWidgets,
       );
       await revealHomeControl(tester, find.text('Retry'));
+      final activityStatus = find.descendant(
+        of: find.byType(DashboardActivitySummary),
+        matching: find.text(
+          'No network connection. Check your internet and try again.',
+        ),
+      );
+      await revealHomeControl(tester, activityStatus);
+      expect(
+        find.text('The saved feed contains no public events.'),
+        findsNothing,
+      );
+      expect(find.text('No recent public events were reported.'), findsNothing);
     });
 
     testWidgets('renders without layout exceptions at compact phone width', (

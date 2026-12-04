@@ -244,6 +244,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   refresh should be called synced. The installed synthetic account scenario
   exercises first offline restore, a partial refresh, and a pending/recovered
   Profile refresh without visiting GitHub.
+- [ ] On **Home**, check that **Recent events** lists only the three newest
+  loaded public events (including when offline), labels the source as saved or
+  synced, and does not imply a full GitHub history. **View loaded activity**
+  switches to the account-wide local feed without starting a refresh. A known
+  empty snapshot differs from a first failed fetch; preview/disconnecting
+  states do not show another account's events. The installed airplane-mode
+  suite checks the real Home-to-Activity route with stored synthetic data.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
