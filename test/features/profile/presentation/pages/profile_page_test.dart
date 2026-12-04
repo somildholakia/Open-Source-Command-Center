@@ -19,6 +19,8 @@ import 'package:opensource_command_center/features/profile/presentation/widgets/
 import 'package:opensource_command_center/features/profile/presentation/widgets/profile_loading_state.dart';
 import 'package:opensource_command_center/features/profile/presentation/widgets/profile_stats_row.dart';
 import 'package:opensource_command_center/features/profile/presentation/widgets/profile_sign_out_button.dart';
+import 'package:opensource_command_center/features/profile/presentation/widgets/profile_section_card.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_achievement_card.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
@@ -423,6 +425,137 @@ void main() {
       expect(find.text('Share GitHub profile'), findsNothing);
     });
   });
+
+  testWidgets(
+    'only loaded achievements are actionable and an open dialog hides stale account data at 200%',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      when(() => mockAuthService.currentUser).thenReturn(
+        const UserModel(uid: 'achievement-fixture', displayName: 'Developer'),
+      );
+      final authBloc = AuthBloc(authService: mockAuthService);
+      addTearDown(authBloc.close);
+      authBloc.add(const AuthCheckRequested());
+      final provider = FakeDeveloperProvider(connected: true);
+      final allowRemoval = Completer<void>();
+      provider.onDisconnect = () => allowRemoval.future;
+      addTearDown(() {
+        if (!allowRemoval.isCompleted) allowRemoval.complete();
+      });
+      final store = InMemoryConnectionStore(
+        ProviderConnectionRecord.connected(
+          providerId: 'github',
+          account: const ConnectedAccount(
+            providerId: 'github',
+            username: 'octocat',
+            avatarUrl: '',
+            profileUrl: '',
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: AppTheme.darkTheme,
+          routerConfig: _testRouter(
+            authBloc,
+            integrationProvider: provider,
+            connectionStore: store,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card = find.widgetWithText(ProfileSectionCard, 'Achievements');
+      ProfileSectionCard section() => tester.widget<ProfileSectionCard>(card);
+      expect(section().subtitle, 'No achievements loaded');
+      expect(section().onTap, isNull);
+      final integration = tester.element(card).read<IntegrationBloc>();
+      final progress = tester.element(card).read<IntelligenceBloc>();
+      progress.add(
+        const IntelligenceSourceChanged(
+          accountId: 'github:octocat',
+          status: IntelligenceSourceStatus.connected,
+          repositories: [
+            Repository(
+              id: 'zero-fixture',
+              owner: 'octocat',
+              name: 'no-badges',
+              fullName: 'octocat/no-badges',
+              url: '',
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(section().subtitle, '0 unlocked');
+      expect(section().onTap, isNotNull);
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(find.text('No achievements unlocked yet.'), findsOneWidget);
+      final close = find.widgetWithText(TextButton, 'Close');
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+
+      progress.add(
+        const IntelligenceSourceChanged(
+          accountId: 'github:octocat',
+          status: IntelligenceSourceStatus.failed,
+          failure: NetworkUnavailable(),
+          contributions: ContributionSummary(dailyCounts: {'2026-01-05': 1}),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(section().subtitle, '1 unlocked · Saved progress');
+      await tester.ensureVisible(card);
+      await tester.pumpAndSettle();
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      final visibleBadge = find.widgetWithText(
+        ProgressAchievementCard,
+        'First Steps',
+      );
+      final badgeTitle = find.descendant(
+        of: visibleBadge,
+        matching: find.text('First Steps'),
+      );
+      // The tall card can be partially clipped in a scrolling dialog.
+      // Reach its meaningful text instead of probing its geometric center.
+      await tester.ensureVisible(badgeTitle);
+      await tester.pumpAndSettle();
+      expect(badgeTitle.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final oldAction = section().onTap;
+
+      integration.add(const IntegrationDisconnectRequested());
+      await tester.pumpAndSettle();
+      expect(integration.state.isDisconnecting, isTrue);
+      expect(
+        progress.state.hasData,
+        isTrue,
+        reason: 'The old snapshot is intentionally still in memory.',
+      );
+      expect(visibleBadge, findsNothing);
+      expect(
+        find.text('Achievements are no longer available here.'),
+        findsOneWidget,
+      );
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      oldAction?.call();
+      await tester.pumpAndSettle();
+      expect(find.text('Earned achievements'), findsNothing);
+      expect(section().onTap, isNull);
+      allowRemoval.complete();
+      await tester.pumpAndSettle();
+    },
+  );
 
   group('ProfilePage responsive', () {
     testWidgets('renders correctly on mobile width', (

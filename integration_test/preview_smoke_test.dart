@@ -164,6 +164,10 @@ void main() {
         assertSelected('/$path', label);
         expect(find.byTooltip('Refresh GitHub data'), findsNothing);
         expect(find.text('Share GitHub profile'), findsNothing);
+        if (path == 'profile') {
+          expect(find.text('No connected GitHub account'), findsOneWidget);
+          expect(find.text('0 unlocked'), findsNothing);
+        }
         if (path != 'progress') {
           expect(
             find.text('GitHub is disabled in local preview.'),

@@ -8,6 +8,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/widgets/github_connection_card.dart';
+import '../widgets/profile_achievements_card.dart';
 import '../widgets/profile_empty_state.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_loading_state.dart';
@@ -16,12 +17,8 @@ import '../widgets/profile_section_card.dart';
 import '../widgets/profile_sign_out_button.dart';
 import '../widgets/profile_stats_row.dart';
 
-/// Profile screen - user profile and settings.
-///
-/// Stage 6.5: Uses real authenticated [UserModel] from [AuthBloc].
-/// Phase 2: Connected Accounts reflects the real GitHub provider connection
-/// via [IntegrationBloc]. Presentation-only mock data remains only for
-/// Level/XP/Streak until gamification phases.
+/// Profile screen for the current app session, GitHub connection and
+/// locally derived developer progression.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
@@ -69,11 +66,7 @@ class ProfilePage extends StatelessWidget {
                       const GithubConnectionCard(),
                       const ProfilePublicLinkAction(),
                       AppSpacing.vSpaceMd,
-                      const ProfileSectionCard(
-                        icon: Icons.emoji_events_rounded,
-                        title: 'Achievements',
-                        subtitle: '0 unlocked',
-                      ),
+                      const ProfileAchievementsCard(),
                       AppSpacing.vSpaceMd,
                       ProfileSectionCard(
                         icon: Icons.settings_rounded,

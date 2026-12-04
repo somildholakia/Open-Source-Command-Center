@@ -3,11 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 
-/// A presentation-only section card with icon, title, subtitle, and chevron.
-///
-/// Stage 6.5: These cards (Connected Accounts, Achievements, Settings, About)
-/// are display-only and do not navigate or implement functionality yet.
-/// Feature implementation is deferred to later phases.
+/// Profile section content. Only cards with an action are interactive.
 class ProfileSectionCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -30,7 +26,7 @@ class ProfileSectionCard extends StatelessWidget {
       color: colorScheme.surface,
       borderRadius: AppSpacing.borderRadiusMd,
       child: InkWell(
-        onTap: onTap ?? () {},
+        onTap: onTap,
         borderRadius: AppSpacing.borderRadiusMd,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -62,11 +58,12 @@ class ProfileSectionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: colorScheme.onSurfaceVariant,
-                size: AppSpacing.iconSizeMedium,
-              ),
+              if (onTap != null)
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: colorScheme.onSurfaceVariant,
+                  size: AppSpacing.iconSizeMedium,
+                ),
             ],
           ),
         ),

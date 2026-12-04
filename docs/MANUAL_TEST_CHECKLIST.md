@@ -251,6 +251,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   refresh should be called synced. The installed synthetic account scenario
   exercises first offline restore, a partial refresh, and a pending/recovered
   Profile refresh without visiting GitHub.
+- [ ] In **Profile**, compare **Achievements** with the active account's
+  Progress unlock count. Tap the card offline to read its earned badges,
+  including historical unlocks, without fetching. Unavailable progress is
+  different from zero earned; local preview and disconnected accounts have
+  no active badge view. Disconnecting or replacing the account removes
+  its badges from an already open dialog. The installed synthetic fixture
+  checks the real Profile workflow and account isolation.
 - [ ] In **Profile**, open **Share GitHub profile** offline. Check that only the
   current connected account's canonical GitHub URL is shown. Closing without
   copying leaves the clipboard unchanged. **Copy public link** copies exactly
