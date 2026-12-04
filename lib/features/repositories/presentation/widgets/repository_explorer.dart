@@ -25,6 +25,39 @@ class RepositoryExplorer extends StatefulWidget {
 
 enum _Order { recent, stars, name }
 
+enum _Visibility {
+  any('Any visibility'),
+  public('Public only'),
+  private('Private only');
+
+  const _Visibility(this.label);
+  final String label;
+
+  bool accepts(Repository repository) => switch (this) {
+    any => true,
+    public => !repository.isPrivate,
+    private => repository.isPrivate,
+  };
+}
+
+enum _Kind {
+  any('Any type'),
+  original('Originals only'),
+  fork('Forks only');
+
+  const _Kind(this.label);
+  final String label;
+
+  bool accepts(Repository repository) => switch (this) {
+    any => true,
+    original => !repository.isFork,
+    fork => repository.isFork,
+  };
+}
+
+typedef _RepositoryFilters = ({_Visibility visibility, _Kind kind});
+const _noFilters = (visibility: _Visibility.any, kind: _Kind.any);
+
 class _RepositoryExplorerState extends State<RepositoryExplorer> {
   // A device display preference only. Search terms and account data never
   // leave the screen through this key.
@@ -35,6 +68,8 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   var _order = _Order.recent;
   var _hasChosenOrder = false;
   var _activityOpen = false;
+  var _filterDialogOpen = false;
+  _RepositoryFilters _filters = _noFilters;
 
   @override
   void initState() {
@@ -93,10 +128,29 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     }
   }
 
+  Future<void> _editFilters() async {
+    if (_filterDialogOpen) return;
+    _filterDialogOpen = true;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final selection = await showDialog<_RepositoryFilters>(
+        context: context,
+        builder: (_) => _RepositoryFilterDialog(initial: _filters),
+      );
+      // The explorer is keyed to its connected account. An old account's
+      // dialog can never apply its local selection to a replacement explorer.
+      if (!mounted || selection == null || selection == _filters) return;
+      setState(() => _filters = selection);
+    } finally {
+      _filterDialogOpen = false;
+    }
+  }
+
   void _toggle() {
     setState(() {
       _expanded = !_expanded;
       _search.clear();
+      _filters = _noFilters;
     });
   }
 
@@ -130,7 +184,14 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
       );
     }
     final terms = _search.text.toLowerCase().trim().split(RegExp(r'\s+'));
+    final activeFilters = [
+      if (_filters.visibility != _Visibility.any) _filters.visibility.label,
+      if (_filters.kind != _Kind.any) _filters.kind.label,
+    ];
     final matches = repositories.where((repo) {
+      if (!_filters.visibility.accepts(repo) || !_filters.kind.accepts(repo)) {
+        return false;
+      }
       final haystack =
           '${repo.fullName} ${repo.name} ${repo.language} ${repo.description}'
               .toLowerCase();
@@ -190,12 +251,42 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                 ],
               ),
               AppSpacing.vSpaceSm,
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _editFilters,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    icon: const Icon(Icons.filter_list_rounded),
+                    label: const Text('Filter repositories'),
+                  ),
+                  if (activeFilters.isNotEmpty)
+                    TextButton(
+                      onPressed: () => setState(() => _filters = _noFilters),
+                      style: _buttonStyle,
+                      child: const Text('Clear repository filters'),
+                    ),
+                ],
+              ),
+              AppSpacing.vSpaceXs,
               Semantics(
                 liveRegion: true,
-                child: Text(
-                  matches.isEmpty
-                      ? 'No matching repositories. Try another name, description, or language.'
-                      : '${matches.length} of ${repositories.length} loaded repositories',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (activeFilters.isNotEmpty)
+                      Text('Filters: ${activeFilters.join(', ')}'),
+                    Text(
+                      matches.isEmpty
+                          ? activeFilters.isEmpty
+                                ? 'No matching repositories. Try another name, description, or language.'
+                                : 'No matching repositories. Change the search or clear filters.'
+                          : '${matches.length} of ${repositories.length} loaded repositories',
+                    ),
+                  ],
                 ),
               ),
               AppSpacing.vSpaceSm,
@@ -224,4 +315,87 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     minimumSize: const Size(48, 48),
     tapTargetSize: MaterialTapTargetSize.padded,
   );
+}
+
+class _RepositoryFilterDialog extends StatefulWidget {
+  const _RepositoryFilterDialog({required this.initial});
+
+  final _RepositoryFilters initial;
+
+  @override
+  State<_RepositoryFilterDialog> createState() =>
+      _RepositoryFilterDialogState();
+}
+
+class _RepositoryFilterDialogState extends State<_RepositoryFilterDialog> {
+  late var _selection = widget.initial;
+
+  @override
+  Widget build(BuildContext context) {
+    final actionSize = const Size(48, 48);
+    return AlertDialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      scrollable: true,
+      title: const Text('Filter loaded repositories'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Only changes what you see in the loaded list.'),
+          AppSpacing.vSpaceMd,
+          Semantics(header: true, child: const Text('Visibility')),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xxs,
+            children: [
+              for (final option in _Visibility.values)
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: _selection.visibility == option,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  onSelected: (_) => setState(
+                    () => _selection = (
+                      visibility: option,
+                      kind: _selection.kind,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          AppSpacing.vSpaceSm,
+          Semantics(header: true, child: const Text('Repository type')),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xxs,
+            children: [
+              for (final option in _Kind.values)
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: _selection.kind == option,
+                  materialTapTargetSize: MaterialTapTargetSize.padded,
+                  onSelected: (_) => setState(
+                    () => _selection = (
+                      visibility: _selection.visibility,
+                      kind: option,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: actionSize),
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: actionSize),
+          onPressed: () => Navigator.of(context).pop(_selection),
+          child: const Text('Apply filters'),
+        ),
+      ],
+    );
+  }
 }

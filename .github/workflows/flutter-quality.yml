@@ -50,6 +50,7 @@ on:
       - improve/offline-activity-details
       - improve/home-recent-activity
       - improve/copy-public-developer-profile
+      - improve/filter-loaded-repositories
   pull_request:
     branches:
       - main
@@ -104,6 +105,7 @@ on:
       - improve/cache-android-maven-dependencies
       - improve/offline-activity-details
       - improve/home-recent-activity
+      - improve/copy-public-developer-profile
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

@@ -159,6 +159,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         owner: 'fixture-alice',
         url: '',
         language: i.isEven ? 'Dart' : 'Rust',
+        isPrivate: i % 3 == 0 && i != 30,
+        isFork: i % 5 == 0,
         stars: i,
       ),
   ];
@@ -538,11 +540,80 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'Archive project 30',
   );
 
+  final filterRepositories = find.widgetWithText(
+    OutlinedButton,
+    'Filter repositories',
+  );
+  Future<void> applyRepositoryFilters(String visibility) async {
+    expect(
+      filterRepositories,
+      findsOneWidget,
+      reason: 'The offline explorer should filter loaded visibility and forks.',
+    );
+    await revealOnHome(filterRepositories);
+    expect(tester.getSize(filterRepositories).height, greaterThanOrEqualTo(48));
+    await tester.tap(filterRepositories);
+    await tester.pumpAndSettle();
+    expect(find.text('Filter loaded repositories'), findsOneWidget);
+    for (final name in [visibility, 'Forks only']) {
+      final choice = find.widgetWithText(ChoiceChip, name);
+      await revealControl(choice);
+      expect(tester.getSize(choice).height, greaterThanOrEqualTo(48));
+      await tester.tap(choice);
+      await tester.pumpAndSettle();
+    }
+    final apply = find.widgetWithText(FilledButton, 'Apply filters');
+    await revealControl(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+  }
+
+  final beforeRepositoryFilters = requests();
+  await revealOnHome(repositorySearch);
+  await applyRepositoryFilters('Private only');
+  final count = find.text('1 of 30 loaded repositories');
+  await revealOnHome(count);
+  final onlyPrivateFork = find.widgetWithText(
+    RepositoryCard,
+    'Archive project 15',
+  );
+  await revealOnHome(onlyPrivateFork);
+  final filteredRepository = tester
+      .widget<RepositoryCard>(onlyPrivateFork)
+      .repository;
+  expect(filteredRepository.isPrivate, isTrue);
+  expect(filteredRepository.isFork, isTrue);
+
   await revealOnHome(repositorySearch);
   await tester.enterText(repositorySearch, ' DART ARCHIVE 30 ');
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
-  expect(find.text('1 of 30 loaded repositories'), findsOneWidget);
+  final emptyFilters = find.text(
+    'No matching repositories. Change the search or clear filters.',
+  );
+  await revealOnHome(emptyFilters);
+  final clearFilters = find.widgetWithText(
+    TextButton,
+    'Clear repository filters',
+  );
+  await revealOnHome(clearFilters);
+  await tester.tap(clearFilters);
+  await tester.pumpAndSettle();
+  await revealOnHome(count);
+  expect(
+    tester.widget<TextField>(repositorySearch).controller!.text,
+    ' DART ARCHIVE 30 ',
+  );
+  expect(tester.widget<ChoiceChip>(mostStars).selected, isTrue);
+  await applyRepositoryFilters('Public only');
+  expect(requests(), beforeRepositoryFilters);
+
+  await revealOnHome(repositorySearch);
+  expect(
+    tester.widget<TextField>(repositorySearch).controller!.text,
+    ' DART ARCHIVE 30 ',
+  );
+  await revealOnHome(count);
   await revealControl(lastRepository);
   expect(
     tester.widget<RepositoryCard>(lastRepository).repository.openIssues,
@@ -593,6 +664,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     ' DART ARCHIVE 30 ',
   );
   expect(tester.widget<ChoiceChip>(mostStars).selected, isTrue);
+  await revealOnHome(find.text('Filters: Public only, Forks only'));
   expect(github.fetchProfileCalls, beforeArchiveProfile);
   expect(github.fetchActivityCalls, beforeArchiveActivity);
   expect(github.fetchContributionsCalls, beforeArchiveCalendar);
@@ -606,6 +678,16 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(lastRepository, findsNothing);
   expect(repositorySearch, findsNothing);
+  await revealOnHome(explore);
+  await tester.tap(explore);
+  await tester.pumpAndSettle();
+  await revealOnHome(find.text('30 of 30 loaded repositories'));
+  expect(find.text('Filters: Public only, Forks only'), findsNothing);
+  expect(tester.widget<TextField>(repositorySearch).controller!.text, isEmpty);
+  expect(tester.widget<ChoiceChip>(mostStars).selected, isTrue);
+  await revealOnHome(backToRecent);
+  await tester.tap(backToRecent);
+  await tester.pumpAndSettle();
   await prefs.reload();
   expect(prefs.getString('repository_explorer_sort_v1'), 'stars');
   expect(
