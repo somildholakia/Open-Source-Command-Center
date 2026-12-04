@@ -41,9 +41,20 @@ tokens and device codes out of chat, Git history, and evidence screenshots.
 
 ## Prepare a manual QA report
 
-The downloaded CI archive contains a blank `manual-android-qa.md` tied to its
-build receipt. You can verify the extracted files again and generate a fresh
-report without connecting a device:
+The review workflow uploads the CI archive only after the exact debug APK
+passes its native startup and theme-restart check. Download it from a
+**successful workflow run** so the separate phone/tablet integration checks
+also passed. The archive contains:
+
+- `app-debug.apk` and its `build-evidence.txt` with the source SHA, version,
+  and SHA-256 of the raw APK.
+- `emulator-smoke-evidence.md` with the same identity and what the exact APK
+  demonstrated on the disposable CI emulator. This is not physical, TalkBack,
+  live sign-in, or release-signing evidence.
+- A blank, separate `manual-android-qa.md` for the operator's checks.
+
+You can verify the extracted APK again and generate a fresh manual report
+without connecting a device:
 
 ```bash
 python3 tool/prepare_android_qa.py --apk /path/to/extracted/app-debug.apk \
@@ -75,6 +86,9 @@ device serials and unredacted screenshots in any shared report.
 - [ ] Read the accompanying `build-evidence.txt`; verify its source revision
   against the expected full SHA and its APK SHA-256 against the downloaded
   `app-debug.apk` (e.g. `sha256sum app-debug.apk` or `shasum -a 256 app-debug.apk`).
+  Check the matching SHA, app version, and digest in
+  `emulator-smoke-evidence.md`. Stop if the reports differ. Do not transfer automated results to the
+  physical-device checklist.
 - [ ] Install `app-debug.apk` on the Android device.
 - [ ] Launch the app and confirm the splash/login flow opens without a crash.
 - [ ] Under **Profile → Settings → About**, compare **Source revision** with

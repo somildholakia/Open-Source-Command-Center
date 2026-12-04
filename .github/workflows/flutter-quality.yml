@@ -41,6 +41,7 @@ on:
       - improve/verified-progression-reset
       - improve/verified-app-sign-out
       - improve/usable-saved-activity-refresh
+      - improve/verified-android-artifact-handoff
   pull_request:
     branches:
       - main
@@ -86,6 +87,7 @@ on:
       - improve/honest-calendar-first-load
       - improve/verified-progression-reset
       - improve/verified-app-sign-out
+      - improve/usable-saved-activity-refresh
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -162,17 +164,6 @@ jobs:
             --receipt "$apk_dir/build-evidence.txt" --revision "$oscc_revision" \
             > "$apk_dir/manual-android-qa.md"
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: open-source-command-center-debug-apk
-          path: |
-            build/app/outputs/flutter-apk/app-debug.apk
-            build/app/outputs/flutter-apk/build-evidence.txt
-            build/app/outputs/flutter-apk/manual-android-qa.md
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 
@@ -195,7 +186,25 @@ jobs:
           done
           apk_dir=build/app/outputs/flutter-apk
           python3 tool/smoke_review_apk_entry.py --apk "$apk_dir/app-debug.apk" \
-            --receipt "$apk_dir/build-evidence.txt" --revision "$GITHUB_SHA"
+            --receipt "$apk_dir/build-evidence.txt" --revision "$GITHUB_SHA" \
+            --report "$apk_dir/emulator-smoke-evidence.md"
+          for file in app-debug.apk build-evidence.txt manual-android-qa.md emulator-smoke-evidence.md; do
+            test -s "$apk_dir/$file"
+          done
+          cat "$apk_dir/emulator-smoke-evidence.md"
+
+      - name: Upload verified debug APK and emulator evidence
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: open-source-command-center-debug-apk
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/build-evidence.txt
+            build/app/outputs/flutter-apk/manual-android-qa.md
+            build/app/outputs/flutter-apk/emulator-smoke-evidence.md
+          if-no-files-found: error
+          retention-days: 7
 
   android-preview:
     name: ${{ matrix.checkName }}
