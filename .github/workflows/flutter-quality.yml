@@ -43,6 +43,7 @@ on:
       - improve/usable-saved-activity-refresh
       - improve/verified-android-artifact-handoff
       - improve/repository-explorer-activity
+      - improve/recent-repository-activity
   pull_request:
     branches:
       - main
@@ -90,6 +91,7 @@ on:
       - improve/verified-app-sign-out
       - improve/usable-saved-activity-refresh
       - improve/verified-android-artifact-handoff
+      - improve/repository-explorer-activity
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

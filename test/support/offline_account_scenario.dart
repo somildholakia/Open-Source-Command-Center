@@ -1439,15 +1439,23 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await expectAliceSnapshots(retained: false);
   await openTab('/profile');
 
+  const replacementArchive = Repository(
+    id: 'fixture-bob-archive',
+    name: 'Replacement archive',
+    fullName: 'fixture-bob/archive',
+    owner: 'fixture-bob',
+    url: '',
+  );
   github
     ..profile = profile('fixture-bob')
     ..contributions = calendar(31)
-    ..repositories = [repo('fixture-bob', 3)]
+    ..repositories = [repo('fixture-bob', 3), replacementArchive]
     ..activities = [
-      activity(
-        'fixture-bob',
-        'Replacement account commit',
-        DeveloperActivityType.commitPushed,
+      sampleActivity(
+        id: 'replacement-archive-commit',
+        title: 'Replacement account commit',
+        type: DeveloperActivityType.commitPushed,
+        repository: 'FIXTURE-BOB/ARCHIVE',
       ),
       for (var index = 2; index <= 30; index++)
         activity(
@@ -1476,7 +1484,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'replacement account without a contribution snapshot',
   );
   expect(currentIntegration().hasActivitySnapshot, isTrue);
-  expect(currentIntegration().repositories, hasLength(1));
+  expect(currentIntegration().repositories, hasLength(2));
   expect(currentIntegration().contributions, isNull);
   expect(calendarWidget, findsNothing);
   expect(total(), isNull);
@@ -1547,6 +1555,55 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('fixture-alice/demo-workload'), findsNothing);
   expect(find.text('Explore 30 loaded repositories'), findsNothing);
   expect(find.text('Archive project 30'), findsNothing);
+  expect(find.text('Explore 2 loaded repositories'), findsNothing);
+  expect(find.byTooltip('View activity for fixture-bob/archive'), findsNothing);
+
+  // Fail a refresh to prove the compact row works with saved data, with no
+  // expanded explorer and no workload shortcut for the unreported count.
+  github.dataFailure = const NetworkUnavailable();
+  final dashboardRefresh = syncOn(DashboardPage);
+  await revealOnHome(dashboardRefresh);
+  await tester.tap(dashboardRefresh);
+  await until(
+    () =>
+        currentIntegration().isRepositorySaved &&
+        currentIntegration().activityFailure != null &&
+        !currentIntegration().isBusy,
+    'saved repositories and Activity for the small account',
+  );
+  final smallArchiveCard = find.widgetWithText(
+    RepositoryCard,
+    'Replacement archive',
+  );
+  await revealOnHome(smallArchiveCard);
+  final smallArchiveShortcut = find.descendant(
+    of: smallArchiveCard,
+    matching: find.widgetWithText(TextButton, 'View activity'),
+  );
+  expect(
+    smallArchiveShortcut,
+    findsOneWidget,
+    reason: 'A small loaded list has no alternative explorer for the archive.',
+  );
+  await revealControl(smallArchiveShortcut);
+  expect(tester.getSize(smallArchiveShortcut).height, greaterThanOrEqualTo(48));
+  final requestsBeforeSmallList = requests();
+  final smallArchiveTap = tester.getCenter(smallArchiveShortcut);
+  await tester.tapAt(smallArchiveTap);
+  await tester.tapAt(smallArchiveTap);
+  await until(
+    () => visible('Showing loaded activity for fixture-bob/archive.'),
+    'scoped saved Activity from the compact recent repository row',
+  );
+  expect(loadedActivityTitles(), ['Replacement account commit']);
+  expect(find.text('1 of 1 loaded activity'), findsOneWidget);
+  expect(find.byType(ActivityMilestonesCard), findsNothing);
+  await revealActivityText(tester, 'Replacement account commit');
+  await tester.pageBack();
+  await tester.pumpAndSettle();
+  expect(smallArchiveShortcut.hitTestable(), findsOneWidget);
+  expect(requests(), requestsBeforeSmallList);
+
   await openTab('/activity');
   await until(
     () => loadedActivityTitles().contains('Replacement account commit'),

@@ -23,7 +23,7 @@ tasks, notification inboxes, review requests, or CI checks.
 - Dark, light, and system appearance modes.
 - GitHub Device Authorization Flow integration.
 - Dashboard, Activity, Contributions, Progress, Profile, and Settings screens.
-- The dashboard previews three recent repositories. Use **Explore loaded repositories** to search by repository, owner, language, or description and sort by recent update, stars, or name. It searches the current GitHub page (up to 30 owned repositories) and works with cached data offline. In expanded results, **View activity** filters the already loaded public events for that repository; Back returns to the current search without fetching.
+- The dashboard previews three recent repositories. Use **Explore loaded repositories** to search by repository, owner, language, or description and sort by recent update, stars, or name. It searches the current GitHub page (up to 30 owned repositories) and works with cached data offline. In expanded results, **View activity** filters the already loaded public events for that repository; Back returns to the current search without fetching. With three or fewer loaded repositories, **View activity** is on the recent cards instead, even if a repository did not report workload totals.
 - Local progression engine for XP, levels, streaks, achievements, and quests.
 - Responsive Flutter component and theme foundations.
 
