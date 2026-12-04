@@ -55,6 +55,7 @@ on:
       - improve/verify-painted-apk-theme
       - improve/profile-earned-achievements
       - improve/verify-system-theme-restart
+      - improve/home-todays-contributions
   pull_request:
     branches:
       - main
@@ -114,6 +115,7 @@ on:
       - improve/refresh-local-quest-windows
       - improve/verify-painted-apk-theme
       - improve/profile-earned-achievements
+      - improve/verify-system-theme-restart
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

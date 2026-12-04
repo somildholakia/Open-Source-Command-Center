@@ -16,6 +16,7 @@ import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
 import '../test/support/clipboard_test_helpers.dart';
 import '../test/support/github_authorization_scenario.dart';
+import '../test/support/home_today_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
@@ -156,6 +157,10 @@ void main() {
       }
       await simulateForegroundReturn(tester);
       expect(find.text('LOCAL PREVIEW'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('home-today-contributions')),
+        findsNothing,
+      );
       expect(find.byTooltip('Refresh GitHub data'), findsNothing);
       for (final path in ['activity', 'contributions', 'progress', 'profile']) {
         await tester.tap(tab('/$path'));
@@ -416,6 +421,12 @@ void main() {
     'Progress rolls saved quests into Monday and copies current values to Android',
     (tester) async {
       await exerciseProgressShare(tester);
+    },
+  );
+  testWidgets(
+    'Home separates today’s saved calendar from dated public activity',
+    (tester) async {
+      await exerciseHomeToday(tester);
     },
   );
 }
