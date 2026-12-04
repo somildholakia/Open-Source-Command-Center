@@ -11,6 +11,7 @@ import '../../../integrations/presentation/widgets/github_connection_card.dart';
 import '../widgets/profile_empty_state.dart';
 import '../widgets/profile_header.dart';
 import '../widgets/profile_loading_state.dart';
+import '../widgets/profile_public_link_action.dart';
 import '../widgets/profile_section_card.dart';
 import '../widgets/profile_sign_out_button.dart';
 import '../widgets/profile_stats_row.dart';
@@ -66,6 +67,7 @@ class ProfilePage extends StatelessWidget {
                       // Phase 2: real GitHub connection state (connect /
                       // connecting / connected / expired / error).
                       const GithubConnectionCard(),
+                      const ProfilePublicLinkAction(),
                       AppSpacing.vSpaceMd,
                       const ProfileSectionCard(
                         icon: Icons.emoji_events_rounded,

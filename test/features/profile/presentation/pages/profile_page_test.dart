@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -219,6 +222,7 @@ void main() {
       expect(find.text('GitHub'), findsOneWidget);
       expect(find.text('Not connected'), findsOneWidget);
       expect(find.text('Connect GitHub'), findsOneWidget);
+      expect(find.text('Share GitHub profile'), findsNothing);
 
       authBloc.close();
     });
@@ -271,6 +275,152 @@ void main() {
       expect(find.text('Not connected'), findsOneWidget);
 
       authBloc.close();
+    });
+
+    testWidgets(
+      'previews only a canonical public link at 200%, retries clipboard failure, and invalidates on disconnect',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 568);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        when(() => mockAuthService.currentUser).thenReturn(buildUser());
+        final authBloc = AuthBloc(authService: mockAuthService);
+        addTearDown(authBloc.close);
+        authBloc.add(const AuthCheckRequested());
+        final provider = FakeDeveloperProvider(connected: true);
+        final remove = Completer<void>();
+        provider.onDisconnect = () => remove.future;
+        addTearDown(() {
+          if (!remove.isCompleted) remove.complete();
+        });
+        const login = 'this-is-a-long-fixture-github-login-123';
+        final store = InMemoryConnectionStore(
+          ProviderConnectionRecord.connected(
+            providerId: 'github',
+            account: const ConnectedAccount(
+              providerId: 'github',
+              username: login,
+              avatarUrl: '',
+              profileUrl: 'https://example.invalid/another-link?private=value',
+            ),
+          ),
+        );
+        String? clipboard;
+        var failed = true;
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            if (failed) throw PlatformException(code: 'unavailable');
+            clipboard = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await tester.pumpWidget(
+          MaterialApp.router(
+            theme: AppTheme.darkTheme,
+            routerConfig: _testRouter(
+              authBloc,
+              integrationProvider: provider,
+              connectionStore: store,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final share = find.widgetWithText(
+          OutlinedButton,
+          'Share GitHub profile',
+        );
+        await tester.ensureVisible(share);
+        await tester.pumpAndSettle();
+        expect(share.hitTestable(), findsOneWidget);
+        final bloc = tester.element(share).read<IntegrationBloc>();
+        await tester.tap(share);
+        await tester.pumpAndSettle();
+        final preview = find.byType(SelectableText);
+        expect(
+          tester.widget<SelectableText>(preview).data,
+          'https://github.com/$login',
+        );
+        expect(clipboard, isNull);
+        final copy = find.widgetWithText(FilledButton, 'Copy public link');
+        expect(copy.hitTestable(), findsOneWidget);
+        expect(tester.getSize(copy).height, greaterThanOrEqualTo(48));
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Could not copy. Select the link to copy it.'),
+          findsOneWidget,
+        );
+        expect(clipboard, isNull);
+        failed = false;
+        await tester.tap(copy);
+        await tester.pumpAndSettle();
+        expect(clipboard, 'https://github.com/$login');
+        expect(find.text('Public GitHub link copied.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        final previousCopyAction = tester.widget<FilledButton>(copy).onPressed;
+        clipboard = 'unchanged after disconnect';
+        bloc.add(const IntegrationDisconnectRequested());
+        await tester.pumpAndSettle();
+        expect(bloc.state.isDisconnecting, isTrue);
+        expect(
+          find.text('This public GitHub link is no longer available.'),
+          findsOneWidget,
+        );
+        expect(preview, findsNothing);
+        expect(copy, findsNothing);
+        // An earlier frame's callback cannot write after invalidation.
+        previousCopyAction?.call();
+        await tester.pump();
+        expect(clipboard, 'unchanged after disconnect');
+        remove.complete();
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Close'));
+        await tester.pumpAndSettle();
+        expect(share, findsNothing);
+      },
+    );
+
+    testWidgets('does not infer a public link from a malformed account login', (
+      tester,
+    ) async {
+      when(() => mockAuthService.currentUser).thenReturn(buildUser());
+      final authBloc = AuthBloc(authService: mockAuthService);
+      addTearDown(authBloc.close);
+      authBloc.add(const AuthCheckRequested());
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: _testRouter(
+            authBloc,
+            integrationProvider: FakeDeveloperProvider(connected: true),
+            connectionStore: InMemoryConnectionStore(
+              ProviderConnectionRecord.connected(
+                providerId: 'github',
+                account: const ConnectedAccount(
+                  providerId: 'github',
+                  username: 'fixture/user',
+                  avatarUrl: '',
+                  profileUrl: 'https://github.com/octocat',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('Share GitHub profile'), findsNothing);
     });
   });
 

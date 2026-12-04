@@ -244,6 +244,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   refresh should be called synced. The installed synthetic account scenario
   exercises first offline restore, a partial refresh, and a pending/recovered
   Profile refresh without visiting GitHub.
+- [ ] In **Profile**, open **Share GitHub profile** offline. Check that only the
+  current connected account's canonical GitHub URL is shown. Closing without
+  copying leaves the clipboard unchanged. **Copy public link** copies exactly
+  that URL without sending it, opening a browser, or refreshing. The action
+  is unavailable in local preview and when disconnecting or disconnected.
+  Reconnecting as another account must not offer the old link. The installed
+  airplane-mode fixture exercises both profiles and the Android clipboard.
 - [ ] On **Home**, check that **Recent events** lists only the three newest
   loaded public events (including when offline), labels the source as saved or
   synced, and does not imply a full GitHub history. **View loaded activity**
