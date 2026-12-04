@@ -53,6 +53,24 @@ also passed. The archive contains:
   live sign-in, or release-signing evidence.
 - A blank, separate `manual-android-qa.md` for the operator's checks.
 
+Before extracting or installing the APK, check the original, unmodified ZIP
+using the verifier from the same review revision:
+
+```bash
+python3 tool/verify_android_review_archive.py --archive /path/to/download.zip \
+  --revision "<full-review-commit-from-GitHub>" \
+  --archive-sha256 "<published-SHA-256-of-the-original-ZIP>"
+```
+
+Use the exact branch-push run, not the pull-request merge candidate. Supply
+the trusted workflow's ZIP digest when available (not the APK digest); omit
+the last flag entirely if unavailable. Without that digest the helper checks
+only that the files agree with each other and the expected revision. It checks
+the build stamp and APK bytes, matching CI emulator evidence and an untouched
+manual checklist. It does not identify the signer, rerun the emulator, install
+anything, or mark any manual gate complete. If it stops, get a fresh original
+artifact from the successful run rather than editing one of its evidence files.
+
 You can verify the extracted APK again and generate a fresh manual report
 without connecting a device:
 
@@ -86,9 +104,9 @@ device serials and unredacted screenshots in any shared report.
 - [ ] Read the accompanying `build-evidence.txt`; verify its source revision
   against the expected full SHA and its APK SHA-256 against the downloaded
   `app-debug.apk` (e.g. `sha256sum app-debug.apk` or `shasum -a 256 app-debug.apk`).
-  Check the matching SHA, app version, and digest in
-  `emulator-smoke-evidence.md`. Stop if the reports differ. Do not transfer automated results to the
-  physical-device checklist.
+  The ZIP preflight checks the matching SHA, app version, and digest in
+  `emulator-smoke-evidence.md`. Stop if the reports differ. Do not transfer
+  automated results to the physical-device checklist.
 - [ ] Install `app-debug.apk` on the Android device.
 - [ ] Launch the app and confirm the splash/login flow opens without a crash.
 - [ ] Under **Profile → Settings → About**, compare **Source revision** with

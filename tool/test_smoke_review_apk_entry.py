@@ -246,7 +246,9 @@ class ReviewEntryTest(unittest.TestCase):
         quality = workflow.split("\n  android-preview:", 1)[0]
         smoke = quality.index("python3 tool/smoke_review_apk_entry.py")
         upload = quality.index("uses: actions/upload-artifact")
-        self.assertLess(smoke, upload, "Never hand out the APK before the native gate.")
+        archive = quality.index("python3 tool/verify_android_review_archive.py")
+        self.assertLess(smoke, archive, "Archive evidence must follow native smoke.")
+        self.assertLess(archive, upload, "The review ZIP check must precede sharing the APK.")
         gate = quality.split("      - name: Cold-launch", 1)[1].split(
             "      - name: Upload verified debug APK", 1
         )[0]

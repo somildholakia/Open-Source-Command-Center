@@ -88,9 +88,13 @@ def prepare(apk: Path, receipt: Path, revision: str, serial: str | None) -> str:
     verified = read_verified_receipt(apk, receipt, revision)
     if serial is not None:
         check_installed(serial, verified.rsplit(" ", 1)[1])
+    return render_manual_report(verified, installed_checked=serial is not None)
+
+
+def render_manual_report(verified: str, installed_checked: bool = False) -> str:
     device_state = (
         "matched on selected device (ADB)"
-        if serial is not None else "NOT CHECKED (no device selected)"
+        if installed_checked else "NOT CHECKED (no device selected)"
     )
     return f"""# Command Center: manual Android QA
 

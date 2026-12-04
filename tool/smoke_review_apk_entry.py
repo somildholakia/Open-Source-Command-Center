@@ -251,6 +251,10 @@ def smoke(apk: Path, receipt: Path, revision: str) -> str:
     finally:
         adb("shell", "rm", "-f", UI_DUMP)
 
+    return render_smoke_evidence(verified)
+
+
+def render_smoke_evidence(verified: str) -> str:
     return f"""# Command Center: exact Android review APK smoke evidence
 
 ```text
