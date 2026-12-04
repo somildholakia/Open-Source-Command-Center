@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -30,6 +31,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'activity_contrast_test_helpers.dart';
 import 'activity_feed_test_helpers.dart';
 import 'app_lifecycle_cycle.dart';
+import 'clipboard_test_helpers.dart';
 import 'fake_developer_provider.dart';
 import 'text_contrast_test_helpers.dart';
 
@@ -108,7 +110,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     providerId: 'github',
     username: 'fixture-alice',
     avatarUrl: '',
-    profileUrl: '',
+    profileUrl: 'https://example.invalid/not-the-public-profile',
   );
   // A fixed day within the previous month makes the week/month/year
   // totals distinct on any runner, regardless of the current weekday.
@@ -317,6 +319,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   IntegrationState currentIntegration() =>
       tester.element(find.byType(MainShell)).read<IntegrationBloc>().state;
 
+  List<int> requests() => [
+    github.fetchProfileCalls,
+    github.fetchRepositoriesCalls,
+    github.fetchActivityCalls,
+    github.fetchContributionsCalls,
+  ];
+
   Finder onProfile(Finder finder) =>
       find.descendant(of: find.byType(GithubConnectionCard), matching: finder);
   final syncIncomplete = onProfile(find.text('Latest GitHub sync incomplete'));
@@ -354,6 +363,63 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await openTab('/profile');
   await checkIncompleteProfile(hadFullSync: false);
   expect(github.fetchProfileCalls, failedRestoreRequests);
+  final shareProfile = find.widgetWithText(
+    OutlinedButton,
+    'Share GitHub profile',
+  );
+  final copyProfile = find.widgetWithText(FilledButton, 'Copy public link');
+
+  Future<void> showPublicProfile(String login) async {
+    final link = 'https://github.com/$login';
+    expect(
+      shareProfile,
+      findsOneWidget,
+      reason:
+          'Profile should let a stored account share its public link offline.',
+    );
+    await revealControl(shareProfile);
+    expect(tester.getSize(shareProfile).height, greaterThanOrEqualTo(48));
+    await tester.tap(shareProfile);
+    await tester.pumpAndSettle();
+    expect(find.text('Share public GitHub profile'), findsOneWidget);
+    final preview = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(SelectableText),
+    );
+    expect(tester.widget<SelectableText>(preview).data, link);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('example.invalid'),
+      ),
+      findsNothing,
+    );
+    await revealControl(copyProfile);
+    expect(tester.getSize(copyProfile).height, greaterThanOrEqualTo(48));
+  }
+
+  Future<void> closePublicProfile() async {
+    final close = find.widgetWithText(TextButton, 'Close');
+    await revealControl(close);
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Share public GitHub profile'), findsNothing);
+  }
+
+  final beforeSharing = requests();
+  const preserved = 'Existing unrelated clipboard value';
+  await Clipboard.setData(const ClipboardData(text: preserved));
+  await showPublicProfile('fixture-alice');
+  await expectClipboardText(tester, preserved);
+  await closePublicProfile();
+  await expectClipboardText(tester, preserved);
+  await showPublicProfile('fixture-alice');
+  await tester.tap(copyProfile);
+  await tester.pumpAndSettle();
+  expect(find.text('Public GitHub link copied.'), findsOneWidget);
+  await expectClipboardText(tester, 'https://github.com/fixture-alice');
+  await closePublicProfile();
+  expect(requests(), beforeSharing);
   await openTab('/');
   final dashboardSnapshot = find.byType(DashboardActivitySummary);
   await revealOnHome(find.text('YOUR ACTIVITY SNAPSHOT'));
@@ -990,12 +1056,6 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
         visible('Synced feed'),
     'fresh scoped Activity',
   );
-  List<int> requests() => [
-    github.fetchProfileCalls,
-    github.fetchRepositoriesCalls,
-    github.fetchActivityCalls,
-    github.fetchContributionsCalls,
-  ];
   final previousRequests = requests();
   final gated = Completer<void>();
   addTearDown(() {
@@ -1462,6 +1522,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(withinHomeActivity(find.text('View loaded activity')), findsNothing);
   await openTab('/profile');
   expect(pendingRemoval, findsOneWidget);
+  expect(shareProfile, findsNothing);
 
   final integration = tester
       .element(find.byType(MainShell))
@@ -1586,6 +1647,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(github.connected, isFalse);
   await expectAliceSnapshots(retained: false);
   await openTab('/profile');
+  expect(shareProfile, findsNothing);
 
   const replacementArchive = Repository(
     id: 'fixture-bob-archive',
@@ -1621,6 +1683,15 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     () => connection.load()?.account?.username == 'fixture-bob',
     'replacement account',
   );
+  await until(() => !currentIntegration().isBusy, 'replacement profile data');
+  final beforeReplacementShare = requests();
+  await showPublicProfile('fixture-bob');
+  expect(find.text('https://github.com/fixture-alice'), findsNothing);
+  await tester.tap(copyProfile);
+  await tester.pumpAndSettle();
+  await expectClipboardText(tester, 'https://github.com/fixture-bob');
+  await closePublicProfile();
+  expect(requests(), beforeReplacementShare);
   await openTab('/contributions');
   final firstCalendarError = find.text(
     'No network connection. Check your internet and try again.',

@@ -163,6 +163,7 @@ void main() {
         final label = '${path[0].toUpperCase()}${path.substring(1)}';
         assertSelected('/$path', label);
         expect(find.byTooltip('Refresh GitHub data'), findsNothing);
+        expect(find.text('Share GitHub profile'), findsNothing);
         if (path != 'progress') {
           expect(
             find.text('GitHub is disabled in local preview.'),
