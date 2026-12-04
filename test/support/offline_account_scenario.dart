@@ -871,13 +871,12 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await revealControl(clearRepo);
   await tester.tap(clearRepo);
   await tester.pumpAndSettle();
-  expect(find.text('1 of 4 loaded activities'), findsOneWidget);
+  expect(find.text('4 of 4 loaded activities'), findsOneWidget);
   expect(clearRepo, findsNothing);
   expect(find.byType(ActivityMilestonesCard), findsOneWidget);
   final all = find.widgetWithText(ChoiceChip, 'All');
   await revealControl(all);
-  await tester.tap(all);
-  await tester.pumpAndSettle();
+  expect(tester.widget<ChoiceChip>(all).selected, isTrue);
   expect(loadedActivityTitles(), contains('Similar repository event'));
   expect(github.fetchActivityCalls, beforeShortcut);
 
