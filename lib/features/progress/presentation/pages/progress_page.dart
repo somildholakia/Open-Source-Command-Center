@@ -16,6 +16,7 @@ import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../bloc/intelligence_bloc.dart';
 import '../utils/progress_share_text.dart';
 import '../widgets/progress_achievement_card.dart';
+import '../widgets/progress_consistency_card.dart';
 import '../widgets/progress_level_card.dart';
 import '../widgets/progress_quest_card.dart';
 import '../widgets/progress_stat_row.dart';
@@ -23,8 +24,8 @@ import '../widgets/progress_xp_breakdown_card.dart';
 
 /// Progress screen — level, XP, streaks, achievements and quests.
 ///
-/// Every value is derived by the intelligence engine from normalized GitHub
-/// data; this screen only presents [IntelligenceState]. While nothing is
+/// XP, streaks and quests are derived from [IntelligenceState]. The weekly
+/// consistency indicator independently uses observed calendar days. While nothing is
 /// connected (or data failed before any arrived) it shows an explicit
 /// connection/loading/error state instead of placeholder progression, so real
 /// XP is never faked.
@@ -57,6 +58,7 @@ class ProgressPage extends StatelessWidget {
                       accent: Color(0xFFCC5A27),
                     ),
                     AppSpacing.vSpaceLg,
+                    const ProgressConsistencyCard(),
                     ..._buildBody(state),
                     AppSpacing.vSpaceXl,
                   ],
@@ -200,7 +202,7 @@ class _ProgressSyncNotice extends StatelessWidget {
       (false, _, final error?, _) => failureMessage(error),
       (false, true, null, _) =>
         'Showing saved progress from your last available GitHub data.',
-      _ => 'Calculating your progression from GitHub…',
+      _ => 'No XP-earning work appears in the available data yet.',
     };
     final canRetry = !busy && failure != null && source.canRefresh;
     return Padding(
@@ -208,11 +210,13 @@ class _ProgressSyncNotice extends StatelessWidget {
       child: Semantics(
         liveRegion: true,
         child: StatusMessageCard(
-          icon: busy || (failure == null && !saved)
+          icon: busy
               ? Icons.hourglass_top_rounded
               : saved
               ? Icons.cloud_off_rounded
-              : Icons.error_outline_rounded,
+              : failure != null
+              ? Icons.error_outline_rounded
+              : Icons.insights_outlined,
           message: message,
           isError: !busy && failure != null,
           actionLabel: canRetry ? 'Retry' : null,
@@ -300,9 +304,12 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return ResponsiveSummaryLine(
       children: [
-        Expanded(child: Text(title, style: AppTypography.headingSmall)),
+        Semantics(
+          header: true,
+          child: Text(title, style: AppTypography.headingSmall),
+        ),
         Container(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.sm,

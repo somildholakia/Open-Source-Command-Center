@@ -87,6 +87,14 @@ class ContributionTrendWindow {
   DateTime get end => days.last.date;
   int get recordedDays => days.where((day) => day.count != null).length;
 
+  /// Days with at least one explicit contribution; missing is not zero.
+  int get activeDays => days.where((day) => (day.count ?? 0) > 0).length;
+
+  /// Recorded frequency, available only when all seven days were observed.
+  int? get consistencyPercent => recordedDays == days.length
+      ? (100 * activeDays / days.length).round()
+      : null;
+
   int? get total {
     var sum = 0;
     for (final day in days) {

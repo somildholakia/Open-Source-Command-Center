@@ -24,6 +24,7 @@ import '../test/support/home_streak_scenario.dart';
 import '../test/support/home_today_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
+import '../test/support/progress_consistency_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
@@ -462,6 +463,12 @@ void main() {
     'Home streak counts only recorded dates and rolls over from saved data',
     (tester) async {
       await exerciseHomeStreak(tester);
+    },
+  );
+  testWidgets(
+    'Progress shows weekly consistency only for a complete observed calendar',
+    (tester) async {
+      await exerciseProgressConsistency(tester);
     },
   );
 }

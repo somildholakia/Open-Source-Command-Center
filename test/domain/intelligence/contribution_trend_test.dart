@@ -65,6 +65,55 @@ void main() {
     expect(split.comparison, isNull);
   });
 
+  test(
+    'recent consistency uses only seven complete days and explicit zeros',
+    () {
+      const recent = <String, int>{
+        '2026-03-08': 1,
+        '2026-03-09': 0,
+        '2026-03-10': 23,
+        '2026-03-11': 0,
+        '2026-03-12': 1,
+        '2026-03-13': 0,
+        '2026-03-14': 0,
+        '2026-03-15': 800,
+      };
+      ContributionTrendBreakdown split(Map<String, int> counts) =>
+          ContributionTrendBreakdown.from(
+            ContributionSummary(dailyCounts: counts, fetchedAt: fetched),
+            now: fetched,
+          );
+      expect(
+        split(recent).comparison,
+        isNull,
+        reason: 'The earlier week is missing.',
+      );
+      expect(split(recent).recent.activeDays, 3);
+      expect(split(recent).recent.recordedDays, 7);
+      expect(split(recent).recent.consistencyPercent, 43);
+      expect(
+        split({...recent}..remove('2026-03-09')).recent.consistencyPercent,
+        isNull,
+      );
+      expect(
+        split({...recent, '2026-03-09': -1}).recent.consistencyPercent,
+        isNull,
+      );
+      expect(
+        split({for (final day in recent.keys) day: 0})
+            .recent
+            .consistencyPercent,
+        0,
+      );
+      expect(
+        split({for (final day in recent.keys) day: 8})
+            .recent
+            .consistencyPercent,
+        100,
+      );
+    },
+  );
+
   test('does not use future snapshot dates', () {
     final result = ContributionTrend.from(
       ContributionSummary(dailyCounts: data, fetchedAt: DateTime(2030)),

@@ -39,11 +39,13 @@ class ProgressXpBreakdownCard extends StatelessWidget {
                 color: AppColors.primaryAccent,
               ),
               AppSpacing.hSpaceXs,
-              Text(
-                'XP SOURCES',
-                style: AppTypography.labelSmall.copyWith(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                  letterSpacing: 0.8,
+              Flexible(
+                child: Text(
+                  'XP SOURCES',
+                  style: AppTypography.labelSmall.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
             ],
