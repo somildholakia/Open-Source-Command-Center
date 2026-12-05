@@ -461,6 +461,17 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   next local Monday. It also verifies persisted history when offline. Hosted
   timezone regressions exercise the real fall-back and spring-forward dates
   separately, without changing the Android emulator's clock or timezone.
+- [ ] In **Progress → Weekly Quests**, open **Weekly quest evidence** while
+  offline. The local Monday–Sunday period and the Monday-through-today
+  observation cutoff are both shown; saved, missing, and loaded sources are
+  distinct. Reported zero counts as a calendar observation; missing days do
+  not. A nonempty calendar is the Week Contributions source even if its
+  recorded dates are outside this week; an empty or missing calendar falls
+  back to dated non-star public activity. The public feed is bounded. Totals
+  with no usable evidence do not imply zero and previously earned rewards
+  still show completed. Opening the panel should not refresh or award XP.
+  The installed synthetic offline fixture exercises those source changes and
+  verifies that the evidence disappears after disconnect.
 - [ ] Leave **Progress** in the background across local midnight and return
   when GitHub data is unavailable. Daily quest and streak windows recalculate
   from the already loaded snapshot; the weekly window changes on Monday.

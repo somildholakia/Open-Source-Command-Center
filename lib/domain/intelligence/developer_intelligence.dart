@@ -14,6 +14,39 @@ import 'quest_catalog.dart';
 import 'streak_engine.dart';
 import 'xp_system.dart';
 
+/// Coverage of the same local window the engine used for weekly goals.
+/// A calendar day explicitly reported as zero is observed; a missing,
+/// invalid or future date is not. Activity is a bounded public feed.
+class WeeklyQuestEvidence extends Equatable {
+  final DateTime start;
+  final DateTime through;
+  final DateTime end;
+  final int reportedCalendarDays;
+  final bool usesCalendarForContributions;
+  final int datedActivityEvents;
+
+  const WeeklyQuestEvidence({
+    required this.start,
+    required this.through,
+    required this.end,
+    required this.reportedCalendarDays,
+    required this.usesCalendarForContributions,
+    required this.datedActivityEvents,
+  });
+
+  int get elapsedDays => through.weekday;
+
+  @override
+  List<Object?> get props => [
+    start,
+    through,
+    end,
+    reportedCalendarDays,
+    usesCalendarForContributions,
+    datedActivityEvents,
+  ];
+}
+
 /// Resolved, deterministic developer intelligence derived from normalized data.
 ///
 /// Built by [DeveloperIntelligenceEngine]. Widgets present it as-is; nothing
@@ -30,6 +63,7 @@ class DeveloperIntelligence extends Equatable {
 
   /// Quests for the periods active at computation time, daily first.
   final List<QuestProgress> quests;
+  final WeeklyQuestEvidence weeklyQuestEvidence;
 
   /// Achievements unlocked for the first time by this computation; the owner
   /// of the persisted [ProgressionRecord] records them so they never re-lock.
@@ -45,6 +79,7 @@ class DeveloperIntelligence extends Equatable {
     required this.streak,
     required this.achievements,
     required this.quests,
+    required this.weeklyQuestEvidence,
     this.newlyUnlockedAchievementIds = const {},
     this.newlyCompletedQuestKeys = const {},
   });
@@ -72,6 +107,7 @@ class DeveloperIntelligence extends Equatable {
     streak,
     achievements,
     quests,
+    weeklyQuestEvidence,
     newlyUnlockedAchievementIds,
     newlyCompletedQuestKeys,
   ];
@@ -105,14 +141,14 @@ class DeveloperIntelligenceEngine {
       now: nowLocal,
     );
 
-    final todayWindow = _windowedCounts(
+    final todayResult = _windowedCounts(
       activities: activities,
       contributions: contributions,
       from: today,
       to: today,
       asOf: nowLocal,
     );
-    final weekWindow = _windowedCounts(
+    final weekResult = _windowedCounts(
       activities: activities,
       contributions: contributions,
       from: weekStart,
@@ -120,6 +156,8 @@ class DeveloperIntelligenceEngine {
       asOf: nowLocal,
     );
 
+    final todayWindow = todayResult.window;
+    final weekWindow = weekResult.window;
     final recordedQuestKeys = progression.distinctCompletionKeys;
     final questEvaluation = _evaluateQuests(
       todayWindow: todayWindow,
@@ -161,6 +199,14 @@ class DeveloperIntelligenceEngine {
       streak: streak,
       achievements: achievements,
       quests: questEvaluation.quests,
+      weeklyQuestEvidence: WeeklyQuestEvidence(
+        start: weekStart,
+        through: today,
+        end: DateTime(weekStart.year, weekStart.month, weekStart.day + 6),
+        reportedCalendarDays: weekResult.reportedCalendarDays,
+        usesCalendarForContributions: weekResult.usesCalendar,
+        datedActivityEvents: weekWindow.events,
+      ),
       newlyUnlockedAchievementIds: achievements
           .where((status) => status.unlocked && status.unlockedAt == null)
           .map((status) => status.id)
@@ -396,7 +442,8 @@ class DeveloperIntelligenceEngine {
   /// normalized contribution events are counted instead (starring a repository
   /// is activity, not a contribution). Typed counts always come from activity
   /// events, and an active day is any day with either source.
-  static ActivityWindow _windowedCounts({
+  static ({ActivityWindow window, int reportedCalendarDays, bool usesCalendar})
+  _windowedCounts({
     required List<DeveloperActivity> activities,
     required ContributionSummary? contributions,
     required DateTime from,
@@ -406,6 +453,7 @@ class DeveloperIntelligenceEngine {
     final activeDays = <String>{};
 
     var calendarContributions = 0;
+    var reportedCalendarDays = 0;
     final dailyCounts = contributions?.dailyCounts;
     final fetchedAt = contributions?.fetchedAt;
     final lastObservedDay = fetchedAt == null
@@ -421,7 +469,9 @@ class DeveloperIntelligenceEngine {
             date.isAfter(lastObservedDay)) {
           continue;
         }
-        if (entry.value <= 0) continue;
+        if (entry.value < 0) continue;
+        reportedCalendarDays++;
+        if (entry.value == 0) continue;
         calendarContributions += entry.value;
         activeDays.add(entry.key);
       }
@@ -444,7 +494,8 @@ class DeveloperIntelligenceEngine {
     var contributionsInWindow = calendarContributions;
     // A missing or empty calendar is unavailable data, not proof that the
     // developer made zero contributions during this window.
-    if (dailyCounts == null || dailyCounts.isEmpty) {
+    final usesCalendar = dailyCounts != null && dailyCounts.isNotEmpty;
+    if (!usesCalendar) {
       for (final events in eventsByDay.values) {
         for (final event in events) {
           if (event.type != DeveloperActivityType.starred) {
@@ -497,15 +548,19 @@ class DeveloperIntelligenceEngine {
       }
     }
 
-    return ActivityWindow(
-      contributions: contributionsInWindow,
-      events: events,
-      commits: commits,
-      pullRequestsOpened: pullRequestsOpened,
-      pullRequestsMerged: pullRequestsMerged,
-      reviews: reviews,
-      issuesClosed: issuesClosed,
-      activeDays: activeDays.length,
+    return (
+      window: ActivityWindow(
+        contributions: contributionsInWindow,
+        events: events,
+        commits: commits,
+        pullRequestsOpened: pullRequestsOpened,
+        pullRequestsMerged: pullRequestsMerged,
+        reviews: reviews,
+        issuesClosed: issuesClosed,
+        activeDays: activeDays.length,
+      ),
+      reportedCalendarDays: reportedCalendarDays,
+      usesCalendar: usesCalendar,
     );
   }
 

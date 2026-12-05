@@ -21,6 +21,7 @@ import '../widgets/progress_level_card.dart';
 import '../widgets/progress_milestones_card.dart';
 import '../widgets/progress_quest_card.dart';
 import '../widgets/progress_stat_row.dart';
+import '../widgets/progress_weekly_quest_evidence.dart';
 import '../widgets/progress_xp_breakdown_card.dart';
 
 /// Progress screen — level, XP, streaks, achievements and quests.
@@ -135,10 +136,7 @@ class ProgressPage extends StatelessWidget {
         badgeColor: AppColors.secondaryAccent,
       ),
       AppSpacing.vSpaceMd,
-      for (final quest in weeklyQuests) ...[
-        ProgressQuestCard(quest: quest),
-        AppSpacing.vSpaceSm,
-      ],
+      ProgressWeeklyQuestEvidence(progress: state, quests: weeklyQuests),
     ];
   }
 

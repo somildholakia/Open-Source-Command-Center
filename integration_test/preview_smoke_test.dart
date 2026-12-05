@@ -31,6 +31,7 @@ import '../test/support/progress_milestones_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
+import '../test/support/weekly_quest_evidence_scenario.dart';
 import '../test/support/weekly_quest_rollover_scenario.dart';
 import '../test/support/workload_coverage_scenario.dart';
 
@@ -510,6 +511,12 @@ void main() {
     'Progress honors legacy weekly completions once and earns again on local Monday',
     (tester) async {
       await exerciseWeeklyQuestRollover(tester);
+    },
+  );
+  testWidgets(
+    'Progress explains saved, missing and newly loaded weekly evidence offline',
+    (tester) async {
+      await exerciseWeeklyQuestEvidence(tester);
     },
   );
 }

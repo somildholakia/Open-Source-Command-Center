@@ -13,10 +13,19 @@ import 'intelligence_visuals.dart';
 class ProgressQuestCard extends StatelessWidget {
   final QuestProgress quest;
 
+  /// A non-completed goal can lack the observations needed to show a count.
+  /// Earned rewards remain visible even if the evidence is no longer loaded.
+  final String? waitingForEvidence;
+
   /// Injectable clock for deterministic countdown copy in tests.
   final DateTime? now;
 
-  const ProgressQuestCard({super.key, required this.quest, this.now});
+  const ProgressQuestCard({
+    super.key,
+    required this.quest,
+    this.waitingForEvidence,
+    this.now,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,6 +33,7 @@ class ProgressQuestCard extends StatelessWidget {
     final definition = quest.definition;
     final accent = questAccent(definition.period);
     final completed = quest.isCompleted;
+    final evidenceNotice = completed ? null : waitingForEvidence;
     final clock = now ?? DateTime.now();
 
     return Container(
@@ -107,7 +117,7 @@ class ProgressQuestCard extends StatelessWidget {
           ResponsiveSummaryLine(
             children: [
               Text(
-                '${quest.progress} / ${quest.target}',
+                evidenceNotice ?? '${quest.progress} / ${quest.target}',
                 style: AppTypography.labelSmall.copyWith(
                   color: accent,
                   fontWeight: FontWeight.w600,
@@ -128,21 +138,22 @@ class ProgressQuestCard extends StatelessWidget {
               ),
             ],
           ),
-          AppSpacing.vSpaceXs,
-          Semantics(
-            label:
-                '${definition.title} progress '
-                '${quest.progress} of ${quest.target}',
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
-              child: LinearProgressIndicator(
-                value: quest.progressRatio,
-                minHeight: 6,
-                backgroundColor: colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(accent),
+          if (evidenceNotice == null) AppSpacing.vSpaceXs,
+          if (evidenceNotice == null)
+            Semantics(
+              label:
+                  '${definition.title} progress '
+                  '${quest.progress} of ${quest.target}',
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusFull),
+                child: LinearProgressIndicator(
+                  value: quest.progressRatio,
+                  minHeight: 6,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
