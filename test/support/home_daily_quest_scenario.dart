@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_quest_card.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
@@ -70,6 +71,12 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     provider.fetchActivityCalls,
     provider.fetchContributionsCalls,
   ];
+  final home = find.byKey(const ValueKey('navigation-/'));
+  final progress = find.byKey(const ValueKey('navigation-/progress'));
+  Finder questStatus(String quest, String status) => find.descendant(
+    of: find.widgetWithText(ProgressQuestCard, quest),
+    matching: find.text(status),
+  );
   final card = find.byKey(const ValueKey('home-daily-quest'));
   Finder inCard(String title) =>
       find.descendant(of: card, matching: find.text(title));
@@ -125,6 +132,26 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     expect(inCard('Make 1 contribution today.'), findsOneWidget);
     expect(requests(), before);
 
+    await tapVisible(progress);
+    expect(
+      questStatus(
+        'Daily Contribution',
+        'Waiting for today’s contribution data.',
+      ),
+      findsOneWidget,
+    );
+    expect(questStatus('Daily Contribution', '0 / 1'), findsNothing);
+    expect(
+      questStatus('Daily Commit', 'Waiting for a public activity snapshot.'),
+      findsOneWidget,
+    );
+    await tapVisible(home);
+    await awaitCard('Quest progress hasn’t loaded for today.');
+    if (inCard('Make 1 contribution today.').evaluate().isEmpty) {
+      await tapVisible(inCard('Today’s quest details'));
+    }
+    expect(requests(), before);
+
     final refresh = find.byTooltip('Refresh GitHub data');
     provider
       ..dataFailure = null
@@ -157,6 +184,16 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     expect(inCard('Completed'), findsOneWidget);
     expect(inCard('Based on your loaded public activity.'), findsOneWidget);
     expect(inCard('Waiting for a public activity snapshot.'), findsNothing);
+    expect(requests(), [for (final count in before) count + 1]);
+
+    await tapVisible(progress);
+    expect(questStatus('Daily Contribution', 'COMPLETED'), findsOneWidget);
+    expect(questStatus('Daily Commit', '0 / 1'), findsOneWidget);
+    await tapVisible(home);
+    await awaitCard('Daily Commit');
+    if (inCard('Make 1 contribution today.').evaluate().isEmpty) {
+      await tapVisible(inCard('Today’s quest details'));
+    }
     expect(requests(), [for (final count in before) count + 1]);
 
     provider.activities = [

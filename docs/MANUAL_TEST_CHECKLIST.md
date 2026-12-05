@@ -2,7 +2,9 @@
 
 Use this checklist only after downloading the debug APK artifact from the latest successful GitHub Actions run.
 
-Home’s **Daily quest** uses saved or loaded GitHub data. For the offline
+Home’s **Daily quest** uses saved or loaded GitHub data. Progress uses
+  the same daily evidence: waiting text is distinct from an observed zero,
+  and saved quest completions remain visible. For the offline
 review, expand **Today’s quest details** and verify the requirements remain
 readable at maximum font size; unavailable sources must not show fabricated
 progress. After a local date change, background and reopen the app and verify

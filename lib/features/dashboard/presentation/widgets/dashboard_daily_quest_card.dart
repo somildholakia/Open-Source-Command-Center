@@ -7,6 +7,7 @@ import '../../../../domain/domain.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
+import '../../../progress/presentation/utils/daily_quest_evidence.dart';
 
 /// A read-only spotlight for the next verifiable daily goal, with an inline
 /// checklist of the actual daily requirements. Nothing here awards XP or
@@ -59,14 +60,7 @@ class DashboardDailyQuestCard extends StatelessWidget {
     final theme = Theme.of(context);
     final now = progress?.clock;
     final calendar = source.calendar;
-    final fetched = calendar?.fetchedAt;
-    final today = now == null ? null : contributionDateKey(now.toLocal());
-    final calendarToday =
-        now != null &&
-        fetched != null &&
-        !fetched.isAfter(now) &&
-        contributionDateKey(fetched.toLocal()) == today &&
-        (calendar?.dailyCounts[today] ?? -1) >= 0;
+    final calendarToday = dailyQuestCalendarReportsToday(calendar, now);
 
     final activity = source.activity
         ? source.savedActivity
