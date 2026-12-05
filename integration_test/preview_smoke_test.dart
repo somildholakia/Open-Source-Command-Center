@@ -493,7 +493,7 @@ void main() {
     },
   );
   testWidgets(
-    'Home explains which loaded repositories reported workload counts offline',
+    'Home opens scoped Activity from zero and unreported workload rows offline',
     (tester) async {
       await exerciseWorkloadCoverage(tester);
     },

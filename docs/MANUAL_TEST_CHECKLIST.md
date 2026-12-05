@@ -342,7 +342,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Compare the reported/open, reported zero, and count unavailable groups with
   the loaded page. A missing count is never zero. All groups use the same
   saved or freshly loaded snapshot as the total, and viewing more rows never
-  fetches another page or opens GitHub. Disconnecting clears the disclosure.
+  fetches another page or opens GitHub. Open **View activity** on a reported
+  zero and a second-page unreported row. Only that repository's loaded
+  public events show, not similarly named repositories or assigned work.
+  One Back returns to the same group, expanded rows, and scroll position,
+  even after rapid taps. No provider fetch or browser opens. Disconnecting
+  clears the disclosure and ignores callbacks from old rows.
 - [ ] In **Profile → Repositories**, use **Browse loaded repositories** with
   one or two saved entries. Search and filter the list offline and inspect
   **View activity** on a result. Back from Activity restores the search and
