@@ -575,7 +575,9 @@ do not replace physical-device orientation, text scaling, or TalkBack acceptance
   text/background pairs at 4.5:1 or better. In Contributions, check the five
   numeric ranges and matching dot/diamond marks, and distinguish an empty
   observed-zero cell from `?` or `–`. The heatmap tests check measured
-  label/mark contrast in Light and Dark at 200% text; this is not a full audit.
+  label/mark contrast in Light and Dark at 200% text. Progress’s daily and
+  weekly reset badges, countdown, waiting label and XP reward pill also have
+  routed checks against their painted backgrounds. This is not a full audit.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
 The installed checks confirm the app receives Android's viewport and system

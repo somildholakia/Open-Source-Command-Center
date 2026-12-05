@@ -99,7 +99,7 @@ class ProgressQuestCard extends StatelessWidget {
                 child: Text(
                   '+${quest.xpReward} XP',
                   style: AppTypography.captionSmall.copyWith(
-                    color: colorScheme.primary,
+                    color: colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -128,9 +128,7 @@ class ProgressQuestCard extends StatelessWidget {
                     ? 'COMPLETED'
                     : _resetLabel(quest.periodEndsAt, clock),
                 style: AppTypography.captionSmall.copyWith(
-                  color: completed
-                      ? accent
-                      : colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                  color: completed ? accent : colorScheme.onSurfaceVariant,
                   fontWeight: completed ? FontWeight.w700 : FontWeight.w500,
                   fontSize: 10,
                   letterSpacing: 0.3,

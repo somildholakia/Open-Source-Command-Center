@@ -369,7 +369,7 @@ class _SectionHeader extends StatelessWidget {
           child: Text(
             badge,
             style: AppTypography.captionSmall.copyWith(
-              color: badgeColor,
+              color: Theme.of(context).colorScheme.onSurface,
               fontWeight: FontWeight.w700,
               fontSize: 9,
               letterSpacing: 0.5,

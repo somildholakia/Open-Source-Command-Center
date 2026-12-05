@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_quest_card.dart';
@@ -77,6 +78,73 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     of: find.widgetWithText(ProgressQuestCard, quest),
     matching: find.text(status),
   );
+  void expectReadable(Finder finder) {
+    expect(finder, findsOneWidget);
+    final element = tester.element(finder);
+    final fills = <Color>[];
+    element.visitAncestorElements((ancestor) {
+      final widget = ancestor.widget;
+      if (widget is Container) {
+        final decoration = widget.decoration;
+        if (decoration is BoxDecoration && decoration.color != null) {
+          fills.add(decoration.color!);
+        }
+      }
+      return true;
+    });
+    final background = fills.reversed.fold(
+      Theme.of(element).scaffoldBackgroundColor,
+      (below, above) => Color.alphaBlend(above, below),
+    );
+    final label = tester.widget<Text>(finder);
+    final foreground = Color.alphaBlend(label.style!.color!, background);
+    final a = foreground.computeLuminance();
+    final b = background.computeLuminance();
+    final contrast = a > b ? (a + .05) / (b + .05) : (b + .05) / (a + .05);
+    expect(
+      contrast,
+      greaterThanOrEqualTo(4.5),
+      reason: 'Quest status must remain readable against its painted surface.',
+    );
+  }
+
+  Future<void> checkProgressContrast() async {
+    final initialTheme = ThemePreference.notifier.value;
+    final daily = find.widgetWithText(ProgressQuestCard, 'Daily Commit');
+    try {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        ThemePreference.notifier.value = mode;
+        await tester.pumpAndSettle();
+        expect(
+          Theme.of(tester.element(daily)).brightness,
+          mode == ThemeMode.light ? Brightness.light : Brightness.dark,
+        );
+        for (final label in [
+          find.text('RESETS MONDAY'),
+          find.text('RESETS AT MIDNIGHT'),
+          find.descendant(
+            of: daily,
+            matching: find.textContaining(RegExp(r'^\+\d+ XP$')),
+          ),
+          find.descendant(
+            of: daily,
+            matching: find.textContaining(RegExp(r'^RESETS ')),
+          ),
+          questStatus(
+            'Daily Commit',
+            'Waiting for a public activity snapshot.',
+          ),
+        ]) {
+          expectReadable(label);
+        }
+        expect(tester.takeException(), isNull);
+      }
+    } finally {
+      ThemePreference.notifier.value = initialTheme;
+      await tester.pumpAndSettle();
+    }
+  }
+
   final card = find.byKey(const ValueKey('home-daily-quest'));
   Finder inCard(String title) =>
       find.descendant(of: card, matching: find.text(title));
@@ -145,6 +213,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
       questStatus('Daily Commit', 'Waiting for a public activity snapshot.'),
       findsOneWidget,
     );
+    await checkProgressContrast();
     await tapVisible(home);
     await awaitCard('Quest progress hasn’t loaded for today.');
     if (inCard('Make 1 contribution today.').evaluate().isEmpty) {
