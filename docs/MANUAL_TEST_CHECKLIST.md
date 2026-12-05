@@ -334,10 +334,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   reported. Legacy cached events without timestamp provenance say it was not
   recorded; refresh to obtain the original event time when available. Closing
   returns to the same filtered feed without a provider request. While
-  disconnecting or after an account change, an open sheet must hide its old
-  event instead of showing another account's data. Installed Android fixture
-  checks offline navigation; account replacement inside the sheet is exercised
-  by a routed widget test.
+  disconnecting, signing out, or after an account change, an open sheet must
+  hide the title, reference, and timestamp. The same account reconnecting
+  cannot revive the old sheet; close it and open the current event again.
+  Refreshing the same authorized feed still updates a matching event.
+  Installed Android fixtures exercise these cases and offline navigation.
 - [ ] In Home, open **View count coverage** under **Repository workload**.
   Compare the reported/open, reported zero, and count unavailable groups with
   the loaded page. A missing count is never zero. All groups use the same

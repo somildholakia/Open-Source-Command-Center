@@ -10,6 +10,7 @@ import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/sample_data_banner.dart';
 import '../../../../core/widgets/status_message_card.dart';
+import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
@@ -210,10 +211,25 @@ class _ActivityPageState extends State<ActivityPage> {
     String owner,
     ActivityItemData requested,
   ) async {
+    if (_detailsOpen || !context.mounted) return;
+    final auth = context.read<AuthBloc>();
     final bloc = context.read<IntegrationBloc>();
-    if (_detailsOpen || _matchActivity(bloc.state, owner, requested) == null) {
+    final reviewedAuth = auth.state;
+    final reviewedConnection = bloc.connectedActionScope;
+    if (reviewedAuth is! AuthAuthenticated ||
+        reviewedAuth.user.uid.isEmpty ||
+        reviewedConnection == null ||
+        _matchActivity(bloc.state, owner, requested) == null) {
       return;
     }
+
+    // A refresh can replace the event within this feed. Sign-out or
+    // disconnect ends this review, even if the same handles reconnect.
+    bool canShowDetails() =>
+        !auth.isClosed &&
+        identical(auth.state, reviewedAuth) &&
+        bloc.connectedActionScope == reviewedConnection;
+
     _detailsOpen = true;
     FocusManager.instance.primaryFocus?.unfocus();
     try {
@@ -222,11 +238,16 @@ class _ActivityPageState extends State<ActivityPage> {
         isScrollControlled: true,
         useSafeArea: true,
         useRootNavigator: true,
-        builder: (_) => BlocBuilder<IntegrationBloc, IntegrationState>(
-          bloc: bloc,
-          builder: (_, state) => ActivityDetailsSheet(
-            activity: _matchActivity(state, owner, requested),
-            isSaved: state.isActivitySaved,
+        builder: (_) => BlocBuilder<AuthBloc, AuthState>(
+          bloc: auth,
+          builder: (_, _) => BlocBuilder<IntegrationBloc, IntegrationState>(
+            bloc: bloc,
+            builder: (_, state) => ActivityDetailsSheet(
+              activity: canShowDetails()
+                  ? _matchActivity(state, owner, requested)
+                  : null,
+              isSaved: state.isActivitySaved,
+            ),
           ),
         ),
       );
@@ -513,6 +534,9 @@ class _ActivityPageState extends State<ActivityPage> {
     }
 
     final owner = _activityAccount(state);
+    final appSessionActive = context.select<AuthBloc, bool>(
+      (bloc) => bloc.state is AuthAuthenticated,
+    );
     return _ActivityContent(
       details: [
         Semantics(
@@ -531,7 +555,7 @@ class _ActivityPageState extends State<ActivityPage> {
       ],
       timeline: ActivityTimeline(
         items: items,
-        onDetails: owner == null || !_detailsAllowed(state)
+        onDetails: !appSessionActive || owner == null || !_detailsAllowed(state)
             ? null
             : (item) => _showDetails(context, owner, item),
       ),
