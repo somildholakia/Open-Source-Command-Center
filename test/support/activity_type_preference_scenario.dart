@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/activity/domain/activity_date_filter.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -27,7 +28,9 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
   const localKey = 'activity_display_type_v1';
   const repository = '$username/telescope';
   const transientQuery = 'private-fixture-search-never-save';
-  final today = DateTime(2026, 11, 29, 20);
+  final now = DateTime.now();
+  DateTime dayBack(int days) => DateTime(now.year, now.month, now.day - days);
+  final today = dayBack(0);
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString(localKey, 'unrecognized-old-value');
   await SharedPrefsConnectionStore(prefs).save(
@@ -57,21 +60,52 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
         'Saved review in telescope',
         DeveloperActivityType.pullRequestReviewed,
         repository,
+        today,
+        true,
       ),
       (
         'Saved review elsewhere',
         DeveloperActivityType.pullRequestReviewed,
         '$username/other',
+        dayBack(7),
+        true,
       ),
-      ('Saved telescope push', DeveloperActivityType.commitPushed, repository),
-      ('Saved telescope issue', DeveloperActivityType.issueOpened, repository),
+      (
+        'Saved telescope push',
+        DeveloperActivityType.commitPushed,
+        repository,
+        dayBack(6),
+        true,
+      ),
+      (
+        'Saved telescope issue',
+        DeveloperActivityType.issueOpened,
+        repository,
+        today,
+        false,
+      ),
+      (
+        'Future fixture review',
+        DeveloperActivityType.pullRequestReviewed,
+        repository,
+        dayBack(-2),
+        true,
+      ),
+      (
+        'Previous fixture review',
+        DeveloperActivityType.pullRequestReviewed,
+        repository,
+        dayBack(1),
+        true,
+      ),
     ])
       DeveloperActivity(
         id: entry.$1,
         type: entry.$2,
         repository: entry.$3,
         title: entry.$1,
-        timestamp: today,
+        timestamp: entry.$4,
+        timestampReported: entry.$5,
       ),
   ];
   await cache.write(
@@ -121,16 +155,28 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
 
-  Future<void> typeQuery() async {
+  Future<void> typeQuery([String value = transientQuery]) async {
     await tester.ensureVisible(search);
-    await tester.enterText(search, transientQuery);
+    await tester.enterText(search, value);
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(query(), transientQuery);
+    expect(query(), value);
     expect(
       find.text('No loaded activities match your search and filters.'),
       findsOneWidget,
     );
+  }
+
+  Finder dateState(String label) => find.text('Activity dates: $label');
+  Future<void> chooseDate(String label) async {
+    final picker = find.byTooltip('Filter loaded activity by date');
+    await tester.ensureVisible(picker);
+    expect(tester.getSize(picker).height, greaterThanOrEqualTo(48));
+    await tapVisible(picker);
+    await tapVisible(
+      find.widgetWithText(PopupMenuItem<ActivityDateFilter>, label),
+    );
+    expect(dateState(label), findsOneWidget);
   }
 
   Future<void> startAndOpenActivity(Key rootKey) async {
@@ -173,10 +219,21 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
   try {
     await startAndOpenActivity(const ValueKey('filter-first-root'));
     expect(selected('All'), isTrue);
+    expect(dateState('All loaded'), findsOneWidget);
     final before = requests();
+    await chooseDate('Last 7 days');
+    expect(find.text('3 of 6 loaded activities'), findsOneWidget);
     await tapVisible(chip('Commits'));
+    expect(find.text('1 of 6 loaded activities'), findsOneWidget);
     await tapVisible(chip('Reviews'));
-    expect(find.text('2 of 4 loaded activities'), findsOneWidget);
+    expect(find.text('2 of 6 loaded activities'), findsOneWidget);
+    await chooseDate('Today');
+    expect(find.text('1 of 6 loaded activities'), findsOneWidget);
+    await typeQuery('elsewhere');
+    await chooseDate('All loaded');
+    expect(query(), 'elsewhere');
+    expect(find.text('1 of 6 loaded activities'), findsOneWidget);
+    await chooseDate('Today');
     await typeQuery();
 
     await tapVisible(nav('/'));
@@ -186,7 +243,8 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
       'remembered Reviews after switching tabs',
     );
     expect(query(), isEmpty);
-    expect(find.text('2 of 4 loaded activities'), findsOneWidget);
+    expect(dateState('All loaded'), findsOneWidget);
+    expect(find.text('4 of 6 loaded activities'), findsOneWidget);
     await expectPreference('reviews');
 
     await tapVisible(nav('/'));
@@ -208,15 +266,24 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
     );
     expect(selected('All'), isTrue);
     expect(query(), isEmpty);
+    expect(dateState('All loaded'), findsOneWidget);
     await tapVisible(chip('Issues'));
-    expect(find.text('1 of 3 loaded activities'), findsOneWidget);
+    expect(find.text('1 of 5 loaded activities'), findsOneWidget);
+    await chooseDate('Today');
+    expect(
+      find.text('No loaded activities match your search and filters.'),
+      findsOneWidget,
+    );
+    await chooseDate('Date not reported');
+    expect(find.text('1 of 5 loaded activities'), findsOneWidget);
     await typeQuery();
     await expectPreference('reviews');
     await tapVisible(find.text('Clear repository filter'));
     expect(find.text('Showing loaded activity for $repository.'), findsNothing);
     expect(selected('Reviews'), isTrue);
     expect(query(), isEmpty);
-    expect(find.text('2 of 4 loaded activities'), findsOneWidget);
+    expect(dateState('All loaded'), findsOneWidget);
+    expect(find.text('4 of 6 loaded activities'), findsOneWidget);
     expect(requests(), before);
 
     // Recreation gets the selection from preferences, not a retained route.
@@ -228,12 +295,19 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
       'restored Reviews in a fresh app root',
     );
     expect(query(), isEmpty);
+    expect(dateState('All loaded'), findsOneWidget);
     final afterRestart = requests();
+    await chooseDate('Date not reported');
+    expect(
+      find.text('No loaded activities match your search and filters.'),
+      findsOneWidget,
+    );
     await typeQuery();
     await tapVisible(find.text('Reset activity filters'));
     expect(selected('All'), isTrue);
     expect(query(), isEmpty);
-    expect(find.text('4 of 4 loaded activities'), findsOneWidget);
+    expect(dateState('All loaded'), findsOneWidget);
+    expect(find.text('6 of 6 loaded activities'), findsOneWidget);
     await expectPreference(null);
     expect(requests(), afterRestart);
     expect(tester.takeException(), isNull);

@@ -444,7 +444,7 @@ void main() {
     },
   );
   testWidgets(
-    'Activity remembers the main type after reload without saving search or repository scope',
+    'Activity filters loaded dates offline and remembers only the main event type',
     (tester) async {
       await exerciseActivityTypePreference(tester);
     },

@@ -240,6 +240,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   synthetic provider. It never opens the verification link.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
+- [ ] In **Activity**, use **Activity dates** with a saved feed. **Today** and
+  **Last 7 days** use reported local dates, include today only up to now,
+  and never use a fallback timestamp. **Date not reported** shows just
+  those undated rows. Combine the filter with search, event type and a
+  repository scope. It does not fetch or persist, returns to **All loaded**
+  when scope or account changes, and recalculates on foreground return.
 - [ ] Tap **Refresh GitHub data** in Home, Activity, or Progress while online, including
   when the feed is already current. During sync the action indicates progress
   and is disabled; existing data remains usable. The app shares this refresh

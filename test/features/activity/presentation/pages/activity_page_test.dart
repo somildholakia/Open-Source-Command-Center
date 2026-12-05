@@ -139,8 +139,8 @@ void main() {
       await settle(tester);
       await settle(tester);
 
-      expect(find.byType(ActivityTimeline), findsOneWidget);
       await revealActivityText(tester, 'Pushed 3 commits to main');
+      expect(find.byType(ActivityTimeline), findsOneWidget);
       expect(
         find.text('Pushed 3 commits to main').hitTestable(),
         findsOneWidget,
@@ -328,11 +328,14 @@ void main() {
         final search = find.byType(TextField);
         await tester.ensureVisible(search);
         await tester.enterText(search, '  ORG/READER   #42  ');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
         await tester.pumpAndSettle();
         expect(find.text('1 of 2 loaded activities'), findsOneWidget);
         expect(loadedActivityTitles(), ['Improve reader startup']);
         final issues = find.widgetWithText(ChoiceChip, 'Issues');
-        await tester.ensureVisible(issues);
+        await Scrollable.ensureVisible(tester.element(issues), alignment: 0.25);
+        await tester.pumpAndSettle();
+        expect(issues.hitTestable(), findsOneWidget);
         await tester.tap(issues);
         await tester.pumpAndSettle();
         expect(
