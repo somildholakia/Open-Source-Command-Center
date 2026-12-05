@@ -21,6 +21,29 @@ enum IntelligenceSourceStatus {
   failed,
 }
 
+typedef AchievementNoticeRecipient = ({
+  String sessionId,
+  int preferenceRevision,
+  int foregroundRevision,
+});
+
+/// A transient UI event tied to an acknowledged save and the initiating app
+/// session. It is not saved, replayed, or sent over the network.
+class EarnedAchievementNotice extends Equatable {
+  const EarnedAchievementNotice({
+    required this.accountId,
+    required this.recipient,
+    required this.titles,
+  });
+
+  final String accountId;
+  final AchievementNoticeRecipient recipient;
+  final List<String> titles;
+
+  @override
+  List<Object?> get props => [accountId, recipient, titles];
+}
+
 /// Events driving the derived developer intelligence.
 sealed class IntelligenceEvent {
   const IntelligenceEvent();
@@ -49,6 +72,9 @@ class IntelligenceSourceChanged extends IntelligenceEvent {
   /// When the connection last synced successfully, when known.
   final DateTime? lastSyncedAt;
 
+  /// Only supplied for a subsequent complete refresh of the active account.
+  final AchievementNoticeRecipient? achievementNoticeRecipient;
+
   const IntelligenceSourceChanged({
     this.accountId,
     this.activities = const [],
@@ -58,6 +84,7 @@ class IntelligenceSourceChanged extends IntelligenceEvent {
     this.busy = false,
     this.failure,
     this.lastSyncedAt,
+    this.achievementNoticeRecipient,
   });
 }
 
@@ -121,6 +148,8 @@ class IntelligenceState extends Equatable {
   /// When the intelligence was last recomputed.
   final DateTime? computedAt;
 
+  final EarnedAchievementNotice? achievementNotice;
+
   const IntelligenceState({
     required this.intelligence,
     this.progression = ProgressionRecord.empty,
@@ -131,6 +160,7 @@ class IntelligenceState extends Equatable {
     this.failure,
     this.lastSyncedAt,
     this.computedAt,
+    this.achievementNotice,
   });
 
   /// State before any provider data was seen: zeroed, no connection.
@@ -192,6 +222,7 @@ class IntelligenceState extends Equatable {
     failure,
     lastSyncedAt,
     computedAt,
+    achievementNotice,
   ];
 }
 
@@ -243,6 +274,18 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     IntelligenceSourceChanged event,
     Emitter<IntelligenceState> emit,
   ) async {
+    await _evaluateSource(
+      event,
+      emit,
+      achievementNoticeRecipient: event.achievementNoticeRecipient,
+    );
+  }
+
+  Future<void> _evaluateSource(
+    IntelligenceSourceChanged event,
+    Emitter<IntelligenceState> emit, {
+    AchievementNoticeRecipient? achievementNoticeRecipient,
+  }) async {
     final generation = ++_sourceGeneration;
     _lastSource = event;
 
@@ -263,6 +306,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
       now: now,
     );
 
+    EarnedAchievementNotice? achievementNotice;
     if (accountId != null && _hasNewProgression(intelligence)) {
       // Do not enqueue a write from a source event that has already lost a
       // race with disconnect, reset, or a newer account/source event.
@@ -279,6 +323,21 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
           accountId,
           () => _store.save(accountId, progression),
         );
+        if (achievementNoticeRecipient != null &&
+            _store is PersistentProgressionStore &&
+            intelligence.newlyUnlockedAchievementIds.isNotEmpty) {
+          achievementNotice = EarnedAchievementNotice(
+            accountId: accountId,
+            recipient: achievementNoticeRecipient,
+            titles: List.unmodifiable([
+              for (final achievement in intelligence.achievements)
+                if (intelligence.newlyUnlockedAchievementIds.contains(
+                  achievement.definition.id,
+                ))
+                  achievement.definition.title,
+            ]),
+          );
+        }
       } catch (_) {
         // Persistence is best-effort: progression still works this session.
       }
@@ -309,6 +368,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
         failure: event.failure,
         lastSyncedAt: event.lastSyncedAt,
         computedAt: now,
+        achievementNotice: achievementNotice,
       ),
     );
   }
@@ -338,7 +398,7 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     );
     if (!dayChanged) return;
 
-    await _onSourceChanged(source, emit);
+    await _evaluateSource(source, emit);
   }
 
   bool _hasNewProgression(DeveloperIntelligence intelligence) =>
@@ -399,6 +459,6 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     if (source == null || source.accountId != accountId) return;
     emit(state.copyWith(resetStatus: result));
     // Do not enqueue an old snapshot behind a newer account/source event.
-    await _onSourceChanged(source, emit);
+    await _evaluateSource(source, emit);
   }
 }

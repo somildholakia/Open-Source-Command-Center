@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/config/app_config.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/responsive_layout.dart';
@@ -11,14 +10,14 @@ import '../../../auth/presentation/bloc/auth.dart';
 import '../../../auth/presentation/widgets/session_sign_out_button.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 import '../widgets/build_identity_section.dart';
+import '../widgets/settings_notification_preferences.dart';
 import '../widgets/settings_section_card.dart';
 import '../widgets/theme_toggle.dart';
 
 /// Settings screen for account, appearance, privacy, and app information.
 ///
-/// Functional: theme persistence, authenticated account details, and sign-out.
-/// Notifications and privacy controls remain informational until their
-/// corresponding local notification/privacy features are implemented.
+/// Includes theme persistence, local in-app notices, account details, and sign-out.
+/// Remote notifications and several privacy explanations are informational.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
@@ -104,12 +103,12 @@ class SettingsPage extends StatelessWidget {
                         child: _ProgressionRow(),
                       ),
                       AppSpacing.vSpaceMd,
-                      // Notifications — presentation-only (Phase 2)
+                      // Local notices; no remote notifications.
                       const SettingsSectionCard(
                         icon: Icons.notifications_rounded,
                         title: 'Notifications',
-                        subtitle: 'Push and reminder settings',
-                        child: _NotificationRow(),
+                        subtitle: 'In-app feedback',
+                        child: SettingsNotificationPreferences(),
                       ),
                       AppSpacing.vSpaceMd,
                       // Privacy — presentation-only (GitHub disconnect in Phase 2)
@@ -274,6 +273,8 @@ class _ProgressionRow extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         title: const Text('Reset progression history?'),
         content: const Text(
           'This forgets recorded achievement unlocks and completed quests. '
@@ -316,119 +317,32 @@ class _AccountInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Row(
+    return ResponsiveSummaryLine(
       children: [
-        Icon(
-          icon,
-          size: AppSpacing.iconSizeSmall,
-          color: colorScheme.onSurfaceVariant,
-        ),
-        AppSpacing.hSpaceXs,
-        Text(
-          label,
-          style: AppTypography.captionMedium.copyWith(
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        AppSpacing.hSpaceSm,
-        Expanded(
-          child: Text(
-            value,
-            style: AppTypography.labelMedium.copyWith(
-              color: colorScheme.onSurface,
-            ),
-            textAlign: TextAlign.right,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Presentation-only notification toggles — no backend yet (Phase 2).
-///
-/// Switches are visually complete but clearly marked as coming soon so
-/// users are not misled into thinking they are functional.
-class _NotificationRow extends StatelessWidget {
-  const _NotificationRow();
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _ComingSoonToggleRow(
-          icon: Icons.notifications_active_rounded,
-          label: 'Contribution alerts',
-          colorScheme: colorScheme,
-        ),
-        AppSpacing.vSpaceXs,
-        _ComingSoonToggleRow(
-          icon: Icons.emoji_events_rounded,
-          label: 'Achievement unlocked',
-          colorScheme: colorScheme,
-        ),
-        AppSpacing.vSpaceXs,
         Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.schedule_rounded,
+              icon,
               size: AppSpacing.iconSizeSmall,
-              color: AppColors.warningAccent,
+              color: colorScheme.onSurfaceVariant,
             ),
             AppSpacing.hSpaceXs,
-            Expanded(
+            Flexible(
               child: Text(
-                'Notification delivery arrives with GitHub sync in Phase 2.',
-                style: AppTypography.captionSmall.copyWith(
-                  color: AppColors.warningAccent,
+                label,
+                style: AppTypography.captionMedium.copyWith(
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// A disabled-looking toggle row for presentation-only settings.
-class _ComingSoonToggleRow extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final ColorScheme colorScheme;
-
-  const _ComingSoonToggleRow({
-    required this.icon,
-    required this.label,
-    required this.colorScheme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: AppSpacing.iconSizeSmall,
-          color: colorScheme.onSurfaceVariant,
-        ),
-        AppSpacing.hSpaceSm,
-        Expanded(
-          child: Text(
-            label,
-            style: AppTypography.bodySmall.copyWith(
-              color: colorScheme.onSurface,
-            ),
-            overflow: TextOverflow.ellipsis,
+        Text(
+          value,
+          style: AppTypography.labelMedium.copyWith(
+            color: colorScheme.onSurface,
           ),
-        ),
-        Switch.adaptive(
-          value: false,
-          onChanged: null, // Presentation-only until Phase 2
         ),
       ],
     );
@@ -568,7 +482,7 @@ class _AboutRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
-      child: Row(
+      child: ResponsiveSummaryLine(
         children: [
           Text(
             label,
@@ -576,14 +490,10 @@ class _AboutRow extends StatelessWidget {
               color: colorScheme.onSurfaceVariant,
             ),
           ),
-          AppSpacing.hSpaceSm,
-          Expanded(
-            child: Text(
-              value,
-              style: AppTypography.labelMedium.copyWith(
-                color: colorScheme.onSurface,
-              ),
-              textAlign: TextAlign.right,
+          Text(
+            value,
+            style: AppTypography.labelMedium.copyWith(
+              color: colorScheme.onSurface,
             ),
           ),
         ],
