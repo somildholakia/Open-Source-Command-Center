@@ -6,7 +6,9 @@ The dashboard's repository workload summarizes GitHub's combined open issue
 and pull-request counts for the loaded GitHub page (up to 30 owned repos). It works from
 saved repository snapshots, displays which totals were reported, and opens
 GitHub only when a repository shortcut is tapped. Repositories without a
-reported count are not counted as zero. It does not sync assigned
+reported count are not counted as zero. **View count coverage** shows exactly
+which loaded repositories reported open items, reported zero or supplied no
+count, without requesting GitHub or opening a browser. It does not sync assigned
 tasks, notification inboxes, review requests, or CI checks.
 
 ## Product direction

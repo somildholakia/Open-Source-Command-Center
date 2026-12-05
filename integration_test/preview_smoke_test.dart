@@ -29,6 +29,7 @@ import '../test/support/progress_milestones_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
+import '../test/support/workload_coverage_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
 const _expectedFontPercent = int.fromEnvironment('OSCC_EXPECT_FONT_PERCENT');
@@ -476,6 +477,12 @@ void main() {
     'Progress shows the saved and refreshed XP milestone path offline',
     (tester) async {
       await exerciseProgressMilestones(tester);
+    },
+  );
+  testWidgets(
+    'Home explains which loaded repositories reported workload counts offline',
+    (tester) async {
+      await exerciseWorkloadCoverage(tester);
     },
   );
 }

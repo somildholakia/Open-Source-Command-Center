@@ -321,6 +321,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   event instead of showing another account's data. Installed Android fixture
   checks offline navigation; account replacement inside the sheet is exercised
   by a routed widget test.
+- [ ] In Home, open **View count coverage** under **Repository workload**.
+  Compare the reported/open, reported zero, and count unavailable groups with
+  the loaded page. A missing count is never zero. All groups use the same
+  saved or freshly loaded snapshot as the total, and viewing more rows never
+  fetches another page or opens GitHub. Disconnecting clears the disclosure.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the
