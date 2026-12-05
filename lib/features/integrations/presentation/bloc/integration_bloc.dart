@@ -42,9 +42,31 @@ class IntegrationAuthorizationResumeRequested extends IntegrationEvent {
   const IntegrationAuthorizationResumeRequested();
 }
 
+/// The specific local connection shown in a disconnect confirmation.
+///
+/// A normal data refresh preserves it. Disconnect, restore or replacement
+/// invalidates it, including when the same login later reconnects.
+final class GitHubDisconnectConfirmation {
+  const GitHubDisconnectConfirmation._(
+    this._authority,
+    this._generation,
+    this._account,
+  );
+
+  final Object _authority;
+  final int _generation;
+  final ConnectedAccount _account;
+
+  String get username => _account.username;
+}
+
 /// User disconnected the provider.
 class IntegrationDisconnectRequested extends IntegrationEvent {
-  const IntegrationDisconnectRequested();
+  const IntegrationDisconnectRequested({this.confirmation});
+
+  /// The current Profile confirmation; explicit cleanup retries are already
+  /// authorized and do not open that dialog again.
+  final GitHubDisconnectConfirmation? confirmation;
 }
 
 /// Refresh connected data (profile, repositories, activity, contributions).
@@ -282,6 +304,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
   final Future<LocalSnapshotStore> Function() _snapshotStoreFactory;
   static const int _snapshotSchemaVersion = 1;
   int _lifecycleGeneration = 0;
+  final Object _disconnectConfirmationAuthority = Object();
   int? _resumeRetryGeneration;
 
   IntegrationBloc({
@@ -321,6 +344,29 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
       await handler(event, emit);
     });
   }
+
+  GitHubDisconnectConfirmation? disconnectConfirmationFor(
+    ConnectedAccount? displayedAccount,
+  ) {
+    if (displayedAccount == null || displayedAccount.username.isEmpty) {
+      return null;
+    }
+    final confirmation = GitHubDisconnectConfirmation._(
+      _disconnectConfirmationAuthority,
+      _lifecycleGeneration,
+      displayedAccount,
+    );
+    return canConfirmDisconnect(confirmation) ? confirmation : null;
+  }
+
+  bool canConfirmDisconnect(GitHubDisconnectConfirmation confirmation) =>
+      !isClosed &&
+      state.isConnected &&
+      !state.isDisconnecting &&
+      !state.needsDisconnectRetry &&
+      identical(confirmation._authority, _disconnectConfirmationAuthority) &&
+      confirmation._generation == _lifecycleGeneration &&
+      state.connection?.account == confirmation._account;
 
   /// Abstraction over persisted connection storage, injectable for tests.
   Future<ConnectionStore> _store() => _storeFactory();
@@ -855,7 +901,11 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationDisconnectRequested event,
     Emitter<IntegrationState> emit,
   ) async {
-    if (state.isDisconnecting) return;
+    final confirmation = event.confirmation;
+    if (state.isDisconnecting ||
+        (confirmation != null && !canConfirmDisconnect(confirmation))) {
+      return;
+    }
     final generation = ++_lifecycleGeneration;
     emit(
       state.copyWith(
