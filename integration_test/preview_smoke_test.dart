@@ -34,6 +34,7 @@ import '../test/support/password_reset_scenario.dart';
 import '../test/support/progress_consistency_scenario.dart';
 import '../test/support/progress_milestones_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
+import '../test/support/progression_reset_scope_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
 import '../test/support/weekly_quest_evidence_scenario.dart';
@@ -552,6 +553,12 @@ void main() {
     'Profile rejects an outdated disconnect and preserves the replacement account',
     (tester) async {
       await exerciseDisconnectConfirmationScope(tester);
+    },
+  );
+  testWidgets(
+    'Settings cannot erase progression from an obsolete reset confirmation',
+    (tester) async {
+      await exerciseProgressionResetScope(tester);
     },
   );
 }

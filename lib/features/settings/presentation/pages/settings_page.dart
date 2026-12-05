@@ -8,6 +8,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../auth/presentation/widgets/session_sign_out_button.dart';
+import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 import '../widgets/build_identity_section.dart';
 import '../widgets/settings_notification_preferences.dart';
@@ -185,9 +186,18 @@ class SettingsPage extends StatelessWidget {
 class _ProgressionRow extends StatelessWidget {
   const _ProgressionRow();
 
+  static bool _mayReset(AuthState state) =>
+      state is AuthSessionState &&
+      state is! AuthSigningOut &&
+      state.user.uid != 'local-demo';
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final auth = context.select((AuthBloc bloc) => bloc.state);
+    final provider = context.select(
+      (IntegrationBloc? bloc) => bloc?.connectedActionScope,
+    );
 
     return BlocConsumer<IntelligenceBloc, IntelligenceState>(
       listenWhen: (previous, current) =>
@@ -209,6 +219,11 @@ class _ProgressionRow extends StatelessWidget {
 
         final intelligence = state.intelligence;
         final clearing = state.resetStatus == ProgressionResetStatus.clearing;
+        final allowed =
+            !clearing &&
+            _mayReset(auth) &&
+            provider != null &&
+            provider.accountId == state.accountId;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,9 +251,9 @@ class _ProgressionRow extends StatelessWidget {
             ),
             AppSpacing.vSpaceSm,
             OutlinedButton.icon(
-              onPressed: clearing || state.accountId == null
-                  ? null
-                  : () => _confirmReset(context),
+              onPressed: allowed
+                  ? () => _confirmReset(context, auth, provider)
+                  : null,
               icon: const Icon(Icons.restart_alt_rounded, size: 18),
               label: Semantics(
                 liveRegion: clearing,
@@ -266,37 +281,96 @@ class _ProgressionRow extends StatelessWidget {
     );
   }
 
-  Future<void> _confirmReset(BuildContext context) async {
-    final bloc = context.read<IntelligenceBloc>();
-    final accountId = bloc.state.accountId;
-    if (accountId == null) return;
+  Future<void> _confirmReset(
+    BuildContext context,
+    AuthState reviewedAuth,
+    ConnectedAccountActionScope reviewedProvider,
+  ) async {
+    if (!context.mounted) return;
+    final auth = context.read<AuthBloc>();
+    final integration = context.read<IntegrationBloc?>();
+    if (integration == null) return;
+    final progress = context.read<IntelligenceBloc>();
+
+    bool stillAuthorized() =>
+        !auth.isClosed &&
+        identical(auth.state, reviewedAuth) &&
+        _mayReset(auth.state) &&
+        integration.connectedActionScope == reviewedProvider;
+    if (!stillAuthorized() ||
+        progress.state.accountId != reviewedProvider.accountId ||
+        progress.state.resetStatus == ProgressionResetStatus.clearing) {
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        title: const Text('Reset progression history?'),
-        content: const Text(
-          'This forgets recorded achievement unlocks and completed quests. '
-          'Current GitHub activity stays and still earns progress. XP from '
-          'older unlocks or quests may change.',
+      builder: (dialogContext) => BlocBuilder<AuthBloc, AuthState>(
+        bloc: auth,
+        builder: (_, _) => BlocBuilder<IntegrationBloc, IntegrationState>(
+          bloc: integration,
+          builder: (_, _) {
+            final allowed = stillAuthorized();
+            void finish(bool confirm) {
+              if (!dialogContext.mounted ||
+                  ModalRoute.of(dialogContext)?.isCurrent != true ||
+                  (confirm && !stillAuthorized())) {
+                return;
+              }
+              Navigator.of(dialogContext).pop(confirm);
+            }
+
+            return AlertDialog(
+              scrollable: true,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 16,
+              ),
+              title: const Text('Reset progression history?'),
+              content: allowed
+                  ? const Text(
+                      'This forgets recorded achievement unlocks and completed '
+                      'quests. Current GitHub activity stays and still earns '
+                      'progress. XP from older unlocks or quests may change.',
+                    )
+                  : Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        'This progression reset confirmation is no longer valid.',
+                      ),
+                    ),
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => finish(false),
+                  child: Text(allowed ? 'Cancel' : 'Close'),
+                ),
+                if (allowed)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => finish(true),
+                    child: const Text('Reset'),
+                  ),
+              ],
+            );
+          },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Reset'),
-          ),
-        ],
       ),
     );
 
-    if (confirmed != true || !context.mounted || bloc.isClosed) return;
-    bloc.add(
-      IntelligenceProgressionResetRequested(expectedAccountId: accountId),
+    if (confirmed != true ||
+        !context.mounted ||
+        progress.isClosed ||
+        !stillAuthorized()) {
+      return;
+    }
+    progress.add(
+      IntelligenceProgressionResetRequested(
+        expectedAccountId: reviewedProvider.accountId,
+        canClearReviewedHistory: stillAuthorized,
+      ),
     );
   }
 }
