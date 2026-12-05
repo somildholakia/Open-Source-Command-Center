@@ -15,8 +15,10 @@ import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../integrations/presentation/widgets/github_sync_action.dart';
+import '../../domain/activity_date_filter.dart';
 import '../activity_type_preference.dart';
 import '../repository_activity_scope.dart';
+import '../widgets/activity_date_filter_button.dart';
 import '../widgets/activity_details_sheet.dart';
 import '../widgets/activity_header.dart';
 import '../widgets/activity_item.dart';
@@ -35,7 +37,7 @@ import '../widgets/activity_type_badge.dart';
 ///   sample timeline (Phase 1 preview never disappears, never masquerades)
 /// - connected with no matching data: explicit empty state
 ///
-/// Repository, search and type filters use only loaded events and never request more.
+/// Repository, search, type and date filters use only loaded events.
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key, this.repositoryScope});
 
@@ -49,6 +51,8 @@ class _ActivityPageState extends State<ActivityPage> {
   ActivityFilter _mainFilter = ActivityFilter.all;
   ActivityFilter _scopedFilter = ActivityFilter.all;
   bool _mainChoiceMadeHere = false;
+  ActivityDateFilter _dateFilter = ActivityDateFilter.all;
+  late final AppLifecycleListener _dateLifecycle;
   final _searchController = TextEditingController();
   String _query = '';
   bool _scopeDismissed = false;
@@ -58,6 +62,13 @@ class _ActivityPageState extends State<ActivityPage> {
   void initState() {
     super.initState();
     unawaited(_restoreMainFilter());
+    _dateLifecycle = AppLifecycleListener(
+      onResume: () {
+        // The device may have crossed a local date or time-zone boundary.
+        // Refilter the loaded rows without starting a provider request.
+        if (_dateFilter.followsLocalDay) setState(() {});
+      },
+    );
   }
 
   Future<void> _restoreMainFilter() async {
@@ -77,6 +88,7 @@ class _ActivityPageState extends State<ActivityPage> {
 
   @override
   void dispose() {
+    _dateLifecycle.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -88,7 +100,25 @@ class _ActivityPageState extends State<ActivityPage> {
 
   void _clearTransientFilters() {
     _clearSearch();
+    _dateFilter = ActivityDateFilter.all;
     _scopedFilter = ActivityFilter.all;
+  }
+
+  void _applyDateFilter(
+    BuildContext context,
+    ActivityDateFilter filter, {
+    required RepositoryActivityScope? scope,
+    required String? owner,
+  }) {
+    if (!mounted) return;
+    final current = context.read<IntegrationBloc>().state;
+    if (!_detailsAllowed(current) ||
+        _activityAccount(current) != owner ||
+        _scopeFor(current) != scope ||
+        _dateFilter == filter) {
+      return;
+    }
+    setState(() => _dateFilter = filter);
   }
 
   void _applyFilter(
@@ -96,7 +126,7 @@ class _ActivityPageState extends State<ActivityPage> {
     ActivityFilter filter, {
     required RepositoryActivityScope? scope,
     required String? owner,
-    bool clearSearch = false,
+    bool resetFilters = false,
   }) {
     final current = context.read<IntegrationBloc>().state;
     if (!_detailsAllowed(current) ||
@@ -106,7 +136,10 @@ class _ActivityPageState extends State<ActivityPage> {
     }
 
     setState(() {
-      if (clearSearch) _clearSearch();
+      if (resetFilters) {
+        _clearSearch();
+        _dateFilter = ActivityDateFilter.all;
+      }
       if (scope == null) {
         _mainChoiceMadeHere = true;
         _mainFilter = filter;
@@ -276,7 +309,17 @@ class _ActivityPageState extends State<ActivityPage> {
                                 )
                               : null,
                         ),
-                        if (state.isConnected && loaded.isNotEmpty) ...[
+                        if (_detailsAllowed(state) && loaded.isNotEmpty) ...[
+                          AppSpacing.vSpaceSm,
+                          ActivityDateFilterButton(
+                            selected: _dateFilter,
+                            onSelected: (value) => _applyDateFilter(
+                              context,
+                              value,
+                              owner: _activityAccount(state),
+                              scope: scope,
+                            ),
+                          ),
                           AppSpacing.vSpaceSm,
                           TextField(
                             controller: _searchController,
@@ -425,9 +468,11 @@ class _ActivityPageState extends State<ActivityPage> {
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
+    final now = DateTime.now();
     final items = loaded
         .where((activity) {
-          if (!filter.matches(activityTypeFromDomain(activity.type))) {
+          if (!filter.matches(activityTypeFromDomain(activity.type)) ||
+              !_dateFilter.matches(activity, now: now)) {
             return false;
           }
           if (terms.isEmpty) return true;
@@ -449,18 +494,18 @@ class _ActivityPageState extends State<ActivityPage> {
         details: [
           StatusMessageCard(
             icon: Icons.filter_alt_off_rounded,
-            message: terms.isEmpty
+            message: terms.isEmpty && _dateFilter == ActivityDateFilter.all
                 ? 'No ${filter.label} activity in your recent events. Try another filter.'
                 : 'No loaded activities match your search and filters.',
-            actionLabel: scope == null
-                ? 'Reset activity filters'
-                : 'Reset search and type',
+            actionLabel: scope != null && _dateFilter == ActivityDateFilter.all
+                ? 'Reset search and type'
+                : 'Reset activity filters',
             onAction: () => _applyFilter(
               context,
               ActivityFilter.all,
               scope: scope,
               owner: _activityAccount(state),
-              clearSearch: true,
+              resetFilters: true,
             ),
           ),
         ],

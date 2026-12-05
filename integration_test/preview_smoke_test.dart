@@ -36,6 +36,9 @@ const _expectedFontPercent = int.fromEnvironment('OSCC_EXPECT_FONT_PERCENT');
 const _verifyNativeRotation = bool.fromEnvironment(
   'OSCC_VERIFY_NATIVE_ROTATION',
 );
+const _verifyActivityKeyboard = bool.fromEnvironment(
+  'OSCC_VERIFY_ACTIVITY_KEYBOARD',
+);
 
 // The CI stream driver sees these fixed markers and changes the disposable
 // emulator through ADB. Flutter never overrides its test viewport here.
@@ -444,9 +447,12 @@ void main() {
     },
   );
   testWidgets(
-    'Activity remembers the main type after reload without saving search or repository scope',
+    'Activity filters loaded dates offline and remembers only the main event type',
     (tester) async {
-      await exerciseActivityTypePreference(tester);
+      await exerciseActivityTypePreference(
+        tester,
+        nativeActivityKeyboard: _verifyActivityKeyboard,
+      );
     },
   );
   testWidgets(

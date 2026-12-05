@@ -7,7 +7,7 @@ import 'support/activity_type_preference_scenario.dart';
 void main() {
   for (final size in [const Size(320, 568), const Size(800, 1040)]) {
     testWidgets(
-      'Activity remembers only the main type selection at ${size.width}dp',
+      'Activity filters loaded dates and remembers only the main event type at ${size.width}dp',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
