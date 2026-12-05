@@ -9,6 +9,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/status_message_card.dart';
 import '../../../../domain/domain.dart';
+import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
@@ -238,14 +239,24 @@ class _ProgressShareAction extends StatelessWidget {
   const _ProgressShareAction();
 
   static String? _activeAccount(IntegrationState state) {
-    if (!state.isConnected || state.isDisconnecting) return null;
+    if (!state.isConnected ||
+        state.isDisconnecting ||
+        state.needsDisconnectRetry) {
+      return null;
+    }
     final account = state.connection?.account;
     if (account == null || account.username.isEmpty) return null;
     return '${account.providerId}:${account.username}';
   }
 
+  static bool _canUseClipboard(AuthState state) =>
+      state is AuthAuthenticated && state.user.uid != 'local-demo';
+
   @override
   Widget build(BuildContext context) {
+    final authenticated = context.select(
+      (AuthBloc auth) => _canUseClipboard(auth.state),
+    );
     final account = context.select(
       (IntegrationBloc integration) => _activeAccount(integration.state),
     );
@@ -258,11 +269,14 @@ class _ProgressShareAction extends StatelessWidget {
     return IconButton(
       tooltip: 'Copy progress summary',
       icon: const Icon(Icons.ios_share_rounded),
-      onPressed: canCopy ? () => _copyCurrentSummary(context) : null,
+      onPressed: authenticated && canCopy
+          ? () => _copyCurrentSummary(context)
+          : null,
     );
   }
 
   Future<void> _copyCurrentSummary(BuildContext context) async {
+    if (!_canUseClipboard(context.read<AuthBloc>().state)) return;
     final integration = context.read<IntegrationBloc>().state;
     final progress = context.read<IntelligenceBloc>().state;
     final account = _activeAccount(integration);

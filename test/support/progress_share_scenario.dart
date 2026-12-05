@@ -8,6 +8,7 @@ import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_level_card.dart';
@@ -26,6 +27,14 @@ const _username = 'fixture-share';
 const _accountId = 'github:fixture-share';
 
 class _ProgressAuth extends AuthService {
+  final signOutGate = Completer<void>();
+
+  @override
+  Future<void> signOut() async {
+    await signOutGate.future;
+    throw StateError('Synthetic sign-out failure');
+  }
+
   @override
   UserModel get currentUser => const UserModel(
     uid: 'fixture-progress-clipboard',
@@ -81,6 +90,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
         widget is IconButton && widget.tooltip == 'Copy progress summary',
   );
   final shell = find.byType(MainShell);
+  final authService = _ProgressAuth();
   final removal = Completer<void>();
   final allowRefresh = Completer<void>();
 
@@ -112,13 +122,14 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
   try {
     await tester.pumpWidget(
       App(
-        authService: _ProgressAuth(),
+        authService: authService,
         developerProvider: provider,
         progressionStore: history,
         progressionClock: () => progressClock,
       ),
     );
     await tester.pumpAndSettle();
+    final auth = tester.element(shell).read<AuthBloc>();
     final integration = tester.element(shell).read<IntegrationBloc>();
     final progress = tester.element(shell).read<IntelligenceBloc>();
     await until(
@@ -289,12 +300,42 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     expect(progress.state.intelligence.metrics.totalContributions, 29);
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh + 2);
 
+    auth.add(const AuthSignOutRequested());
+    await until(() => auth.state is AuthSigningOut, 'sign-out pending');
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    authService.signOutGate.complete();
+    await until(() => auth.state is AuthSignOutFailed, 'sign-out failed');
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
+    // The auth snackbar is covered separately. Recheck the authenticated
+    // account without depending on when a queued snackbar becomes tappable.
+    auth.add(const AuthCheckRequested());
+    await until(
+      () =>
+          auth.state is AuthAuthenticated &&
+          !integration.state.isBusy &&
+          tester.widget<IconButton>(copy).onPressed != null,
+      'authenticated account can copy again',
+    );
+
     provider.onDisconnect = () => removal.future;
     integration.add(const IntegrationDisconnectRequested());
     await until(() => integration.state.isDisconnecting, 'disconnect pending');
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    provider.disconnectFailure = const CredentialRemovalFailed();
     removal.complete();
+    await until(
+      () => integration.state.needsDisconnectRetry,
+      'disconnect is waiting for a retry',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
+    provider.disconnectFailure = null;
+    integration.add(const IntegrationDisconnectRequested());
     await until(
       () => !progress.state.hasData,
       'previous summary removed from Progress',
@@ -302,6 +343,9 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
     expect(tester.takeException(), isNull);
   } finally {
+    if (!authService.signOutGate.isCompleted) {
+      authService.signOutGate.complete();
+    }
     if (!allowRefresh.isCompleted) allowRefresh.complete();
     if (!removal.isCompleted) removal.complete();
     await tester.pumpWidget(const SizedBox.shrink());

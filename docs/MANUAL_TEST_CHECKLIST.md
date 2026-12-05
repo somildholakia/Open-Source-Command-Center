@@ -403,8 +403,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   data. Confirm the text reports that refresh is incomplete and includes the
   last complete sync when known. Refresh successfully without leaving the
   screen and copy again; it should include the newly displayed numbers
-  and no stale warning. Copy must be unavailable during a disconnect.
-  The installed offline test uses Android's clipboard and synthetic data only.
+  and no stale warning. Copy is unavailable during app sign-out, while
+  removing GitHub, and after a removal failure until resolved. The installed
+  offline test uses Android's clipboard and synthetic data only.
 - [ ] In **Profile → Settings → Progression**, cancel a reset and confirm
   history stays. Confirm a reset and check that **Clearing history…** cannot
   be repeated while storage is pending. A failure leaves the history usable
