@@ -294,7 +294,17 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     await until(() => integration.state.isDisconnecting, 'disconnect pending');
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    provider.disconnectFailure = const CredentialRemovalFailed();
     removal.complete();
+    await until(
+      () => integration.state.needsDisconnectRetry,
+      'disconnect is waiting for a retry',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<IconButton>(copy).onPressed, isNull);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
+    provider.disconnectFailure = null;
+    integration.add(const IntegrationDisconnectRequested());
     await until(
       () => !progress.state.hasData,
       'previous summary removed from Progress',

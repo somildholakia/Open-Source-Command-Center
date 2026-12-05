@@ -78,6 +78,7 @@ on:
       - improve/scope-progression-reset
       - improve/scope-activity-details
       - improve/scope-profile-repository-browser
+      - improve/scope-progress-clipboard-access
   pull_request:
     branches:
       - main
@@ -160,6 +161,7 @@ on:
       - improve/scope-disconnect-confirmation
       - improve/scope-progression-reset
       - improve/scope-activity-details
+      - improve/scope-profile-repository-browser
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
