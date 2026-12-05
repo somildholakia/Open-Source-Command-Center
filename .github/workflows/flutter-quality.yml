@@ -65,6 +65,7 @@ on:
       - improve/progress-level-milestones
       - improve/workload-count-coverage
       - improve/filter-loaded-activity-dates
+      - improve/profile-source-coverage
   pull_request:
     branches:
       - main
@@ -134,6 +135,7 @@ on:
       - improve/weekly-contribution-consistency
       - improve/progress-level-milestones
       - improve/workload-count-coverage
+      - improve/filter-loaded-activity-dates
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

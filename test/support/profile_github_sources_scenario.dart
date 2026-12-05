@@ -1,0 +1,259 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_developer_provider.dart';
+
+class _SourcesAuth extends AuthService {
+  @override
+  UserModel get currentUser =>
+      const UserModel(uid: 'profile-sources-fixture', displayName: 'Fixture');
+}
+
+class _PartialProvider extends FakeDeveloperProvider {
+  _PartialProvider({required super.profile, required super.contributions})
+    : super(connected: true, dataFailure: const NetworkUnavailable());
+
+  bool failProfile = false;
+  bool failRepositories = false;
+  bool failActivity = false;
+
+  @override
+  Future<DeveloperProfile> fetchProfile() async {
+    if (!failProfile) return super.fetchProfile();
+    fetchProfileCalls++;
+    throw const RateLimited();
+  }
+
+  @override
+  Future<List<Repository>> fetchRepositories() async {
+    if (!failRepositories) return super.fetchRepositories();
+    fetchRepositoriesCalls++;
+    throw const NetworkUnavailable();
+  }
+
+  @override
+  Future<List<DeveloperActivity>> fetchActivity({int limit = 30}) async {
+    if (!failActivity) return super.fetchActivity(limit: limit);
+    fetchActivityCalls++;
+    throw const NetworkUnavailable();
+  }
+}
+
+/// Exercises the real Profile route and the platform cache plugin on Android.
+/// The account and transport are synthetic; no real GitHub account is used.
+Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  const username = 'fixture-sources';
+  const account = 'github:$username';
+  final clock = DateTime(2026, 3, 15, 12);
+  final profile = sampleProfile(username: username);
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ),
+  );
+  final cache = LocalSnapshotStore(prefs);
+  await cache.write(
+    accountId: account,
+    namespace: 'profile',
+    payload: ProviderSnapshotCodec.encodeProfile(profile),
+    schemaVersion: 1,
+  );
+  await cache.write(
+    accountId: account,
+    namespace: 'activity',
+    payload: {'items': ProviderSnapshotCodec.encodeActivities([])},
+    schemaVersion: 1,
+  );
+  final provider = _PartialProvider(
+    profile: profile,
+    contributions: ContributionSummary(
+      dailyCounts: {contributionDateKey(clock): 0},
+      fetchedAt: clock,
+    ),
+  );
+  final finishRefresh = Completer<void>();
+  final finishDisconnect = Completer<void>();
+  List<int> requests() => [
+    provider.fetchProfileCalls,
+    provider.fetchRepositoriesCalls,
+    provider.fetchActivityCalls,
+    provider.fetchContributionsCalls,
+  ];
+  final disclosure = find.byKey(const ValueKey('profile-github-sources'));
+  Finder source(String name) => find.byKey(ValueKey('github-source-$name'));
+  String? status(String name) => tester.widget<Text>(source(name)).data;
+  Finder action(String text) => find.descendant(
+    of: find.byType(GithubConnectionCard),
+    matching: find.text(text),
+  );
+  void expectSources(
+    String profile,
+    String repositories,
+    String activity,
+    String calendar,
+  ) {
+    expect(status('GitHub profile'), profile);
+    expect(status('Repositories'), repositories);
+    expect(status('Activity'), activity);
+    expect(status('Contribution calendar'), calendar);
+  }
+
+  Future<void> waitUntil(bool Function() condition, String stage) async {
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (condition()) return;
+    }
+    fail('Profile sources fixture did not reach $stage');
+  }
+
+  Future<void> tap(Finder finder, {bool settle = true}) async {
+    await tester.ensureVisible(finder);
+    await tester.pumpAndSettle();
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder);
+    if (settle) await tester.pumpAndSettle();
+  }
+
+  try {
+    await tester.pumpWidget(
+      App(
+        authService: _SourcesAuth(),
+        developerProvider: provider,
+        progressionClock: () => clock,
+      ),
+    );
+    final shell = find.byType(MainShell);
+    await waitUntil(() => shell.evaluate().isNotEmpty, 'Home');
+    final integration = tester.element(shell).read<IntegrationBloc>();
+    await waitUntil(
+      () =>
+          integration.state.failure is NetworkUnavailable &&
+          !integration.state.isBusy,
+      'initial cache restore with the provider unavailable',
+    );
+    await tap(find.byKey(const ValueKey('navigation-/profile')));
+    final opener = find.widgetWithText(ExpansionTile, 'GitHub data sources');
+    expect(source('Activity'), findsNothing);
+    await tester.ensureVisible(opener);
+    expect(tester.getSize(opener).height, greaterThanOrEqualTo(48));
+    final initial = requests();
+    await tap(opener);
+    expectSources(
+      'Saved',
+      'Unavailable',
+      'Saved · No loaded events',
+      'Unavailable',
+    );
+    expect(requests(), initial);
+
+    // Keep the known snapshots visible while unknown endpoints are pending.
+    provider
+      ..dataFailure = null
+      ..failActivity = true;
+    provider.onFetch = () => finishRefresh.future;
+    await tap(action('Refresh'), settle: false);
+    await waitUntil(() => integration.state.isBusy, 'explicit refresh pending');
+    expectSources(
+      'Saved',
+      'Checking…',
+      'Saved · No loaded events',
+      'Checking…',
+    );
+    finishRefresh.complete();
+    provider.onFetch = null;
+    await waitUntil(
+      () =>
+          !integration.state.isBusy && integration.state.hasRepositorySnapshot,
+      'partial refresh with a successful empty repository page',
+    );
+    expectSources(
+      'Loaded',
+      'Loaded · No loaded repositories',
+      'Saved · No loaded events',
+      'Loaded',
+    );
+    expect(requests(), [for (final count in initial) count + 1]);
+
+    // Independent failures retain profile and the known empty repository page.
+    provider
+      ..failActivity = false
+      ..failProfile = true
+      ..failRepositories = true
+      ..contributions = ContributionSummary(
+        dailyCounts: const {},
+        fetchedAt: clock,
+      );
+    await tap(action('Refresh'));
+    await waitUntil(
+      () =>
+          integration.state.failure is RateLimited && !integration.state.isBusy,
+      'independent profile and repository failure',
+    );
+    expectSources(
+      'Saved',
+      'Saved · No loaded repositories',
+      'Loaded · No loaded events',
+      'Loaded · No reported calendar days',
+    );
+    expect(requests(), [for (final count in initial) count + 2]);
+
+    provider
+      ..failProfile = false
+      ..failRepositories = false;
+    await tap(action('Refresh'));
+    await waitUntil(
+      () => integration.state.failure == null && !integration.state.isBusy,
+      'successful refresh recovery',
+    );
+    expectSources(
+      'Loaded',
+      'Loaded · No loaded repositories',
+      'Loaded · No loaded events',
+      'Loaded · No reported calendar days',
+    );
+    expect(requests(), [for (final count in initial) count + 3]);
+
+    provider.onDisconnect = () => finishDisconnect.future;
+    await tap(action('Disconnect'));
+    await tap(find.widgetWithText(FilledButton, 'Disconnect'), settle: false);
+    await waitUntil(
+      () => integration.state.isDisconnecting && provider.disconnectCalls == 1,
+      'disconnect pending',
+    );
+    expect(disclosure, findsNothing);
+    finishDisconnect.complete();
+    await waitUntil(
+      () => integration.state.phase == IntegrationPhase.disconnected,
+      'disconnect complete',
+    );
+    expect(disclosure, findsNothing);
+    expect(requests(), [for (final count in initial) count + 3]);
+    expect(tester.takeException(), isNull);
+  } finally {
+    if (!finishRefresh.isCompleted) finishRefresh.complete();
+    if (!finishDisconnect.isCompleted) finishDisconnect.complete();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  }
+}

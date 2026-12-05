@@ -137,6 +137,12 @@ class IntegrationState extends Equatable {
   /// datasets can fail independently without making this calendar stale.
   final bool isContributionSaved;
 
+  /// The profile is from cache or an older successful request.
+  final bool isProfileSaved;
+
+  /// A repository snapshot exists, even if its loaded page was empty.
+  final bool hasRepositorySnapshot;
+
   /// The displayed repository list is from an older successful sync.
   final bool isRepositorySaved;
 
@@ -168,6 +174,8 @@ class IntegrationState extends Equatable {
     this.isStale = false,
     this.contributionFailure,
     this.isContributionSaved = false,
+    this.isProfileSaved = false,
+    this.hasRepositorySnapshot = false,
     this.isRepositorySaved = false,
     this.hasActivitySnapshot = false,
     this.activityFailure,
@@ -199,6 +207,8 @@ class IntegrationState extends Equatable {
     ProviderFailure? contributionFailure,
     bool clearContributionFailure = false,
     bool? isContributionSaved,
+    bool? isProfileSaved,
+    bool? hasRepositorySnapshot,
     bool? isRepositorySaved,
     bool? hasActivitySnapshot,
     ProviderFailure? activityFailure,
@@ -225,6 +235,9 @@ class IntegrationState extends Equatable {
           ? null
           : (contributionFailure ?? this.contributionFailure),
       isContributionSaved: isContributionSaved ?? this.isContributionSaved,
+      isProfileSaved: isProfileSaved ?? this.isProfileSaved,
+      hasRepositorySnapshot:
+          hasRepositorySnapshot ?? this.hasRepositorySnapshot,
       isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
       hasActivitySnapshot: hasActivitySnapshot ?? this.hasActivitySnapshot,
       activityFailure: clearActivityFailure
@@ -252,6 +265,8 @@ class IntegrationState extends Equatable {
     isStale,
     contributionFailure,
     isContributionSaved,
+    isProfileSaved,
+    hasRepositorySnapshot,
     isRepositorySaved,
     hasActivitySnapshot,
     activityFailure,
@@ -495,6 +510,8 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
             contributions: contributions,
             isStale: true,
             isContributionSaved: contributions != null,
+            isProfileSaved: profile != null,
+            hasRepositorySnapshot: repositories != null,
             isRepositorySaved: repositories != null,
             hasActivitySnapshot: activities != null,
             isActivitySaved: activities != null,
@@ -933,7 +950,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
 
     final hadData =
         state.profile != null ||
-        state.repositories.isNotEmpty ||
+        state.hasRepositorySnapshot ||
         state.hasActivitySnapshot ||
         state.contributions != null;
     emit(
@@ -1082,9 +1099,11 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         activityFailure: activities is ProviderFailure ? activities : null,
         isActivitySaved:
             activities is! List<DeveloperActivity> && state.hasActivitySnapshot,
+        isProfileSaved: profile is! DeveloperProfile && state.profile != null,
+        hasRepositorySnapshot:
+            repositories is List<Repository> || state.hasRepositorySnapshot,
         isRepositorySaved:
-            repositories is! List<Repository> &&
-            (state.repositories.isNotEmpty || state.isRepositorySaved),
+            repositories is! List<Repository> && state.hasRepositorySnapshot,
         contributionFailure: contributions is ProviderFailure
             ? contributions
             : null,
