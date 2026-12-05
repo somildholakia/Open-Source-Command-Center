@@ -454,6 +454,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. Close it, change period or history
   page, and reopen to inspect that view only. The sheet never refreshes GitHub.
+  If the provider account is detached while this sheet is open, it must
+  replace rows and the data-source label with an unavailable message. The
+  close control must return to Contributions without reopening old data.
+  Installed offline fixtures cover a pending removal, a failed attempt that
+  requires retry, and a confirmed disconnect with the same modal still open.
 
 - [ ] In Progress, check **Weekly consistency** against the latest seven
   completed days in the available GitHub calendar. The card labels its source
