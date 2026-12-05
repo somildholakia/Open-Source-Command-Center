@@ -420,6 +420,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   any unreported day leaves the score unavailable. The current partial day
   is excluded. Opening **How this score works** makes no provider request,
   and the card is unavailable in preview and after disconnect.
+- [ ] In **Progress**, compare **Level milestones** with current tracked XP.
+  The nearest unmet checkpoint states how much XP remains and its total target.
+  **View milestone path** lists Levels 2, 5 and 7 with reached, next, and
+  upcoming text. It uses saved progress offline, makes no request when
+  expanded, and disappears while disconnecting or when progress is
+  unavailable. After refresh, use the new current XP, not an unlock history.
 - [ ] Leave **Progress** in the background across local midnight and return
   when GitHub data is unavailable. Daily quest and streak windows recalculate
   from the already loaded snapshot; the weekly window changes on Monday.

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../domain/domain.dart';
 import 'intelligence_visuals.dart';
 
@@ -143,30 +144,36 @@ class _XpSourceRow extends StatelessWidget {
           ),
           AppSpacing.hSpaceXs,
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: ResponsiveSummaryLine(
               children: [
-                Text(
-                  label,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: colorScheme.onSurface,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTypography.bodySmall.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    Text(
+                      description,
+                      style: AppTypography.captionSmall.copyWith(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
                 ),
                 Text(
-                  description,
-                  style: AppTypography.captionSmall.copyWith(
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-                    fontSize: 10,
+                  '+$value XP',
+                  style: AppTypography.monoSmall.copyWith(
+                    color: value > 0 ? color : colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
-            ),
-          ),
-          Text(
-            '+$value XP',
-            style: AppTypography.monoSmall.copyWith(
-              color: value > 0 ? color : colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w700,
             ),
           ),
         ],
