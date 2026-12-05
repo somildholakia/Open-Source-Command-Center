@@ -13,6 +13,7 @@ import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/sample_data_banner.dart';
 import '../../../../core/widgets/status_message_card.dart';
 import '../../../../domain/domain.dart';
+import '../../../../domain/intelligence/contribution_peak_day.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
@@ -22,6 +23,7 @@ import '../widgets/contribution_trend_card.dart';
 import '../widgets/contributions_calendar.dart';
 import '../widgets/contributions_header.dart';
 import '../widgets/contributions_overview.dart';
+import '../widgets/contribution_peak_day_card.dart';
 
 /// Contributions screen — overview of developer contribution analytics.
 ///
@@ -46,6 +48,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
   ContributionPeriod _period = ContributionPeriod.lastYear;
   bool _periodChosenHere = false;
   int _historyPage = 0;
+  final _peakCell = GlobalKey(debugLabel: 'contribution-peak-cell');
   (String?, String?)? _calendarOwner;
   ContributionSummary? _calendarSummary;
   final _periods = <ContributionPeriod, _PeriodCalendar>{};
@@ -234,6 +237,43 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 
+  bool _mayShowPeak(IntegrationState state) {
+    final account = state.connection?.account;
+    return state.isConnected &&
+        !state.isDisconnecting &&
+        !state.needsDisconnectRetry &&
+        account != null &&
+        account.username.isNotEmpty;
+  }
+
+  void _revealPeakDay({
+    required ContributionSummary summary,
+    required ContributionPeriod period,
+    required _PeriodCalendar calendar,
+    required (String?, String?) owner,
+  }) {
+    if (!mounted) return;
+    bool stillCurrent() {
+      final state = context.read<IntegrationBloc>().state;
+      return _mayShowPeak(state) &&
+          _owner(state) == owner &&
+          identical(state.contributions, summary) &&
+          _period == period;
+    }
+
+    if (!stillCurrent() || calendar.peak.date == null) return;
+    final page = calendar.pageForDay(calendar.peak.date!);
+    if (page == null) return;
+    setState(() => _historyPage = page);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !stillCurrent() || _historyPage != page) return;
+      final cellContext = _peakCell.currentContext;
+      if (cellContext == null) return;
+      // Scroll without motion and only to the cell in the just-rendered page.
+      unawaited(Scrollable.ensureVisible(cellContext, alignment: 0.35));
+    });
+  }
+
   List<Widget> _buildBody(BuildContext context, IntegrationState state) {
     if (!state.isConnected) {
       if (state.phase == IntegrationPhase.connecting) {
@@ -315,6 +355,9 @@ class _ContributionsPageState extends State<ContributionsPage> {
     final start = calendar.startOf(page);
     final weeks = calendar.weeks(page);
     final date = MaterialLocalizations.of(context).formatCompactDate;
+    final period = _period;
+    final canShowPeak = _mayShowPeak(state);
+    final peakDate = canShowPeak ? calendar.peak.date : null;
 
     Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
       isSample: false,
@@ -339,7 +382,9 @@ class _ContributionsPageState extends State<ContributionsPage> {
           ),
       ],
       weeks: weeks,
-      periodLabel: _period.label.toUpperCase(),
+      periodLabel: period.label.toUpperCase(),
+      peakDay: peakDate,
+      peakCellKey: peakDate == null ? null : _peakCell,
     );
 
     return [
@@ -351,6 +396,21 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ),
       ),
       AppSpacing.vSpaceMd,
+      if (canShowPeak) ...[
+        ContributionPeakDayCard(
+          peak: calendar.peak,
+          isSaved: state.isContributionSaved,
+          onShowInHeatmap: peakDate == null
+              ? null
+              : () => _revealPeakDay(
+                  summary: summary,
+                  period: period,
+                  calendar: calendar,
+                  owner: _owner(state),
+                ),
+        ),
+        AppSpacing.vSpaceMd,
+      ],
       if (calendar.filtered.dailyCounts.isEmpty) ...[
         const StatusMessageCard(
           icon: Icons.calendar_today_rounded,
@@ -438,6 +498,15 @@ class _PeriodCalendar {
   final _pages = <int, List<List<ContributionDayData>>>{};
 
   late final stats = ContributionsOverview.statsFromSummary(filtered);
+  late final peak = ContributionPeakDay.inWindow(filtered, window);
+
+  int? pageForDay(DateTime day) {
+    if (day.isBefore(window.start) || day.isAfter(window.end)) return null;
+    if (!isYear) return 0;
+    final monday = ContributionWindow.mondayOf(day);
+    final index = _mondays.indexOf(monday);
+    return index < 0 ? null : (weekCount - 1 - index) ~/ _weeksPerPage;
+  }
 
   int get weekCount => _mondays.length;
   int get pageCount =>

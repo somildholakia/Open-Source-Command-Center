@@ -14,6 +14,7 @@ import 'package:opensource_command_center/main.dart' as entry;
 import '../test/support/profile_contribution_summary_scenario.dart';
 import '../test/support/profile_github_sources_scenario.dart';
 import '../test/support/contribution_comparison_scenario.dart';
+import '../test/support/contribution_peak_day_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
@@ -496,6 +497,12 @@ void main() {
     'Profile explains independent GitHub sources during offline partial sync',
     (tester) async {
       await exerciseProfileGithubSources(tester);
+    },
+  );
+  testWidgets(
+    'Contributions jumps to the strongest reported day in the selected period offline',
+    (tester) async {
+      await exerciseContributionPeakDay(tester);
     },
   );
 }
