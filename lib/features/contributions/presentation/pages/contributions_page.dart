@@ -407,6 +407,10 @@ class _ContributionsPageState extends State<ContributionsPage> {
     final period = _period;
     final canInspect = _mayInspectCalendar(state);
     final owner = _owner(state);
+    final countsScope = DailyCountsAccountScope(
+      context.read<IntegrationBloc>(),
+      state.connection?.account,
+    );
     final peakDate = canInspect ? calendar.peak.date : null;
     final chosen = _inspectedDay;
     final inspectedDate =
@@ -442,6 +446,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       peakCellKey: peakDate == null ? null : _peakCell,
       inspectedDay: inspectedDate,
       inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
+      dailyCountsScope: countsScope,
     );
 
     return [
@@ -512,6 +517,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
           isSaved: state.isContributionSaved,
           inspectedDay: inspectedDate,
           inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
+          dailyCountsScope: countsScope,
         ),
       ] else if (!isYear)
         overview()

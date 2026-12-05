@@ -48,6 +48,7 @@ class ContributionsOverview extends StatelessWidget {
   final Key? peakCellKey;
   final DateTime? inspectedDay;
   final Key? inspectedCellKey;
+  final DailyCountsAccountScope? dailyCountsScope;
 
   const ContributionsOverview({
     super.key,
@@ -60,6 +61,7 @@ class ContributionsOverview extends StatelessWidget {
     this.peakCellKey,
     this.inspectedDay,
     this.inspectedCellKey,
+    this.dailyCountsScope,
   });
 
   /// Derives honest aggregate stats from a provider contribution summary.
@@ -203,6 +205,7 @@ class ContributionsOverview extends StatelessWidget {
           peakCellKey: peakCellKey,
           inspectedDay: inspectedDay,
           inspectedCellKey: inspectedCellKey,
+          dailyCountsScope: dailyCountsScope,
         ),
       ],
     );

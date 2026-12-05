@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../domain/domain.dart';
+import '../../../integrations/presentation/bloc/integration_bloc.dart';
 
 enum ContributionDayStatus { observed, missing, future, outsidePeriod }
 
@@ -125,6 +127,32 @@ class ContributionDayData {
   }
 }
 
+/// Read access for a root daily-counts modal opened from a provider calendar.
+///
+/// The modal can outlive the underlying tab. It may show only the page it was
+/// opened from, and only while that provider account can still show its data.
+class DailyCountsAccountScope {
+  const DailyCountsAccountScope(this._bloc, this._owner);
+
+  final IntegrationBloc _bloc;
+  final ConnectedAccount? _owner;
+
+  bool get _canRead => !_bloc.isClosed && _matches(_bloc.state);
+
+  bool _matches(IntegrationState state) {
+    final account = state.connection?.account;
+    return state.isConnected &&
+        !state.isDisconnecting &&
+        !state.needsDisconnectRetry &&
+        state.contributions != null &&
+        account != null &&
+        account.username.isNotEmpty &&
+        _owner?.providerId == account.providerId &&
+        _owner?.username == account.username &&
+        _owner?.connectedAt == account.connectedAt;
+  }
+}
+
 /// Contribution heatmap/calendar.
 ///
 /// Renders four week rows (Mon-Sun columns):
@@ -142,6 +170,9 @@ class ContributionsCalendar extends StatelessWidget {
   final DateTime? inspectedDay;
   final Key? inspectedCellKey;
 
+  /// Required for provider snapshots; absent only for unbound previews/tests.
+  final DailyCountsAccountScope? dailyCountsScope;
+
   const ContributionsCalendar({
     super.key,
     this.weeks,
@@ -150,6 +181,7 @@ class ContributionsCalendar extends StatelessWidget {
     this.peakCellKey,
     this.inspectedDay,
     this.inspectedCellKey,
+    this.dailyCountsScope,
   });
 
   /// Sample intensity levels for the preview grid (0-4).
@@ -228,7 +260,9 @@ class ContributionsCalendar extends StatelessWidget {
         if (weeks != null)
           TextButton.icon(
             key: const ValueKey('view-daily-counts'),
-            onPressed: () => _showDailyCounts(context),
+            onPressed: dailyCountsScope?._canRead == false
+                ? null
+                : () => _showDailyCounts(context),
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
               tapTargetSize: MaterialTapTargetSize.padded,
@@ -388,9 +422,10 @@ class ContributionsCalendar extends StatelessWidget {
 
   void _showDailyCounts(BuildContext context) {
     final visibleWeeks = weeks;
-    if (visibleWeeks == null) return;
-    // Keep the page and source shown at open time. The sheet is read-only;
-    // it never loads other weeks or borrows values from another period.
+    final scope = dailyCountsScope;
+    if (visibleWeeks == null || scope?._canRead == false) return;
+    // Keep the original heatmap page while its account is readable. Do not
+    // fetch or swap in data from a refresh, another period, or another owner.
     final days = List<ContributionDayData>.unmodifiable(
       visibleWeeks.expand((week) => week),
     );
@@ -399,7 +434,13 @@ class ContributionsCalendar extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       useRootNavigator: true,
-      builder: (context) => _DailyCountsSheet(days: days, isSaved: isSaved),
+      builder: (_) => scope == null
+          ? _DailyCountsSheet(days: days, isSaved: isSaved)
+          : _AccountDailyCountsSheet(
+              scope: scope,
+              days: days,
+              isSaved: isSaved,
+            ),
     );
   }
 
@@ -606,15 +647,54 @@ class _HeatmapSwatch extends StatelessWidget {
   }
 }
 
-/// Exact values behind the current heatmap page, accessible without long press.
-class _DailyCountsSheet extends StatelessWidget {
-  const _DailyCountsSheet({required this.days, required this.isSaved});
+class _AccountDailyCountsSheet extends StatefulWidget {
+  const _AccountDailyCountsSheet({
+    required this.scope,
+    required this.days,
+    required this.isSaved,
+  });
 
+  final DailyCountsAccountScope scope;
   final List<ContributionDayData> days;
   final bool isSaved;
 
   @override
+  State<_AccountDailyCountsSheet> createState() =>
+      _AccountDailyCountsSheetState();
+}
+
+class _AccountDailyCountsSheetState extends State<_AccountDailyCountsSheet> {
+  late bool _revoked = !widget.scope._canRead;
+
+  @override
   Widget build(BuildContext context) {
+    final scope = widget.scope;
+    return BlocListener<IntegrationBloc, IntegrationState>(
+      bloc: scope._bloc,
+      listenWhen: (_, next) => !_revoked && !scope._matches(next),
+      listener: (_, _) => setState(() {
+        // Once detached, do not redisplay the frozen page even if the same
+        // account reconnects before the user closes the modal.
+        _revoked = true;
+      }),
+      child: _DailyCountsSheet(
+        days: _revoked || !scope._canRead ? null : widget.days,
+        isSaved: widget.isSaved,
+      ),
+    );
+  }
+}
+
+/// Exact values behind the current heatmap page, accessible without long press.
+class _DailyCountsSheet extends StatelessWidget {
+  const _DailyCountsSheet({required this.days, required this.isSaved});
+
+  final List<ContributionDayData>? days;
+  final bool isSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = this.days;
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
     return FractionallySizedBox(
@@ -651,73 +731,86 @@ class _DailyCountsSheet extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
-            Expanded(
-              child: ListView.separated(
-                padding: AppSpacing.cardPaddingInsets,
-                itemCount: days.length + 1,
-                separatorBuilder: (_, _) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isSaved ? 'Saved calendar' : 'Synced calendar',
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          AppSpacing.vSpaceXxs,
-                          Text(
-                            days.isEmpty
-                                ? 'No calendar days are shown.'
-                                : 'Dates from the heatmap page you opened.',
-                          ),
-                        ],
+            if (days == null)
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: AppSpacing.cardPaddingInsets,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: const Text(
+                      'Calendar counts are no longer available.',
+                    ),
+                  ),
+                ),
+              )
+            else
+              Expanded(
+                child: ListView.separated(
+                  padding: AppSpacing.cardPaddingInsets,
+                  itemCount: days.length + 1,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isSaved ? 'Saved calendar' : 'Synced calendar',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            AppSpacing.vSpaceXxs,
+                            Text(
+                              days.isEmpty
+                                  ? 'No calendar days are shown.'
+                                  : 'Dates from the heatmap page you opened.',
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final day = days[index - 1];
+                    final value = switch (day.status) {
+                      ContributionDayStatus.missing => 'No data for this day',
+                      ContributionDayStatus.future => 'Future date',
+                      ContributionDayStatus.outsidePeriod =>
+                        'Outside selected period',
+                      ContributionDayStatus.observed =>
+                        day.count < 0
+                            ? 'No data for this day'
+                            : '${localizations.formatDecimal(day.count)} '
+                                  '${day.count == 1 ? 'contribution' : 'contributions'}',
+                    };
+                    return MergeSemantics(
+                      key: ValueKey(
+                        'daily-contributions-${contributionDateKey(day.date)}',
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xs,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              localizations.formatFullDate(day.date),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            AppSpacing.vSpaceXxs,
+                            Text(
+                              value,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
-                  }
-                  final day = days[index - 1];
-                  final value = switch (day.status) {
-                    ContributionDayStatus.missing => 'No data for this day',
-                    ContributionDayStatus.future => 'Future date',
-                    ContributionDayStatus.outsidePeriod =>
-                      'Outside selected period',
-                    ContributionDayStatus.observed =>
-                      day.count < 0
-                          ? 'No data for this day'
-                          : '${localizations.formatDecimal(day.count)} '
-                                '${day.count == 1 ? 'contribution' : 'contributions'}',
-                  };
-                  return MergeSemantics(
-                    key: ValueKey(
-                      'daily-contributions-${contributionDateKey(day.date)}',
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            localizations.formatFullDate(day.date),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          AppSpacing.vSpaceXxs,
-                          Text(
-                            value,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
           ],
         ),
       ),
