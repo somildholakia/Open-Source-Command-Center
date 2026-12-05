@@ -58,6 +58,14 @@ use one to three dots, and peak uses a diamond. The same marks appear in the
 grid and the key. Missing observations use `?`; out-of-range or future
 cells use `–`. The preview key describes example bands, not actual counts.
 
+### Find the strongest reported day
+**Peak reported day** is based on positive dates in the selected period, not
+just the visible heatmap page. The card includes reported coverage and labels
+the source as saved or loaded. In a tie the most recent reported date is shown.
+**Show peak in heatmap** opens the week page and reveals the highlighted cell
+without fetching or changing the saved display period. Zero-only and
+unreported windows have no peak to jump to.
+
 ### Read the daily counts without a heatmap
 
 For saved or synced contribution data, **View daily counts** opens an exact

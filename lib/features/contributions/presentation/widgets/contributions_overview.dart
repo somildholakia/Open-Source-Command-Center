@@ -44,6 +44,8 @@ class ContributionsOverview extends StatelessWidget {
 
   /// Real heatmap weeks; null renders the sample grid.
   final List<List<ContributionDayData>>? weeks;
+  final DateTime? peakDay;
+  final Key? peakCellKey;
 
   const ContributionsOverview({
     super.key,
@@ -52,6 +54,8 @@ class ContributionsOverview extends StatelessWidget {
     this.periodLabel = 'LAST 12 MONTHS',
     this.stats,
     this.weeks,
+    this.peakDay,
+    this.peakCellKey,
   });
 
   /// Derives honest aggregate stats from a provider contribution summary.
@@ -188,7 +192,12 @@ class ContributionsOverview extends StatelessWidget {
         AppSpacing.vSpaceXl,
 
         // Contribution heatmap/calendar
-        ContributionsCalendar(weeks: weeks, isSaved: isSaved),
+        ContributionsCalendar(
+          weeks: weeks,
+          isSaved: isSaved,
+          peakDay: peakDay,
+          peakCellKey: peakCellKey,
+        ),
       ],
     );
   }

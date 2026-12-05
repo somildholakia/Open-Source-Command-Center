@@ -430,6 +430,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   no calendar/account data is written by selecting a period. Both Android
   profiles exercise the real tab and an offline Flutter app recreation using
   the native preferences plugin; separately verify a full physical restart.
+- [ ] In **Contributions**, compare **Peak reported day** in week, month and
+  annual views. The card uses the selected period, not just the current
+  heatmap page. Only positive reported days can win; ties show the latest
+  and coverage distinguishes known zero from missing. **Show peak in
+  heatmap** jumps to the right week and highlights the exact cell with a
+  distinct border and accessible label, with no new provider request.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. Close it, change period or history

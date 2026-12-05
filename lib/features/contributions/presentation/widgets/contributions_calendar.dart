@@ -137,7 +137,16 @@ class ContributionsCalendar extends StatelessWidget {
   /// Saved real data should never use the LIVE badge.
   final bool isSaved;
 
-  const ContributionsCalendar({super.key, this.weeks, this.isSaved = false});
+  final DateTime? peakDay;
+  final Key? peakCellKey;
+
+  const ContributionsCalendar({
+    super.key,
+    this.weeks,
+    this.isSaved = false,
+    this.peakDay,
+    this.peakCellKey,
+  });
 
   /// Sample intensity levels for the preview grid (0-4).
   static const List<List<int>> _mockWeekData = [
@@ -293,9 +302,10 @@ class ContributionsCalendar extends StatelessWidget {
   }
 
   Widget _buildDayCell(_Cell cell, List<Color> colors) => Semantics(
+    key: cell.isPeak ? peakCellKey : null,
     container: true,
     excludeSemantics: true,
-    label: cell.tooltip,
+    label: cell.isPeak ? 'Peak reported day. ${cell.tooltip}' : cell.tooltip,
     child: Tooltip(
       message: cell.tooltip,
       excludeFromSemantics: true,
@@ -303,6 +313,7 @@ class ContributionsCalendar extends StatelessWidget {
         band: cell.band,
         background: colors[cell.band.index],
         symbol: cell.symbol,
+        isPeak: cell.isPeak,
       ),
     ),
   );
@@ -460,6 +471,10 @@ class ContributionsCalendar extends StatelessWidget {
                     '-${day.date.day.toString().padLeft(2, '0')}';
                 final count = day.count;
                 return _Cell(
+                  isPeak:
+                      day.status == ContributionDayStatus.observed &&
+                      day.count > 0 &&
+                      day.date == peakDay,
                   band: day.status == ContributionDayStatus.observed
                       ? _ContributionBand.forCount(count)
                       : _ContributionBand.none,
@@ -493,8 +508,14 @@ class _Cell {
   final _ContributionBand band;
   final String tooltip;
   final String symbol;
+  final bool isPeak;
 
-  const _Cell({required this.band, required this.tooltip, this.symbol = ''});
+  const _Cell({
+    required this.band,
+    required this.tooltip,
+    this.symbol = '',
+    this.isPeak = false,
+  });
 }
 
 Color _heatmapInk(Color background) {
@@ -509,11 +530,13 @@ class _HeatmapSwatch extends StatelessWidget {
     required this.band,
     required this.background,
     this.symbol = '',
+    this.isPeak = false,
   });
 
   final _ContributionBand band;
   final Color background;
   final String symbol;
+  final bool isPeak;
 
   @override
   Widget build(BuildContext context) {
@@ -522,7 +545,10 @@ class _HeatmapSwatch extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: AppSpacing.borderRadiusXs,
-        border: Border.all(color: ink.withValues(alpha: 0.3)),
+        border: Border.all(
+          color: isPeak ? ink : ink.withValues(alpha: 0.3),
+          width: isPeak ? 2 : 1,
+        ),
       ),
       child: SizedBox(
         height: 24,
