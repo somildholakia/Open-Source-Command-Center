@@ -156,8 +156,18 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
   }
 
   Future<void> typeQuery([String value = transientQuery]) async {
+    // Replacing a nonempty field during Android IME reattachment can leave
+    // the previous composing text. Exercise the actual UI's clear action
+    // before typing again, and wait for the text before submitting it.
+    if (query().isNotEmpty) {
+      await tapVisible(find.byTooltip('Clear activity search'));
+      expect(query(), isEmpty);
+    }
     await tester.ensureVisible(search);
+    await tester.pumpAndSettle();
+    expect(search.hitTestable(), findsOneWidget);
     await tester.enterText(search, value);
+    await until(() => query() == value, 'the typed search query');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(query(), value);
