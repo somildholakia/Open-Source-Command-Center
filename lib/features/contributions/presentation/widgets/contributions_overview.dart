@@ -46,6 +46,8 @@ class ContributionsOverview extends StatelessWidget {
   final List<List<ContributionDayData>>? weeks;
   final DateTime? peakDay;
   final Key? peakCellKey;
+  final DateTime? inspectedDay;
+  final Key? inspectedCellKey;
 
   const ContributionsOverview({
     super.key,
@@ -56,6 +58,8 @@ class ContributionsOverview extends StatelessWidget {
     this.weeks,
     this.peakDay,
     this.peakCellKey,
+    this.inspectedDay,
+    this.inspectedCellKey,
   });
 
   /// Derives honest aggregate stats from a provider contribution summary.
@@ -197,6 +201,8 @@ class ContributionsOverview extends StatelessWidget {
           isSaved: isSaved,
           peakDay: peakDay,
           peakCellKey: peakCellKey,
+          inspectedDay: inspectedDay,
+          inspectedCellKey: inspectedCellKey,
         ),
       ],
     );

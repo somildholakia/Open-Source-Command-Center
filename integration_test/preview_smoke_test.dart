@@ -16,6 +16,7 @@ import '../test/support/profile_contribution_summary_scenario.dart';
 import '../test/support/profile_github_sources_scenario.dart';
 import '../test/support/profile_repositories_scenario.dart';
 import '../test/support/contribution_comparison_scenario.dart';
+import '../test/support/contribution_day_inspector_scenario.dart';
 import '../test/support/contribution_peak_day_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
@@ -531,6 +532,12 @@ void main() {
     'Settings opts into saved foreground achievement notices without replay',
     (tester) async {
       await exerciseAchievementNotices(tester);
+    },
+  );
+  testWidgets(
+    'Contributions inspects any selected-period date and focuses its offline heatmap cell',
+    (tester) async {
+      await exerciseContributionDayInspector(tester);
     },
   );
 }
