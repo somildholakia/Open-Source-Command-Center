@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../domain/entities/repository.dart';
 import '../../domain/repository_workload.dart';
 
-/// Read-only evidence for the same loaded snapshot as the workload headline.
+/// Loaded count groups with a local activity drill-down for each repository.
 class RepositoryWorkloadCoverage extends StatefulWidget {
-  const RepositoryWorkloadCoverage({super.key, required this.workload});
+  const RepositoryWorkloadCoverage({
+    super.key,
+    required this.workload,
+    required this.onViewActivity,
+  });
 
   final RepositoryWorkload workload;
+  final Future<void> Function(Repository) onViewActivity;
 
   @override
   State<RepositoryWorkloadCoverage> createState() =>
@@ -58,7 +64,10 @@ class _RepositoryWorkloadCoverageState
         if (!expanded) setState(_reset);
       },
       children: [
-        const Text('Counts cover only the loaded GitHub repository page.'),
+        const Text(
+          'Counts cover only the loaded GitHub repository page. '
+          'You can view loaded public activity even when an open count is zero or missing.',
+        ),
         AppSpacing.vSpaceXs,
         Wrap(
           spacing: AppSpacing.xs,
@@ -101,6 +110,21 @@ class _RepositoryWorkloadCoverageState
                     _CoverageGroup.zero => '0 open',
                     _CoverageGroup.unavailable => 'Not reported',
                   }, style: Theme.of(context).textTheme.bodySmall),
+                  if (repo.id.isNotEmpty && repo.fullName.trim().isNotEmpty)
+                    TextButton.icon(
+                      key: ValueKey('workload-coverage-activity-${repo.id}'),
+                      onPressed: () => widget.onViewActivity(repo),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      icon: const Icon(Icons.history_rounded),
+                      label: Text(
+                        'View activity',
+                        semanticsLabel:
+                            'View loaded activity for ${repo.fullName}',
+                      ),
+                    ),
                 ],
               ),
             ),

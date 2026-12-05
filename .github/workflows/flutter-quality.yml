@@ -72,6 +72,7 @@ on:
       - improve/profile-repository-explorer
       - improve/foreground-achievement-notices
       - improve/inspect-contribution-day
+      - improve/workload-triage
   pull_request:
     branches:
       - main
@@ -148,6 +149,7 @@ on:
       - improve/weekly-quest-evidence
       - improve/profile-repository-explorer
       - improve/foreground-achievement-notices
+      - improve/inspect-contribution-day
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

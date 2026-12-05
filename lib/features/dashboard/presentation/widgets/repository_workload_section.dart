@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../domain/domain.dart';
 import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../domain/repository_workload.dart';
@@ -25,8 +26,71 @@ class RepositoryWorkloadSection extends StatefulWidget {
 class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
   static const _batchSize = 3;
   int _limit = _batchSize;
+  bool _activityOpen = false;
 
-  Future<void> _open(BuildContext context, Uri uri) async {
+  Repository? _currentRepository(
+    BuildContext context,
+    ConnectedAccount expectedAccount,
+    Repository requested,
+  ) {
+    if (!context.mounted) return null;
+    final current = context.read<IntegrationBloc>().state;
+    final account = current.connection?.account;
+    if (!current.isConnected ||
+        current.isDisconnecting ||
+        current.needsDisconnectRetry ||
+        current.connection?.providerId != 'github' ||
+        account == null ||
+        expectedAccount.username.isEmpty ||
+        expectedAccount.providerId != account.providerId ||
+        expectedAccount.username.toLowerCase() !=
+            account.username.toLowerCase() ||
+        requested.id.isEmpty ||
+        requested.fullName.trim().isEmpty) {
+      return null;
+    }
+    for (final loaded in current.repositories) {
+      if (loaded.id == requested.id && loaded.fullName == requested.fullName) {
+        return loaded;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _openActivity(
+    BuildContext context,
+    ConnectedAccount account,
+    Repository requested,
+  ) async {
+    if (_activityOpen) return;
+    final current = _currentRepository(context, account, requested);
+    if (current == null) return;
+    _activityOpen = true;
+    try {
+      // Local scope only; push preserves the workload grouping and scroll
+      // when the user goes Back. It never opens GitHub or requests data.
+      await context.push<void>(
+        AppRouter.activity,
+        extra: RepositoryActivityScope(
+          repository: current.fullName,
+          providerId: account.providerId,
+          username: account.username,
+        ),
+      );
+    } finally {
+      _activityOpen = false;
+    }
+  }
+
+  Future<void> _openGitHub(
+    BuildContext context,
+    ConnectedAccount account,
+    Repository requested,
+  ) async {
+    final current = _currentRepository(context, account, requested);
+    if (current == null) return;
+    final uri = RepositoryWorkload.githubRepositoryUrl(current);
+    if (uri == null) return;
     var opened = false;
     try {
       opened =
@@ -123,66 +187,54 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                       ),
                     for (final repo in show) ...[
                       const Divider(),
-                      Builder(
-                        builder: (context) {
-                          final target = RepositoryWorkload.githubRepositoryUrl(
-                            repo,
-                          );
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                repo.fullName,
-                                style: theme.textTheme.bodyMedium,
-                              ),
-                              Text('${repo.openIssues} open'),
-                              if (target != null)
-                                Wrap(
-                                  spacing: AppSpacing.xs,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    if (account != null)
-                                      Tooltip(
-                                        message:
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            repo.fullName,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          Text('${repo.openIssues} open'),
+                          if (account != null)
+                            Wrap(
+                              spacing: AppSpacing.xs,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                if (repo.id.isNotEmpty &&
+                                    repo.fullName.trim().isNotEmpty)
+                                  Tooltip(
+                                    message:
+                                        'View activity for ${repo.fullName}',
+                                    excludeFromSemantics: true,
+                                    child: TextButton.icon(
+                                      onPressed: () =>
+                                          _openActivity(context, account, repo),
+                                      icon: const Icon(Icons.history_rounded),
+                                      label: Text(
+                                        'View activity',
+                                        semanticsLabel:
                                             'View activity for ${repo.fullName}',
-                                        excludeFromSemantics: true,
-                                        child: TextButton.icon(
-                                          onPressed: () => context.go(
-                                            AppRouter.activity,
-                                            extra: RepositoryActivityScope(
-                                              repository: repo.fullName,
-                                              providerId: account.providerId,
-                                              username: account.username,
-                                            ),
-                                          ),
-                                          icon: const Icon(
-                                            Icons.history_rounded,
-                                          ),
-                                          label: Text(
-                                            'View activity',
-                                            semanticsLabel:
-                                                'View activity for ${repo.fullName}',
-                                          ),
-                                          style: TextButton.styleFrom(
-                                            minimumSize: const Size(48, 48),
-                                            tapTargetSize:
-                                                MaterialTapTargetSize.padded,
-                                          ),
-                                        ),
                                       ),
-                                    IconButton(
-                                      tooltip:
-                                          'Open ${repo.fullName} on GitHub',
-                                      onPressed: () => _open(context, target),
-                                      icon: const Icon(
-                                        Icons.open_in_new_rounded,
+                                      style: TextButton.styleFrom(
+                                        minimumSize: const Size(48, 48),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.padded,
                                       ),
                                     ),
-                                  ],
-                                ),
-                            ],
-                          );
-                        },
+                                  ),
+                                if (RepositoryWorkload.githubRepositoryUrl(
+                                      repo,
+                                    ) !=
+                                    null)
+                                  IconButton(
+                                    tooltip: 'Open ${repo.fullName} on GitHub',
+                                    onPressed: () =>
+                                        _openGitHub(context, account, repo),
+                                    icon: const Icon(Icons.open_in_new_rounded),
+                                  ),
+                              ],
+                            ),
+                        ],
                       ),
                     ],
                     if (hidden > 0)
@@ -197,6 +249,8 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                     RepositoryWorkloadCoverage(
                       key: ValueKey((account.providerId, account.username)),
                       workload: workload,
+                      onViewActivity: (repo) =>
+                          _openActivity(context, account, repo),
                     ),
                   AppSpacing.vSpaceSm,
                   Text(
