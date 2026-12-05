@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../domain/intelligence/contribution_trend.dart';
+import '../../../auth/presentation/bloc/auth.dart';
+import '../../../integrations/presentation/bloc/integration_bloc.dart';
+
+/// A calendar-only score. It measures frequency, not quality, and never
+/// assumes missing calendar observations represent inactivity.
+class ProgressConsistencyCard extends StatelessWidget {
+  const ProgressConsistencyCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.select((AuthBloc bloc) {
+      final auth = bloc.state;
+      return auth is AuthSessionState &&
+          auth is! AuthSigningOut &&
+          auth.user.uid != 'local-demo';
+    });
+    final source = context.select((IntegrationBloc bloc) {
+      final state = bloc.state;
+      final account = state.connection?.account;
+      if (!state.isConnected ||
+          state.isDisconnecting ||
+          state.needsDisconnectRetry ||
+          account == null ||
+          account.username.isEmpty) {
+        return null;
+      }
+      return (
+        account: (account.providerId, account.username),
+        calendar: state.contributions,
+        saved: state.isContributionSaved,
+        waiting: state.contributions == null && state.isBusy,
+      );
+    });
+    if (!session || source == null) return const SizedBox.shrink();
+
+    final summary = source.calendar;
+    final recent = summary == null
+        ? null
+        : ContributionTrendBreakdown.from(summary).recent;
+    final date = MaterialLocalizations.of(context).formatCompactDate;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Card(
+        key: const ValueKey('progress-weekly-consistency'),
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: AppSpacing.cardPaddingInsets,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Weekly consistency',
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+              AppSpacing.vSpaceXs,
+              if (recent == null)
+                Text(
+                  source.waiting
+                      ? 'Checking for calendar data…'
+                      : 'Contribution calendar has not loaded.',
+                )
+              else ...[
+                Text(
+                  source.saved
+                      ? 'Saved contribution calendar'
+                      : 'Loaded contribution calendar',
+                  style: theme.textTheme.bodySmall,
+                ),
+                Text('${date(recent.start)} to ${date(recent.end)}'),
+                AppSpacing.vSpaceSm,
+                if (recent.consistencyPercent case final percent?)
+                  ResponsiveSummaryLine(
+                    children: [
+                      Text('$percent%', style: theme.textTheme.headlineMedium),
+                      Text('${recent.activeDays} of 7 days active'),
+                    ],
+                  )
+                else ...[
+                  const Text(
+                    'Score unavailable until all 7 days are reported.',
+                  ),
+                  Text(
+                    '${recent.activeDays} active ${recent.activeDays == 1 ? 'day' : 'days'} observed',
+                  ),
+                ],
+                Text(
+                  '${recent.recordedDays} of 7 days reported',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+              ExpansionTile(
+                key: ValueKey(source.account),
+                title: const Text('How this score works'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                shape: const Border(),
+                collapsedShape: const Border(),
+                children: const [
+                  Text('One or more contributions makes a day active.'),
+                  Text('Active days ÷ 7, rounded to a whole percent.'),
+                  Text('The calendar’s snapshot day is excluded.'),
+                  Text(
+                    'This measures consistency, not the quality or value of your work.',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

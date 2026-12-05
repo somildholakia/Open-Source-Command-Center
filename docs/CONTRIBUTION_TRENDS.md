@@ -23,6 +23,16 @@ To check the calendar transition behavior locally:
     TZ=America/New_York flutter test test/domain/intelligence/contribution_trend_test.dart
 
 
+## Weekly consistency on Progress
+
+**Weekly consistency** uses the most recent seven completed days above, even
+if the earlier comparison week is incomplete. An active day has at least one
+reported contribution; the score is active days divided by seven and rounded
+to the nearest percent. Missing or negative counts leave the score unavailable
+rather than change the denominator. Seven explicit zeros yield 0%. This tracks
+frequency only; it is not a score of the quality, impact, or value of work.
+The card retains the saved source date range and makes no provider request.
+
 ## Calendar periods and history
 
 Last 12 Months, This Week and This Month filter the four calendar totals and the

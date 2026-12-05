@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/core/theme/app_colors.dart';
 import 'package:opensource_command_center/core/theme/app_theme.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/pages/progress_page.dart';
@@ -84,6 +85,7 @@ void main() {
         theme: AppTheme.darkTheme,
         home: MultiBlocProvider(
           providers: [
+            BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
             BlocProvider<IntegrationBloc>.value(value: integrationBloc),
             BlocProvider<IntelligenceBloc>.value(value: bloc),
           ],

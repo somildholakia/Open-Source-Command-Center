@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../domain/domain.dart';
 
 /// Hero card for the developer's level and XP progress.
@@ -33,29 +34,26 @@ class ProgressLevelCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          ResponsiveSummaryLine(
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'LEVEL ${level.level}',
-                      style: AppTypography.levelDisplay.copyWith(
-                        color: AppColors.textOnPrimary,
-                      ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'LEVEL ${level.level}',
+                    style: AppTypography.levelDisplay.copyWith(
+                      color: AppColors.textOnPrimary,
                     ),
-                    AppSpacing.vSpaceXs,
-                    Text(
-                      level.levelTitle,
-                      style: AppTypography.titleMedium.copyWith(
-                        color: AppColors.textOnPrimary.withValues(alpha: 0.9),
-                        letterSpacing: 0.5,
-                      ),
+                  ),
+                  AppSpacing.vSpaceXs,
+                  Text(
+                    level.levelTitle,
+                    style: AppTypography.titleMedium.copyWith(
+                      color: AppColors.textOnPrimary.withValues(alpha: 0.9),
+                      letterSpacing: 0.5,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -78,8 +76,7 @@ class ProgressLevelCard extends StatelessWidget {
             ],
           ),
           AppSpacing.vSpaceMd,
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          ResponsiveSummaryLine(
             children: [
               Text(
                 '${level.xpIntoLevel} / ${level.xpForNextLevel} XP',

@@ -413,6 +413,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   or a date outside the selected period. Close it, change period or history
   page, and reopen to inspect that view only. The sheet never refreshes GitHub.
 
+- [ ] In Progress, check **Weekly consistency** against the latest seven
+  completed days in the available GitHub calendar. The card labels its source
+  and states how many days were reported. One or more contributions is an
+  active day; each active day counts once. Seven explicit zeros yield 0%;
+  any unreported day leaves the score unavailable. The current partial day
+  is excluded. Opening **How this score works** makes no provider request,
+  and the card is unavailable in preview and after disconnect.
 - [ ] Leave **Progress** in the background across local midnight and return
   when GitHub data is unavailable. Daily quest and streak windows recalculate
   from the already loaded snapshot; the weekly window changes on Monday.
