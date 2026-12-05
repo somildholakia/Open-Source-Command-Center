@@ -454,6 +454,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   upcoming text. It uses saved progress offline, makes no request when
   expanded, and disappears while disconnecting or when progress is
   unavailable. After refresh, use the new current XP, not an unlock history.
+- [ ] Weekly quests keep one completion through the local Monday–Sunday
+  window, including daylight-saving changes. The installed fixture checks
+  previously recorded Sunday/Tuesday aliases, a settled duplicate key, no
+  extra XP from revisiting the same week, and a new reward only after the
+  next local Monday. It also verifies persisted history when offline. Hosted
+  timezone regressions exercise the real fall-back and spring-forward dates
+  separately, without changing the Android emulator's clock or timezone.
 - [ ] Leave **Progress** in the background across local midnight and return
   when GitHub data is unavailable. Daily quest and streak windows recalculate
   from the already loaded snapshot; the weekly window changes on Monday.

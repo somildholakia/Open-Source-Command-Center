@@ -64,9 +64,12 @@ class QuestDefinition {
   /// Monday, so a completion in one period never counts toward another.
   String periodKey(DateTime now) {
     final local = now.toLocal();
+    // Weekly evaluation already starts on a local civil Monday. Subtracting
+    // elapsed 24-hour durations from a late Sunday can instead reach Tuesday
+    // in weeks with an autumn clock change.
     final anchor = period == QuestPeriod.daily
         ? local
-        : local.subtract(Duration(days: local.weekday - 1));
+        : StreakEngine.mondayOf(local);
     return '$id@${period.name}:${StreakEngine.dateKey(anchor)}';
   }
 

@@ -67,6 +67,7 @@ on:
       - improve/filter-loaded-activity-dates
       - improve/profile-source-coverage
       - improve/contribution-peak-day
+      - improve/civil-weekly-quest-identity
   pull_request:
     branches:
       - main
@@ -138,6 +139,7 @@ on:
       - improve/workload-count-coverage
       - improve/filter-loaded-activity-dates
       - improve/profile-source-coverage
+      - improve/contribution-peak-day
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -196,6 +198,16 @@ jobs:
         run: >-
           timeout --kill-after=5s 60s flutter test --no-pub --reporter expanded
           test/features/auth/presentation/bloc/auth_bloc_test.dart
+
+      - name: Verify weekly quests across both kinds of local clock change
+        run: |
+          TZ=America/New_York flutter test --no-pub --reporter expanded \
+            --dart-define=OSCC_QUEST_DST_REGRESSION=new_york \
+            test/domain/intelligence/weekly_quest_identity_test.dart \
+            test/app_weekly_quest_rollover_test.dart
+          TZ=Africa/Cairo flutter test --no-pub --reporter expanded \
+            --dart-define=OSCC_QUEST_DST_REGRESSION=cairo \
+            test/domain/intelligence/weekly_quest_identity_test.dart
 
       - name: Run tests
         run: flutter test --no-pub --reporter expanded
