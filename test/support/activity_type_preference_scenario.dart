@@ -22,7 +22,10 @@ class _FilterAuth extends AuthService {
 
 /// Real Home → Activity navigation over a saved, synthetic feed. On Android,
 /// the category is read back through platform SharedPreferences.
-Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
+Future<void> exerciseActivityTypePreference(
+  WidgetTester tester, {
+  bool nativeActivityKeyboard = false,
+}) async {
   const username = 'fixture-filter';
   const account = 'github:$username';
   const localKey = 'activity_display_type_v1';
@@ -155,10 +158,13 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
 
-  Future<void> typeQuery([String value = transientQuery]) async {
-    // Replacing a nonempty field during Android IME reattachment can leave
-    // the previous composing text. Exercise the actual UI's clear action
-    // before typing again, and wait for the text before submitting it.
+  Future<void> typeQuery({
+    String value = transientQuery,
+    String? nativeRequest,
+  }) async {
+    // Clear through the real Activity control before entering a replacement.
+    // The native path then sends actual Android keys, not TestTextInput's
+    // cached Flutter injection client, which can lag after a popup closes.
     if (query().isNotEmpty) {
       await tapVisible(find.byTooltip('Clear activity search'));
       expect(query(), isEmpty);
@@ -166,10 +172,30 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
     await tester.ensureVisible(search);
     await tester.pumpAndSettle();
     expect(search.hitTestable(), findsOneWidget);
-    await tester.enterText(search, value);
-    await until(() => query() == value, 'the typed search query');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
-    await tester.pumpAndSettle();
+    if (nativeActivityKeyboard && nativeRequest != null) {
+      await tapVisible(search);
+      final input = find.descendant(
+        of: search,
+        matching: find.byType(EditableText),
+      );
+      await until(
+        () => tester.widget<EditableText>(input).focusNode.hasFocus,
+        'the native Activity search gaining focus',
+      );
+      debugPrint('OSCC Activity keyboard request: $nativeRequest');
+      await until(
+        () => query() == value,
+        'Android keys entering $nativeRequest',
+      );
+      debugPrint('OSCC Activity keyboard confirmed: $nativeRequest');
+      tester.widget<EditableText>(input).focusNode.unfocus();
+      await tester.pumpAndSettle();
+    } else {
+      await tester.enterText(search, value);
+      await until(() => query() == value, 'the typed search query');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+    }
     expect(query(), value);
     expect(
       find.text('No loaded activities match your search and filters.'),
@@ -239,12 +265,19 @@ Future<void> exerciseActivityTypePreference(WidgetTester tester) async {
     expect(find.text('2 of 6 loaded activities'), findsOneWidget);
     await chooseDate('Today');
     expect(find.text('1 of 6 loaded activities'), findsOneWidget);
-    await typeQuery('elsewhere');
+    await typeQuery(value: 'elsewhere', nativeRequest: 'initial');
     await chooseDate('All loaded');
     expect(query(), 'elsewhere');
     expect(find.text('1 of 6 loaded activities'), findsOneWidget);
     await chooseDate('Today');
-    await typeQuery();
+    // Search survives the popup. Then re-enter the real field and replace
+    // that query through Android's input path (or the widget-test equivalent).
+    expect(query(), 'elsewhere');
+    expect(
+      find.text('No loaded activities match your search and filters.'),
+      findsOneWidget,
+    );
+    await typeQuery(value: 'keyboardfixture', nativeRequest: 'replacement');
 
     await tapVisible(nav('/'));
     await tapVisible(nav('/activity'));

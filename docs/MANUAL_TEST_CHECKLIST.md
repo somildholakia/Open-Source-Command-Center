@@ -246,6 +246,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   those undated rows. Combine the filter with search, event type and a
   repository scope. It does not fetch or persist, returns to **All loaded**
   when scope or account changes, and recalculates on foreground return.
+  With the date menu closed, focus the existing search again and replace its
+  text; results should follow both the new query and the selected date.
+  Both CI emulators type and replace synthetic queries through Android key
+  events, not the Flutter test text-input stub.
 - [ ] Tap **Refresh GitHub data** in Home, Activity, or Progress while online, including
   when the feed is already current. During sync the action indicates progress
   and is disabled; existing data remains usable. The app shares this refresh

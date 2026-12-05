@@ -28,6 +28,7 @@ class ActivityDateFilterButton extends StatelessWidget {
       child: PopupMenuButton<ActivityDateFilter>(
         tooltip: 'Filter loaded activity by date',
         initialValue: selected,
+        onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
         onSelected: onSelected,
         itemBuilder: (_) => [
           for (final filter in ActivityDateFilter.values)
