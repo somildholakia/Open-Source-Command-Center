@@ -4,34 +4,36 @@ import '../../integrations/presentation/bloc/integration_bloc.dart';
 /// Private, transient identity for a Profile drill-down. No repository data
 /// travels in route arguments, URLs or preferences.
 typedef RepositoryBrowserScope = ({
-  String sessionId,
+  Object session,
   String providerId,
   String username,
+  int connectionRevision,
 });
 
-String? repositoryBrowserSession(AuthState state) {
-  if (state is! AuthSessionState || state is AuthSigningOut) return null;
-  final uid = state.user.uid;
-  return uid.isEmpty || uid == 'local-demo' ? null : uid;
+// An opaque marker keeps account/profile data out of transient route extras.
+final _repositoryBrowserSessions = Expando<Object>();
+
+Object? repositoryBrowserSession(AuthState state) {
+  if (state is! AuthAuthenticated ||
+      state.user.uid.isEmpty ||
+      state.user.uid == 'local-demo') {
+    return null;
+  }
+  return _repositoryBrowserSessions[state] ??= Object();
 }
 
 RepositoryBrowserScope? activeRepositoryBrowserScope(
-  String? sessionId,
-  IntegrationState state,
+  Object? session,
+  IntegrationBloc integration,
 ) {
-  final account = state.connection?.account;
-  if (sessionId == null ||
-      !state.isConnected ||
-      state.isDisconnecting ||
-      state.needsDisconnectRetry ||
-      account == null ||
-      account.username.isEmpty) {
-    return null;
-  }
+  final current = integration.connectedActionScope;
+  final account = integration.state.connection?.account;
+  if (session == null || current == null || account == null) return null;
   return (
-    sessionId: sessionId,
+    session: session,
     providerId: account.providerId,
     username: account.username,
+    connectionRevision: current.revision,
   );
 }
 

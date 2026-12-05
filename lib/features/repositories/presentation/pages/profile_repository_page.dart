@@ -25,10 +25,11 @@ class ProfileRepositoryPage extends StatelessWidget {
   ) async {
     final expected = scope;
     if (expected == null || !context.mounted) return;
-    final state = context.read<IntegrationBloc>().state;
+    final integration = context.read<IntegrationBloc>();
+    final state = integration.state;
     final current = activeRepositoryBrowserScope(
       repositoryBrowserSession(context.read<AuthBloc>().state),
-      state,
+      integration,
     );
     // A tap can be dispatched before a refresh or cleanup paints its next
     // frame. Resolve membership again instead of trusting the old card.
@@ -52,13 +53,13 @@ class ProfileRepositoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sessionId = context.select(
+    final session = context.select(
       (AuthBloc bloc) => repositoryBrowserSession(bloc.state),
     );
     final source = context.select((IntegrationBloc bloc) {
       final state = bloc.state;
       if (scope == null ||
-          activeRepositoryBrowserScope(sessionId, state) != scope) {
+          activeRepositoryBrowserScope(session, bloc) != scope) {
         return null;
       }
       return (
