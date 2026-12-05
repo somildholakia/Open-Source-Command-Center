@@ -10,11 +10,11 @@ import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
 import 'package:opensource_command_center/features/profile/presentation/pages/profile_page.dart';
 import 'package:opensource_command_center/features/repositories/presentation/pages/profile_repository_page.dart';
-import 'package:opensource_command_center/features/repositories/presentation/repository_browser_scope.dart';
 import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -28,9 +28,17 @@ import 'fake_developer_provider.dart';
 const _uid = 'profile-repository-browser-fixture';
 
 class _RepositoryBrowserAuth extends AuthService {
+  final signOutGate = Completer<void>();
+
   @override
   UserModel get currentUser =>
       const UserModel(uid: _uid, displayName: 'Fixture');
+
+  @override
+  Future<void> signOut() async {
+    await signOutGate.future;
+    throw StateError('Synthetic sign-out failure');
+  }
 }
 
 /// Actual Profile/Repositories/Activity routes and platform preferences.
@@ -40,11 +48,6 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   const username = 'fixture-repository-alpha';
   const replacement = 'fixture-repository-bravo';
   const accountId = 'github:$username';
-  const RepositoryBrowserScope oldScope = (
-    sessionId: _uid,
-    providerId: 'github',
-    username: username,
-  );
   const public = Repository(
     id: 'profile-public',
     name: 'docs-lab',
@@ -176,13 +179,17 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
 
   Future<void> revealSearch() => revealOnRoute(search);
 
+  final authService = _RepositoryBrowserAuth();
+  final disconnectGate = Completer<void>();
   try {
     await tester.pumpWidget(
-      App(authService: _RepositoryBrowserAuth(), developerProvider: provider),
+      App(authService: authService, developerProvider: provider),
     );
     final shell = find.byType(MainShell);
     await waitUntil(() => shell.evaluate().isNotEmpty, 'Home');
-    final integration = tester.element(shell).read<IntegrationBloc>();
+    final app = tester.element(shell);
+    final integration = app.read<IntegrationBloc>();
+    final auth = app.read<AuthBloc>();
     await waitUntil(
       () =>
           integration.state.hasRepositorySnapshot &&
@@ -194,7 +201,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(find.text('2 saved repositories'), findsOneWidget);
     final initial = requests();
     await tap(browse);
-    expect(tester.widget<ProfileRepositoryPage>(route).scope, oldScope);
+    final oldScope = tester.widget<ProfileRepositoryPage>(route).scope!;
+    expect(oldScope.username, username);
     expect(explorerText('2 saved repositories'), findsOneWidget);
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(explorerText('Back to recent repositories'), findsNothing);
@@ -327,8 +335,77 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await tap(back);
     expect(profile, findsOneWidget);
     expect(requests(), [for (final count in replaced) count + 1]);
+
+    // The already open browser may not reappear when app authentication
+    // returns to the same user or GitHub returns to the same account.
+    void expectRedacted() {
+      expect(route, findsOneWidget);
+      expect(explorerText('Open repositories from Profile'), findsOneWidget);
+      expect(search, findsNothing);
+      expect(find.byType(RepositoryCard), findsNothing);
+    }
+
+    await tap(browse);
+    await revealOnRoute(explorerText(replacementRepo.name));
+    auth.add(const AuthSignOutRequested());
+    await waitUntil(() => auth.state is AuthSigningOut, 'sign-out pending');
+    expectRedacted();
+    authService.signOutGate.complete();
+    await waitUntil(() => auth.state is AuthSignOutFailed, 'sign-out failed');
+    expectRedacted();
+    // Let the real sign-out error finish animating before pressing Dismiss.
+    await tester.pumpAndSettle();
+    final dismiss = find.widgetWithText(TextButton, 'Dismiss');
+    expect(dismiss.hitTestable(), findsOneWidget);
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+    expectRedacted();
+    auth.add(const AuthCheckRequested());
+    await waitUntil(
+      () =>
+          auth.state is AuthAuthenticated &&
+          !integration.state.isBusy &&
+          integration.state.repositories.contains(replacementRepo),
+      'same app identity',
+    );
+    expectRedacted();
+    await tap(back);
+
+    await tap(browse);
+    await revealOnRoute(explorerText(replacementRepo.name));
+    provider.onDisconnect = () => disconnectGate.future;
+    integration.add(const IntegrationDisconnectRequested());
+    await waitUntil(
+      () => integration.state.isDisconnecting,
+      'credential removal pending',
+    );
+    expectRedacted();
+    disconnectGate.complete();
+    await waitUntil(
+      () => integration.state.phase == IntegrationPhase.disconnected,
+      'credential removal finished',
+    );
+    integration.add(const IntegrationConnectRequested());
+    await waitUntil(
+      () =>
+          integration.state.connection?.account?.username == replacement &&
+          !integration.state.isBusy &&
+          integration.state.repositories.contains(replacementRepo),
+      'same GitHub account connected again',
+    );
+    expectRedacted();
+    await tap(back);
+
+    final beforeFreshBrowse = requests();
+    await tap(browse);
+    await revealOnRoute(explorerText(replacementRepo.name));
+    expect(requests(), beforeFreshBrowse);
     expect(tester.takeException(), isNull);
   } finally {
+    if (!authService.signOutGate.isCompleted) {
+      authService.signOutGate.complete();
+    }
+    if (!disconnectGate.isCompleted) disconnectGate.complete();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }

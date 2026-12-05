@@ -24,7 +24,7 @@ class _ProfileRepositoriesCardState extends State<ProfileRepositoriesCard> {
     if (!mounted || _opening) return;
     final current = activeRepositoryBrowserScope(
       repositoryBrowserSession(context.read<AuthBloc>().state),
-      context.read<IntegrationBloc>().state,
+      context.read<IntegrationBloc>(),
     );
     if (current != expected) return;
     _opening = true;
@@ -37,13 +37,13 @@ class _ProfileRepositoriesCardState extends State<ProfileRepositoriesCard> {
 
   @override
   Widget build(BuildContext context) {
-    final sessionId = context.select(
+    final session = context.select(
       (AuthBloc bloc) => repositoryBrowserSession(bloc.state),
     );
     final source = context.select((IntegrationBloc bloc) {
       final state = bloc.state;
       return (
-        scope: activeRepositoryBrowserScope(sessionId, state),
+        scope: activeRepositoryBrowserScope(session, bloc),
         caption: repositorySnapshotLabel(state),
       );
     });

@@ -354,9 +354,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   **View activity** on a result. Back from Activity restores the search and
   filters; Back from Repositories goes to Profile. Reopen to confirm search
   and filters clear. A reported empty page is not an unavailable source.
-  Disconnect or switch accounts and confirm an old link cannot display its
-  former account’s repositories. The installed synthetic offline test
-  exercises search, filters, scoped Activity, Back and account replacement
+  While the browser is open, start a sign-out or disconnect GitHub. The
+  list and search must disappear and stay unavailable on that route if sign-out
+  fails or the same account reconnects. Back to Profile and a fresh open should
+  load only the current saved/loaded page. The installed synthetic offline
+  test exercises those cases, filters, scoped Activity, and account replacement
   without additional provider calls from the repository workflow.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
