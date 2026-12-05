@@ -9,6 +9,8 @@ import '../../features/contributions/presentation/pages/contributions_page.dart'
 import '../../features/dashboard/presentation/pages/dashboard_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
+import '../../features/repositories/presentation/pages/profile_repository_page.dart';
+import '../../features/repositories/presentation/repository_browser_scope.dart';
 import '../../features/settings/presentation/pages/settings_page.dart';
 import 'main_shell.dart';
 
@@ -29,6 +31,7 @@ class AppRouter {
   static const String contributions = '/contributions';
   static const String progress = '/progress';
   static const String profile = '/profile';
+  static const String profileRepositories = '/profile/repositories';
   static const String settings = '/settings';
 
   static GoRouter createRouter() => GoRouter(
@@ -78,6 +81,18 @@ class AppRouter {
             path: profile,
             pageBuilder: (context, state) =>
                 const NoTransitionPage(child: ProfilePage()),
+          ),
+          GoRoute(
+            path: profileRepositories,
+            pageBuilder: (context, state) {
+              final extra = state.extra;
+              return NoTransitionPage(
+                key: state.pageKey,
+                child: ProfileRepositoryPage(
+                  scope: extra is RepositoryBrowserScope ? extra : null,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: settings,

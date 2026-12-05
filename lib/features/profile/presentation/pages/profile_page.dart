@@ -8,6 +8,7 @@ import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/widgets/github_connection_card.dart';
+import '../widgets/profile_repositories_card.dart';
 import '../widgets/profile_achievements_card.dart';
 import '../widgets/profile_contribution_summary_card.dart';
 import '../widgets/profile_empty_state.dart';
@@ -70,6 +71,7 @@ class ProfilePage extends StatelessWidget {
                       const ProfilePublicLinkAction(),
                       AppSpacing.vSpaceMd,
                       const ProfileContributionSummaryCard(),
+                      const ProfileRepositoriesCard(),
                       const ProfileAchievementsCard(),
                       AppSpacing.vSpaceMd,
                       ProfileSectionCard(

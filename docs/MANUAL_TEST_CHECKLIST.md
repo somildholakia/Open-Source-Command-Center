@@ -343,6 +343,15 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   the loaded page. A missing count is never zero. All groups use the same
   saved or freshly loaded snapshot as the total, and viewing more rows never
   fetches another page or opens GitHub. Disconnecting clears the disclosure.
+- [ ] In **Profile → Repositories**, use **Browse loaded repositories** with
+  one or two saved entries. Search and filter the list offline and inspect
+  **View activity** on a result. Back from Activity restores the search and
+  filters; Back from Repositories goes to Profile. Reopen to confirm search
+  and filters clear. A reported empty page is not an unavailable source.
+  Disconnect or switch accounts and confirm an old link cannot display its
+  former account’s repositories. The installed synthetic offline test
+  exercises search, filters, scoped Activity, Back and account replacement
+  without additional provider calls from the repository workflow.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the

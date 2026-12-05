@@ -1,0 +1,335 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/navigation/app_router.dart';
+import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
+import 'package:opensource_command_center/features/profile/presentation/pages/profile_page.dart';
+import 'package:opensource_command_center/features/repositories/presentation/pages/profile_repository_page.dart';
+import 'package:opensource_command_center/features/repositories/presentation/repository_browser_scope.dart';
+import 'package:opensource_command_center/features/repositories/presentation/widgets/repository_list.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'activity_feed_test_helpers.dart';
+import 'fake_developer_provider.dart';
+
+const _uid = 'profile-repository-browser-fixture';
+
+class _RepositoryBrowserAuth extends AuthService {
+  @override
+  UserModel get currentUser =>
+      const UserModel(uid: _uid, displayName: 'Fixture');
+}
+
+/// Actual Profile/Repositories/Activity routes and platform preferences.
+/// The provider fixture makes no real GitHub requests.
+Future<void> exerciseProfileRepositories(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  const username = 'fixture-repository-alpha';
+  const replacement = 'fixture-repository-bravo';
+  const accountId = 'github:$username';
+  const RepositoryBrowserScope oldScope = (
+    sessionId: _uid,
+    providerId: 'github',
+    username: username,
+  );
+  const public = Repository(
+    id: 'profile-public',
+    name: 'docs-lab',
+    fullName: '$username/docs-lab',
+    owner: username,
+    url: '',
+    description: 'Project documentation and handbook',
+    language: 'Dart',
+    stars: 3,
+  );
+  const private = Repository(
+    id: 'profile-private',
+    name: 'private-lab',
+    fullName: '$username/private-lab',
+    owner: username,
+    url: '',
+    description: 'Account-local private fork',
+    isPrivate: true,
+    isFork: true,
+    stars: 12,
+  );
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ),
+  );
+  final cache = LocalSnapshotStore(prefs);
+  await cache.write(
+    accountId: accountId,
+    namespace: 'repositories',
+    payload: {
+      'items': ProviderSnapshotCodec.encodeRepositories([public, private]),
+    },
+    schemaVersion: 1,
+  );
+  await cache.write(
+    accountId: accountId,
+    namespace: 'activity',
+    payload: {
+      'items': ProviderSnapshotCodec.encodeActivities([
+        sampleActivity(
+          id: 'profile-docs-event',
+          title: 'Saved handbook change',
+          repository: public.fullName,
+        ),
+        sampleActivity(
+          id: 'profile-other-event',
+          title: 'Saved unrelated change',
+          repository: '$username/docs-lab-mirror',
+        ),
+      ]),
+    },
+    schemaVersion: 1,
+  );
+  // Align the device-wide display preference for deterministic test setup;
+  // searches and filters never use this key or any other preferences key.
+  await prefs.setString('repository_explorer_sort_v1', 'recent');
+  final provider = FakeDeveloperProvider(
+    connected: true,
+    profile: sampleProfile(username: username),
+    dataFailure: const RateLimited(),
+  );
+  List<int> requests() => [
+    provider.fetchProfileCalls,
+    provider.fetchRepositoriesCalls,
+    provider.fetchActivityCalls,
+    provider.fetchContributionsCalls,
+  ];
+
+  Future<void> waitUntil(bool Function() ready, String stage) async {
+    for (var i = 0; i < 65; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (ready()) return;
+    }
+    fail('Profile repository fixture did not reach $stage');
+  }
+
+  Future<void> tap(Finder finder) async {
+    expect(finder, findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(finder), alignment: .32);
+    await tester.pumpAndSettle();
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  final profileTab = find.byKey(const ValueKey('navigation-/profile'));
+  final profile = find.byType(ProfilePage);
+  final route = find.byType(ProfileRepositoryPage);
+  final activity = find.byType(ActivityPage);
+  final browse = find.widgetWithText(TextButton, 'Browse loaded repositories');
+  Finder explorerText(String text) =>
+      find.descendant(of: route, matching: find.text(text));
+  Finder githubAction(String label) => find.descendant(
+    of: find.byType(GithubConnectionCard),
+    matching: find.text(label),
+  );
+  final search = find.descendant(of: route, matching: find.byType(TextField));
+  final back = find.byTooltip('Back');
+  final repositoryScrollable = find
+      .descendant(
+        of: find.byKey(const ValueKey('profile-repository-viewport')),
+        matching: find.byType(Scrollable),
+      )
+      .first;
+  Future<void> revealOnRoute(Finder target) async {
+    if (target.evaluate().isEmpty) {
+      final position = tester
+          .state<ScrollableState>(repositoryScrollable)
+          .position;
+      position.jumpTo(position.minScrollExtent);
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        target,
+        160,
+        scrollable: repositoryScrollable,
+      );
+    }
+    expect(target, findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(target), alignment: .32);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> revealSearch() => revealOnRoute(search);
+
+  try {
+    await tester.pumpWidget(
+      App(authService: _RepositoryBrowserAuth(), developerProvider: provider),
+    );
+    final shell = find.byType(MainShell);
+    await waitUntil(() => shell.evaluate().isNotEmpty, 'Home');
+    final integration = tester.element(shell).read<IntegrationBloc>();
+    await waitUntil(
+      () =>
+          integration.state.hasRepositorySnapshot &&
+          integration.state.failure is RateLimited &&
+          !integration.state.isBusy,
+      'saved repositories while provider is unavailable',
+    );
+    await tap(profileTab);
+    expect(find.text('2 saved repositories'), findsOneWidget);
+    final initial = requests();
+    await tap(browse);
+    expect(tester.widget<ProfileRepositoryPage>(route).scope, oldScope);
+    expect(explorerText('2 saved repositories'), findsOneWidget);
+    await revealOnRoute(explorerText('2 of 2 loaded repositories'));
+    expect(explorerText('Back to recent repositories'), findsNothing);
+    await revealSearch();
+    await tester.tap(search);
+    await tester.enterText(search, 'LAB');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    final stars = find.widgetWithText(ChoiceChip, 'Most stars');
+    await tap(stars);
+    await revealOnRoute(explorerText(private.name));
+    final cards = find.descendant(
+      of: route,
+      matching: find.byType(RepositoryCard),
+    );
+    expect(
+      tester.widgetList<RepositoryCard>(cards).first.repository.id,
+      private.id,
+    );
+    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    await tap(find.widgetWithText(ChoiceChip, 'Public only'));
+    await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    await revealOnRoute(explorerText('1 of 2 loaded repositories'));
+    expect(explorerText('Filters: Public only'), findsOneWidget);
+    expect(explorerText(private.name), findsNothing);
+    final view = find.widgetWithText(TextButton, 'View activity');
+    await revealOnRoute(view);
+    await tap(view);
+    expect(activity, findsOneWidget);
+    expect(
+      find.text('Showing loaded activity for ${public.fullName}.'),
+      findsOneWidget,
+    );
+    await revealActivityText(tester, 'Saved handbook change');
+    expect(find.text('Saved handbook change').hitTestable(), findsOneWidget);
+    expect(loadedActivityTitles(), ['Saved handbook change']);
+    await tap(back);
+    expect(route, findsOneWidget);
+    await revealSearch();
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    await revealOnRoute(explorerText('Filters: Public only'));
+    expect(requests(), initial);
+    await tap(back);
+    expect(profile, findsOneWidget);
+    await tap(browse);
+    await revealSearch();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(explorerText('Filters: Public only'), findsNothing);
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    expect(requests(), initial);
+    await tap(back);
+
+    // An explicit Profile refresh may fetch. Browsing a verified empty page
+    // must not trigger an additional fetch or show a misleading empty search.
+    provider.dataFailure = null;
+    await tap(githubAction('Refresh'));
+    await waitUntil(
+      () =>
+          !integration.state.isBusy &&
+          integration.state.hasRepositorySnapshot &&
+          integration.state.repositories.isEmpty,
+      'explicitly loaded empty repository page',
+    );
+    await tap(browse);
+    expect(explorerText('No repositories in the loaded page'), findsOneWidget);
+    expect(search, findsNothing);
+    expect(requests(), [for (final value in initial) value + 1]);
+    await tap(back);
+
+    await tap(githubAction('Disconnect'));
+    await tap(find.widgetWithText(FilledButton, 'Disconnect'));
+    await waitUntil(
+      () => integration.state.phase == IntegrationPhase.disconnected,
+      'disconnect',
+    );
+    expect(browse, findsNothing);
+    provider
+      ..profile = sampleProfile(username: replacement)
+      ..dataFailure = const RateLimited();
+    await tap(githubAction('Connect GitHub'));
+    await waitUntil(
+      () =>
+          integration.state.connection?.account?.username == replacement &&
+          integration.state.failure is RateLimited &&
+          !integration.state.isBusy,
+      'replacement account without any repository snapshot',
+    );
+    final replaced = requests();
+    await tap(browse);
+    expect(explorerText('Repository list unavailable'), findsOneWidget);
+    expect(search, findsNothing);
+    expect(find.byType(RepositoryCard), findsNothing);
+    await tap(back);
+
+    const replacementRepo = Repository(
+      id: 'profile-replacement',
+      name: 'new-space',
+      fullName: '$replacement/new-space',
+      owner: replacement,
+      url: '',
+    );
+    provider
+      ..dataFailure = null
+      ..repositories = [replacementRepo];
+    await tap(githubAction('Refresh'));
+    await waitUntil(
+      () =>
+          !integration.state.isBusy &&
+          integration.state.repositories.contains(replacementRepo),
+      'replacement account’s own repository page',
+    );
+    await tap(browse);
+    expect(explorerText('1 loaded repository'), findsOneWidget);
+    await revealOnRoute(explorerText(replacementRepo.name));
+    expect(explorerText(public.name), findsNothing);
+    expect(explorerText(private.name), findsNothing);
+    await tap(back);
+
+    // Navigation restoration/replay is not allowed to substitute the new
+    // identity for an old route. Transient extra never includes repo data.
+    final router = GoRouter.of(tester.element(profile));
+    unawaited(
+      router.push<void>(AppRouter.profileRepositories, extra: oldScope),
+    );
+    await tester.pumpAndSettle();
+    expect(explorerText('Open repositories from Profile'), findsOneWidget);
+    expect(search, findsNothing);
+    expect(find.byType(RepositoryCard), findsNothing);
+    await tap(back);
+    expect(profile, findsOneWidget);
+    expect(requests(), [for (final count in replaced) count + 1]);
+    expect(tester.takeException(), isNull);
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  }
+}
