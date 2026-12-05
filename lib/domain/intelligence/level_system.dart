@@ -48,6 +48,23 @@ class LevelSystem {
         : _levelTitles.last;
   }
 
+  /// A bounded path of title milestones, derived from current tracked XP.
+  ///
+  /// These are not persisted unlocks. Work may leave the currently loaded
+  /// activity window, so a checkpoint can become upcoming again.
+  static List<LevelMilestone> milestonesForXp(int totalXp) {
+    final safeXp = totalXp < 0 ? 0 : totalXp;
+    return List.unmodifiable([
+      for (final level in const [2, 5, 7])
+        LevelMilestone(
+          level: level,
+          title: titleForLevel(level),
+          requiredXp: xpForLevel(level),
+          remainingXp: (xpForLevel(level) - safeXp).clamp(0, xpForLevel(level)),
+        ),
+    ]);
+  }
+
   /// Current level, progress inside it, and XP remaining.
   static LevelProgress compute(int totalXp, {int? maxLevel}) {
     final safeXp = totalXp < 0 ? 0 : totalXp;
@@ -137,4 +154,24 @@ class LevelProgress extends Equatable {
     progress,
     xpRemaining,
   ];
+}
+
+/// A checkpoint in the current XP path, not a permanent badge.
+class LevelMilestone extends Equatable {
+  final int level;
+  final String title;
+  final int requiredXp;
+  final int remainingXp;
+
+  const LevelMilestone({
+    required this.level,
+    required this.title,
+    required this.requiredXp,
+    required this.remainingXp,
+  });
+
+  bool get reached => remainingXp == 0;
+
+  @override
+  List<Object?> get props => [level, title, requiredXp, remainingXp];
 }

@@ -18,6 +18,7 @@ import '../utils/progress_share_text.dart';
 import '../widgets/progress_achievement_card.dart';
 import '../widgets/progress_consistency_card.dart';
 import '../widgets/progress_level_card.dart';
+import '../widgets/progress_milestones_card.dart';
 import '../widgets/progress_quest_card.dart';
 import '../widgets/progress_stat_row.dart';
 import '../widgets/progress_xp_breakdown_card.dart';
@@ -101,6 +102,7 @@ class ProgressPage extends StatelessWidget {
       ),
       AppSpacing.vSpaceMd,
       ProgressXpBreakdownCard(xp: intelligence.xp),
+      const ProgressMilestonesCard(),
       AppSpacing.vSpaceXl,
 
       _SectionHeader(

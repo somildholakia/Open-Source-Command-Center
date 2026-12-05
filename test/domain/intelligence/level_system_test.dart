@@ -100,6 +100,37 @@ void main() {
     });
   });
 
+  group('level milestones', () {
+    test('use level titles and cumulative thresholds', () {
+      final path = LevelSystem.milestonesForXp(-4);
+      expect(path.map((step) => step.level), [2, 5, 7]);
+      expect(path.map((step) => step.title), [
+        'RISING DEVELOPER',
+        'MAINTAINER',
+        'OPEN SOURCE LEGEND',
+      ]);
+      expect(path.map((step) => step.requiredXp), [100, 1000, 2100]);
+      expect(path.map((step) => step.remainingXp), [100, 1000, 2100]);
+    });
+
+    test('only current XP that meets a threshold reaches its checkpoint', () {
+      for (final level in [2, 5, 7]) {
+        final target = LevelSystem.xpForLevel(level);
+        LevelMilestone stepAt(int xp) =>
+            LevelSystem.milestonesForXp(xp)
+                .singleWhere((step) => step.level == level);
+        expect(stepAt(target - 1).remainingXp, 1);
+        expect(stepAt(target - 1).reached, isFalse);
+        expect(stepAt(target).reached, isTrue);
+        expect(stepAt(target + 1).remainingXp, 0);
+      }
+      expect(
+        LevelSystem.milestonesForXp(2100).every((step) => step.reached),
+        isTrue,
+      );
+    });
+  });
+
   group('LevelProgress', () {
     test('two progress values are equal when every field matches', () {
       expect(LevelSystem.compute(250), LevelSystem.compute(250));

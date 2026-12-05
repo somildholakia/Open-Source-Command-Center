@@ -25,6 +25,7 @@ import '../test/support/home_today_scenario.dart';
 import '../test/support/offline_account_scenario.dart';
 import '../test/support/password_reset_scenario.dart';
 import '../test/support/progress_consistency_scenario.dart';
+import '../test/support/progress_milestones_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
@@ -469,6 +470,12 @@ void main() {
     'Progress shows weekly consistency only for a complete observed calendar',
     (tester) async {
       await exerciseProgressConsistency(tester);
+    },
+  );
+  testWidgets(
+    'Progress shows the saved and refreshed XP milestone path offline',
+    (tester) async {
+      await exerciseProgressMilestones(tester);
     },
   );
 }

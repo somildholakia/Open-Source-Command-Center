@@ -33,6 +33,7 @@ tasks, notification inboxes, review requests, or CI checks.
 - Profile’s **Contribution summary** shows the available 12-month calendar counts and source for the active account. **Open contribution history** opens the in-app calendar without fetching, sharing, or changing the saved display period.
 - From Profile, **Share GitHub profile** previews and copies only the public GitHub link, even offline. It never sends a message or includes private account or progress data.
 - Profile’s **Achievements** shows the current account’s loaded unlock count and opens its earned badges offline. It never reports a fake zero when progress is unavailable.
+- **Level milestones** shows the next major XP checkpoint and the full path from Level 2 to Level 7 using the current account’s saved or loaded XP. The path is read-only and is not a permanent achievement record.
 - Progress’s **Weekly consistency** gives an offline percentage of active days across seven completed calendar days. It shows coverage instead of an invented score when any day is unreported and makes no judgment about contribution quality.
 - Local progression engine for XP, levels, streaks, achievements, and quests. On returning after a local midnight, quests and streaks update using the existing data even if GitHub cannot refresh. Earned XP is kept.
 - Responsive Flutter component and theme foundations.
