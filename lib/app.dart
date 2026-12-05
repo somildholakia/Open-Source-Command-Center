@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/navigation/app_router.dart';
+import 'core/preferences/achievement_notice_preference.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_preference.dart';
@@ -11,6 +14,7 @@ import 'domain/domain.dart';
 import 'features/integrations/presentation/bloc/integration_bloc.dart';
 import 'features/integrations/presentation/widgets/github_foreground_sync.dart';
 import 'features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'features/progress/presentation/widgets/in_app_achievement_notice.dart';
 import 'services/firebase/auth_service.dart';
 import 'services/firebase/firebase_service.dart';
 import 'services/github/github_provider.dart';
@@ -52,22 +56,191 @@ class App extends StatefulWidget {
   State<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> {
+class _AppState extends State<App> with WidgetsBindingObserver {
   late final GoRouter _router;
   final _authMessenger = GlobalKey<ScaffoldMessengerState>();
   String? _lastConnectedAccountId;
   bool _demoSessionActive = false;
+  final _achievementPreference = AchievementNoticePreference();
+  final _visibleAchievementNotice = ValueNotifier<EarnedAchievementNotice?>(
+    null,
+  );
+  Timer? _achievementNoticeTimer;
+  IntegrationState? _previousIntegration;
+  ({String sessionId, String accountId})? _achievementBaseline;
+  int _foregroundRevision = 0;
+
+  bool get _isForeground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   @override
   void initState() {
     super.initState();
     _router = AppRouter.createRouter();
     _loadTheme();
+    WidgetsBinding.instance.addObserver(this);
+    _achievementPreference.addListener(_onAchievementPreferenceChanged);
+    unawaited(_achievementPreference.load());
   }
 
   Future<void> _loadTheme() async {
     final mode = await ThemePreference.getThemeMode();
     ThemePreference.notifier.value = mode;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _achievementNoticeTimer?.cancel();
+    _achievementPreference.dispose();
+    _visibleAchievementNotice.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _foregroundRevision++;
+      _dismissAchievementNotice();
+    }
+  }
+
+  void _dismissAchievementNotice() {
+    _achievementNoticeTimer?.cancel();
+    _visibleAchievementNotice.value = null;
+  }
+
+  void _resetAchievementSession() {
+    _achievementBaseline = null;
+    _dismissAchievementNotice();
+  }
+
+  void _onAchievementPreferenceChanged() {
+    if (!_achievementPreference.allowsNotice) _dismissAchievementNotice();
+  }
+
+  ({String sessionId, String accountId})? _activeAchievementAccount(
+    BuildContext context,
+    IntegrationState state,
+  ) {
+    final auth = context.read<AuthBloc>().state;
+    final accountId = _accountIdOf(state);
+    if (auth is! AuthAuthenticated ||
+        auth.user.uid.isEmpty ||
+        auth.user.uid == 'local-demo' ||
+        !state.isConnected ||
+        state.isDisconnecting ||
+        state.needsDisconnectRetry ||
+        accountId == null) {
+      return null;
+    }
+    return (sessionId: auth.user.uid, accountId: accountId);
+  }
+
+  AchievementNoticeRecipient? _achievementRecipientFor(
+    BuildContext context,
+    IntegrationState current,
+  ) {
+    final previous = _previousIntegration;
+    _previousIntegration = current;
+    final active = _activeAchievementAccount(context, current);
+    if (active == null) {
+      _resetAchievementSession();
+      return null;
+    }
+    if (_achievementBaseline != active) _resetAchievementSession();
+    // The first acknowledged complete refresh in an active session sets a
+    // silent baseline. Restore, partial failure and UI-only state changes
+    // cannot masquerade as a later complete refresh.
+    if (previous == null ||
+        !previous.isBusy ||
+        _accountIdOf(previous) != active.accountId ||
+        current.isBusy ||
+        current.isStale ||
+        current.failure != null ||
+        current.connection?.lastSyncedAt == null ||
+        current.connection?.lastSyncedAt == previous.connection?.lastSyncedAt) {
+      return null;
+    }
+    final baselineEstablished = _achievementBaseline == active;
+    _achievementBaseline = active;
+    if (!baselineEstablished ||
+        !_isForeground ||
+        !_achievementPreference.allowsNotice) {
+      return null;
+    }
+    return (
+      sessionId: active.sessionId,
+      preferenceRevision: _achievementPreference.revision,
+      foregroundRevision: _foregroundRevision,
+    );
+  }
+
+  void _onAchievementIntelligence(
+    BuildContext context,
+    IntelligenceState progress,
+  ) {
+    if (progress.resetStatus == ProgressionResetStatus.clearing) {
+      _dismissAchievementNotice();
+      return;
+    }
+    final notice = progress.achievementNotice;
+    final active = _activeAchievementAccount(
+      context,
+      context.read<IntegrationBloc>().state,
+    );
+    if (notice == null ||
+        active == null ||
+        _achievementBaseline != active ||
+        notice.accountId != active.accountId ||
+        notice.recipient.sessionId != active.sessionId ||
+        notice.recipient.preferenceRevision !=
+            _achievementPreference.revision ||
+        notice.recipient.foregroundRevision != _foregroundRevision ||
+        !_achievementPreference.allowsNotice ||
+        !_isForeground) {
+      return;
+    }
+
+    _dismissAchievementNotice();
+    _visibleAchievementNotice.value = notice;
+    // Assistive navigation can dismiss the banner directly without a timer.
+    final shell = _authMessenger.currentContext;
+    if (shell == null ||
+        MediaQuery.maybeOf(shell)?.accessibleNavigation != true) {
+      _achievementNoticeTimer = Timer(
+        const Duration(seconds: 8),
+        _dismissAchievementNotice,
+      );
+    }
+  }
+
+  Widget _buildMaterialContent(BuildContext context, Widget? child) {
+    return AchievementNoticePreferenceScope(
+      preference: _achievementPreference,
+      child: _ThemeSyncWidget(
+        child: ValueListenableBuilder<EarnedAchievementNotice?>(
+          valueListenable: _visibleAchievementNotice,
+          child: child ?? const SizedBox.shrink(),
+          builder: (context, notice, content) => Stack(
+            fit: StackFit.expand,
+            children: [
+              content!,
+              if (notice != null)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: InAppAchievementNotice(
+                    titles: notice.titles,
+                    onDismiss: _dismissAchievementNotice,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -101,6 +274,7 @@ class _AppState extends State<App> {
         listener: (context, state) {
           final integration = context.read<IntegrationBloc>();
           if (state is AuthAuthenticated) {
+            _resetAchievementSession();
             if (state.user.uid == 'local-demo') {
               // The local preview must not load or mutate a real GitHub session.
               _demoSessionActive = true;
@@ -113,6 +287,7 @@ class _AppState extends State<App> {
               integration.add(const IntegrationStarted());
             }
           } else if (state is AuthSigningOut) {
+            _resetAchievementSession();
             _authMessenger.currentState?.hideCurrentSnackBar();
           } else if (state is AuthSignOutFailed) {
             final messenger = _authMessenger.currentState;
@@ -140,6 +315,7 @@ class _AppState extends State<App> {
               );
             }
           } else if (state is AuthUnauthenticated) {
+            _resetAchievementSession();
             if (_demoSessionActive || !FirebaseService.instance.isInitialized) {
               // A local preview or unavailable Firebase setup has no Firebase
               // session whose sign-out should erase a stored GitHub connection.
@@ -186,37 +362,52 @@ class _AppState extends State<App> {
               _lastConnectedAccountId = currentAccountId;
             }
 
-            intelligenceBloc.add(_intelligenceSourceOf(state));
+            intelligenceBloc.add(
+              _intelligenceSourceOf(
+                state,
+                noticeRecipient: _achievementRecipientFor(context, state),
+              ),
+            );
           },
-          child: GitHubForegroundSync(
-            onForegroundReturn: (context) {
-              final source = context.read<IntegrationBloc>().state;
-              final accountId = _accountIdOf(source);
-              if (accountId == null ||
-                  !source.isConnected ||
-                  source.isDisconnecting ||
-                  source.needsDisconnectRetry) {
-                return;
-              }
-              context.read<IntelligenceBloc>().add(
-                IntelligenceLocalDayRecheck(expectedAccountId: accountId),
-              );
-            },
-            child: ValueListenableBuilder<ThemeMode>(
-              valueListenable: ThemePreference.notifier,
-              builder: (context, themeMode, _) {
-                return MaterialApp.router(
-                  title: 'Open Source Command Center',
-                  debugShowCheckedModeBanner: false,
-                  theme: AppTheme.lightTheme,
-                  darkTheme: AppTheme.darkTheme,
-                  themeMode: themeMode,
-                  routerConfig: _router,
-                  scaffoldMessengerKey: _authMessenger,
-                  builder: (context, child) =>
-                      _ThemeSyncWidget(child: child ?? const SizedBox.shrink()),
+          child: BlocListener<IntelligenceBloc, IntelligenceState>(
+            listenWhen: (before, after) =>
+                (!identical(
+                      before.achievementNotice,
+                      after.achievementNotice,
+                    ) &&
+                    after.achievementNotice != null) ||
+                (before.resetStatus != after.resetStatus &&
+                    after.resetStatus == ProgressionResetStatus.clearing),
+            listener: _onAchievementIntelligence,
+            child: GitHubForegroundSync(
+              onForegroundReturn: (context) {
+                final source = context.read<IntegrationBloc>().state;
+                final accountId = _accountIdOf(source);
+                if (accountId == null ||
+                    !source.isConnected ||
+                    source.isDisconnecting ||
+                    source.needsDisconnectRetry) {
+                  return;
+                }
+                context.read<IntelligenceBloc>().add(
+                  IntelligenceLocalDayRecheck(expectedAccountId: accountId),
                 );
               },
+              child: ValueListenableBuilder<ThemeMode>(
+                valueListenable: ThemePreference.notifier,
+                builder: (context, themeMode, _) {
+                  return MaterialApp.router(
+                    title: 'Open Source Command Center',
+                    debugShowCheckedModeBanner: false,
+                    theme: AppTheme.lightTheme,
+                    darkTheme: AppTheme.darkTheme,
+                    themeMode: themeMode,
+                    routerConfig: _router,
+                    scaffoldMessengerKey: _authMessenger,
+                    builder: _buildMaterialContent,
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -252,7 +443,10 @@ String? _accountIdOf(IntegrationState state) {
   return '${account?.providerId ?? record.providerId}:$username';
 }
 
-IntelligenceSourceChanged _intelligenceSourceOf(IntegrationState state) {
+IntelligenceSourceChanged _intelligenceSourceOf(
+  IntegrationState state, {
+  AchievementNoticeRecipient? noticeRecipient,
+}) {
   return IntelligenceSourceChanged(
     accountId: _accountIdOf(state),
     activities: state.activities,
@@ -263,6 +457,7 @@ IntelligenceSourceChanged _intelligenceSourceOf(IntegrationState state) {
     busy: state.isBusy || state.phase == IntegrationPhase.unknown,
     failure: state.failure,
     lastSyncedAt: state.connection?.lastSyncedAt,
+    achievementNoticeRecipient: noticeRecipient,
   );
 }
 
@@ -272,6 +467,7 @@ bool _intelligenceSourceChanged(
 ) {
   return current.phase != previous.phase ||
       current.isBusy != previous.isBusy ||
+      current.isDisconnecting != previous.isDisconnecting ||
       current.failure != previous.failure ||
       current.connection?.lastSyncedAt != previous.connection?.lastSyncedAt ||
       _accountIdOf(current) != _accountIdOf(previous) ||

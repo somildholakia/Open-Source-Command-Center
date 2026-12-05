@@ -491,6 +491,19 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   This does not change the Android device clock or disable the existing
   network-recovery policy on other applicable foreground returns.
 
+### In-app achievement notices
+
+- [ ] Enable **Settings → Notifications → Achievement unlocked** and keep the
+  app open. After the first complete sync, a newly earned and recorded badge
+  on a later complete sync shows a dismissible notice. Startup, saved history,
+  incomplete sync, disabled notices, and progression reset should be silent.
+- [ ] Relaunch: the preference is still enabled, but the old notice does
+  not replay. Background the app before the new badge finishes saving:
+  there must be no notice after return. Verify across both sizes. This
+  local feature does not ask for Android notification permission, register
+  for push, request provider data by opening Settings, or deliver a notice
+  outside Command Center.
+
 ## Layout and accessibility
 
 The real-App widget suite runs Home, Activity, Contributions, Progress,

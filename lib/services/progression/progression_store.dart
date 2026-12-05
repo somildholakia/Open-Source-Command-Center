@@ -22,6 +22,11 @@ abstract class ProgressionStore {
   Future<void> clear(String accountId);
 }
 
+/// A store whose successful save acknowledges a persistent record, not just
+/// a change to the current in-memory session.
+abstract interface class PersistentProgressionStore
+    implements ProgressionStore {}
+
 /// Loads the SharedPreferences-backed store, falling back to in-memory storage
 /// when preferences are unavailable.
 ///
@@ -59,7 +64,7 @@ class InMemoryProgressionStore implements ProgressionStore {
 /// SECURITY: progression history is non-sensitive (achievement ids, quest
 /// period keys, unlock timestamps). Credentials never live here — tokens stay
 /// in [GitHubTokenStore] device-secure storage.
-class SharedPrefsProgressionStore implements ProgressionStore {
+class SharedPrefsProgressionStore implements PersistentProgressionStore {
   static const String _keyPrefix = 'progression_record_v1:';
 
   final SharedPreferences _prefs;
@@ -77,8 +82,10 @@ class SharedPrefsProgressionStore implements ProgressionStore {
 
   @override
   Future<void> save(String accountId, ProgressionRecord record) async {
+    if (!await _prefs.setString(_keyFor(accountId), record.encode())) {
+      throw StateError('Progression history save was not acknowledged.');
+    }
     _cache[accountId] = record;
-    await _prefs.setString(_keyFor(accountId), record.encode());
   }
 
   @override

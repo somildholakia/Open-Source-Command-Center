@@ -139,35 +139,40 @@ void main() {
       },
     );
 
-    testWidgets('Notifications and Privacy are marked as not yet functional', (
-      tester,
-    ) async {
-      final bloc = authenticatedBloc(
-        const UserModel(uid: 'u4', email: 'dev@example.com'),
-      );
+    testWidgets(
+      'Settings distinguishes local feedback from unavailable remote alerts',
+      (tester) async {
+        final bloc = authenticatedBloc(
+          const UserModel(uid: 'u4', email: 'dev@example.com'),
+        );
 
-      await tester.pumpWidget(_wrap(bloc));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(_wrap(bloc));
+        await tester.pumpAndSettle();
 
-      // Presentation-only sections clearly marked
-      expect(
-        find.text('Notification delivery arrives with GitHub sync in Phase 2.'),
-        findsOneWidget,
-      );
-      expect(find.text('Secure authorization'), findsOneWidget);
-      expect(find.text('Disconnect integrations'), findsOneWidget);
-      expect(find.textContaining('device-secure storage'), findsOneWidget);
-      expect(find.textContaining('local snapshots'), findsOneWidget);
+        expect(
+          find.text('GitHub alerts and push notifications aren’t available.'),
+          findsOneWidget,
+        );
+        expect(find.text('Secure authorization'), findsOneWidget);
+        expect(find.text('Disconnect integrations'), findsOneWidget);
+        expect(find.textContaining('device-secure storage'), findsOneWidget);
+        expect(find.textContaining('local snapshots'), findsOneWidget);
 
-      // Their switches are disabled (onChanged: null)
-      final switches = find.byType(Switch);
-      expect(switches, findsWidgets);
-      for (final widget in tester.widgetList<Switch>(switches)) {
-        expect(widget.onChanged, isNull);
-      }
+        expect(
+          find.text('Show new badges while this app is open.'),
+          findsOneWidget,
+        );
+        // Without the app's preference service in this component fixture, the
+        // switch is safely disabled. The actual App suite exercises opt-in.
+        final switches = find.byType(Switch);
+        expect(switches, findsWidgets);
+        for (final widget in tester.widgetList<Switch>(switches)) {
+          expect(widget.onChanged, isNull);
+        }
 
-      bloc.close();
-    });
+        bloc.close();
+      },
+    );
 
     testWidgets('renders sign-in prompt state when unauthenticated', (
       tester,

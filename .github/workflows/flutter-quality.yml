@@ -70,6 +70,7 @@ on:
       - improve/civil-weekly-quest-identity
       - improve/weekly-quest-evidence
       - improve/profile-repository-explorer
+      - improve/foreground-achievement-notices
   pull_request:
     branches:
       - main
@@ -144,6 +145,7 @@ on:
       - improve/contribution-peak-day
       - improve/civil-weekly-quest-identity
       - improve/weekly-quest-evidence
+      - improve/profile-repository-explorer
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
