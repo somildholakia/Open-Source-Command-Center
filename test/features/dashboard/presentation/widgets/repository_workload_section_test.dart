@@ -106,4 +106,51 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('all-unreported coverage remains readable at 320 dp and 200%', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final bloc = _WorkloadBloc([repo('unknown', null)]);
+    addTearDown(bloc.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: BlocProvider<IntegrationBloc>.value(
+              value: bloc,
+              child: const RepositoryWorkloadSection(),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text(
+        'No open-work counts are available for the loaded repositories.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('repository-workload-total')),
+      findsNothing,
+    );
+    final details = find.widgetWithText(ExpansionTile, 'View count coverage');
+    await tester.ensureVisible(details);
+    expect(tester.getSize(details).height, greaterThanOrEqualTo(48));
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    final missing = find.widgetWithText(ChoiceChip, 'Count unavailable (1)');
+    expect(tester.widget<ChoiceChip>(missing).selected, isTrue);
+    expect(tester.getSize(missing).height, greaterThanOrEqualTo(48));
+    expect(find.text('sample/unknown'), findsOneWidget);
+    expect(find.text('Not reported'), findsOneWidget);
+    expect(find.text('0 open'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

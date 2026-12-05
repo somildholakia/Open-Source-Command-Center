@@ -63,6 +63,7 @@ on:
       - improve/observed-home-streak
       - improve/weekly-contribution-consistency
       - improve/progress-level-milestones
+      - improve/workload-count-coverage
   pull_request:
     branches:
       - main
@@ -130,6 +131,7 @@ on:
       - improve/profile-contribution-summary
       - improve/observed-home-streak
       - improve/weekly-contribution-consistency
+      - improve/progress-level-milestones
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

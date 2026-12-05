@@ -4,31 +4,45 @@ import '../../../domain/entities/repository.dart';
 /// repository page, not an assigned-task, notification, or CI inbox.
 class RepositoryWorkload {
   RepositoryWorkload(Iterable<Repository> repositories) {
-    final reported = <Repository>[];
-    var loaded = 0;
+    final open = <Repository>[];
+    final zero = <Repository>[];
+    final missing = <Repository>[];
+    var sum = 0;
     for (final repository in repositories) {
-      loaded++;
       final count = repository.openIssues;
-      if (count != null && count >= 0) reported.add(repository);
+      if (count == null || count < 0) {
+        missing.add(repository);
+      } else if (count == 0) {
+        zero.add(repository);
+      } else {
+        open.add(repository);
+        sum += count;
+      }
     }
-    loadedCount = loaded;
-    reportedCount = reported.length;
-    total = reported.fold(0, (sum, repo) => sum + repo.openIssues!);
+    reportedCount = open.length + zero.length;
+    loadedCount = reportedCount + missing.length;
+    total = sum;
 
-    final open = reported.where((repo) => repo.openIssues! > 0).toList();
     open.sort((a, b) {
       final count = b.openIssues!.compareTo(a.openIssues!);
-      if (count != 0) return count;
-      final name = a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
-      return name != 0 ? name : a.id.compareTo(b.id);
+      return count != 0 ? count : _byName(a, b);
     });
     active = List.unmodifiable(open);
+    reportedZero = List.unmodifiable(zero..sort(_byName));
+    unreported = List.unmodifiable(missing..sort(_byName));
   }
 
   late final int loadedCount;
   late final int reportedCount;
   late final int total;
   late final List<Repository> active;
+  late final List<Repository> reportedZero;
+  late final List<Repository> unreported;
+
+  static int _byName(Repository a, Repository b) {
+    final name = a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase());
+    return name != 0 ? name : a.id.compareTo(b.id);
+  }
 
   static final _owner = RegExp(r'^[A-Za-z0-9_-]+$');
   static final _name = RegExp(r'^[A-Za-z0-9_.-]+$');

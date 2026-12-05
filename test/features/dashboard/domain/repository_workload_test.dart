@@ -31,6 +31,11 @@ void main() {
     expect(workload.reportedCount, 4);
     expect(workload.total, 15);
     expect(workload.active.map((repo) => repo.name), ['core', 'alpha', 'Zulu']);
+    expect(workload.reportedZero.map((repo) => repo.name), ['zero']);
+    expect(workload.unreported.map((repo) => repo.name), [
+      'invalid',
+      'unknown',
+    ]);
   });
 
   test('missing counts are not treated as reported zeroes', () {

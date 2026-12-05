@@ -8,6 +8,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../domain/repository_workload.dart';
+import 'repository_workload_coverage.dart';
 
 /// Snapshot-only open-work summary for the repositories already loaded by
 /// the dashboard. No new scopes or background requests are needed.
@@ -47,7 +48,9 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
       listenWhen: (previous, current) =>
           previous.connection?.account?.username !=
               current.connection?.account?.username ||
-          !current.isConnected && previous.isConnected,
+          previous.connection?.providerId != current.connection?.providerId ||
+          (!current.isConnected || current.isDisconnecting) &&
+              (previous.isConnected && !previous.isDisconnecting),
       listener: (_, _) => setState(() => _limit = _batchSize),
       child: BlocBuilder<IntegrationBloc, IntegrationState>(
         buildWhen: (previous, current) =>
@@ -55,12 +58,17 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
             previous.connection?.account != current.connection?.account ||
             previous.repositories != current.repositories ||
             previous.isBusy != current.isBusy ||
+            previous.isDisconnecting != current.isDisconnecting ||
+            previous.needsDisconnectRetry != current.needsDisconnectRetry ||
             previous.isRepositorySaved != current.isRepositorySaved,
         builder: (context, state) {
-          if (!state.isConnected || state.connection?.providerId != 'github') {
+          final account = state.connection?.account;
+          if (!state.isConnected ||
+              state.isDisconnecting ||
+              state.needsDisconnectRetry ||
+              state.connection?.providerId != 'github') {
             return const SizedBox.shrink();
           }
-          final account = state.connection?.account;
           final workload = RepositoryWorkload(state.repositories);
           final theme = Theme.of(context);
           final show = workload.active.take(_limit);
@@ -183,6 +191,13 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                         child: const Text('Show more repositories'),
                       ),
                   ],
+                  if (account != null &&
+                      account.username.isNotEmpty &&
+                      workload.loadedCount > 0)
+                    RepositoryWorkloadCoverage(
+                      key: ValueKey((account.providerId, account.username)),
+                      workload: workload,
+                    ),
                   AppSpacing.vSpaceSm,
                   Text(
                     'Assigned work, GitHub notifications, review requests and CI checks are not synced.',
