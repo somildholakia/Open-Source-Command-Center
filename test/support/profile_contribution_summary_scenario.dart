@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/contributions/presentation/pages/contributions_page.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
@@ -114,10 +116,14 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
       ),
     );
     await until(() => nav('/profile').evaluate().isNotEmpty, 'Home');
+    final integration = tester.element(nav('/profile')).read<IntegrationBloc>();
     await tap(nav('/profile'));
     await until(
-      () => inCard('Saved contribution calendar').evaluate().isNotEmpty,
-      'saved source',
+      () =>
+          !integration.state.isBusy &&
+          integration.state.failure is RateLimited &&
+          inCard('Saved contribution calendar').evaluate().isNotEmpty,
+      'saved source after its offline refresh settled',
     );
     final date = MaterialLocalizations.of(tester.element(card))
         .formatCompactDate;
@@ -186,6 +192,15 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     expect(card, findsNothing);
     provider.disconnectFailure = null;
     await tap(find.text('Retry disconnect'));
+    final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
+    // Android preference removal runs on the platform asynchronously, even
+    // after disconnect() was called and Flutter's visible frames settled.
+    await until(
+      () =>
+          integration.state.phase == IntegrationPhase.disconnected &&
+          connect.evaluate().isNotEmpty,
+      'acknowledged disconnect and restored Connect GitHub action',
+    );
     expect(card, findsNothing);
     expect(provider.disconnectCalls, 2);
 
@@ -194,7 +209,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     provider
       ..profile = profile('fixture-profile-next')
       ..dataFailure = const RateLimited();
-    await tap(find.widgetWithText(FilledButton, 'Connect GitHub'));
+    await tap(connect);
     await until(
       () =>
           inCard('Contribution calendar has not loaded.').evaluate().isNotEmpty,

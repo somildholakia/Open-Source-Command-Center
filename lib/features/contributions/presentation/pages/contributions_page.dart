@@ -19,6 +19,7 @@ import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_authorization_prompt_card.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
+import '../widgets/contribution_day_inspector.dart';
 import '../widgets/contribution_trend_card.dart';
 import '../widgets/contributions_calendar.dart';
 import '../widgets/contributions_header.dart';
@@ -49,6 +50,9 @@ class _ContributionsPageState extends State<ContributionsPage> {
   bool _periodChosenHere = false;
   int _historyPage = 0;
   final _peakCell = GlobalKey(debugLabel: 'contribution-peak-cell');
+  final _inspectedCell = GlobalKey(debugLabel: 'contribution-inspected-cell');
+  DateTime? _inspectedDay;
+  bool _pickerOpen = false;
   (String?, String?)? _calendarOwner;
   ContributionSummary? _calendarSummary;
   final _periods = <ContributionPeriod, _PeriodCalendar>{};
@@ -78,9 +82,10 @@ class _ContributionsPageState extends State<ContributionsPage> {
       _visibleFailure(previous) != _visibleFailure(current);
 
   void _updateCalendarSource(IntegrationState state) {
-    final owner = state.isConnected ? _owner(state) : null;
+    final owner = _mayInspectCalendar(state) ? _owner(state) : null;
     final summary = owner == null ? null : state.contributions;
     if (_calendarOwner != owner) {
+      _inspectedDay = null;
       _historyPage = 0;
     }
     if (_calendarOwner != owner || !identical(_calendarSummary, summary)) {
@@ -125,6 +130,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       if (!mounted || _periodChosenHere || restored == _period) return;
       setState(() {
         _period = restored;
+        _inspectedDay = null;
         _historyPage = 0;
       });
     } catch (_) {
@@ -146,6 +152,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
     _periodChosenHere = true;
     setState(() {
       _period = period;
+      _inspectedDay = null;
       _historyPage = 0;
     });
     unawaited(_savePeriod(period));
@@ -237,7 +244,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 
-  bool _mayShowPeak(IntegrationState state) {
+  bool _mayInspectCalendar(IntegrationState state) {
     final account = state.connection?.account;
     return state.isConnected &&
         !state.isDisconnecting &&
@@ -246,28 +253,70 @@ class _ContributionsPageState extends State<ContributionsPage> {
         account.username.isNotEmpty;
   }
 
-  void _revealPeakDay({
+  bool _calendarStillCurrent(
+    ContributionSummary summary,
+    ContributionPeriod period,
+    (String?, String?) owner,
+  ) {
+    if (!mounted) return false;
+    final state = context.read<IntegrationBloc>().state;
+    return _mayInspectCalendar(state) &&
+        _owner(state) == owner &&
+        identical(state.contributions, summary) &&
+        _period == period;
+  }
+
+  Future<void> _chooseInspectionDay({
     required ContributionSummary summary,
     required ContributionPeriod period,
     required _PeriodCalendar calendar,
     required (String?, String?) owner,
-  }) {
-    if (!mounted) return;
-    bool stillCurrent() {
-      final state = context.read<IntegrationBloc>().state;
-      return _mayShowPeak(state) &&
-          _owner(state) == owner &&
-          identical(state.contributions, summary) &&
-          _period == period;
+  }) async {
+    if (_pickerOpen || !_calendarStillCurrent(summary, period, owner)) return;
+    final window = calendar.window;
+    final selected = _inspectedDay;
+    _pickerOpen = true;
+    try {
+      final date = await showDatePicker(
+        context: context,
+        helpText: 'Choose a contribution date',
+        firstDate: window.start,
+        lastDate: window.end,
+        initialDate: selected != null && calendar.pageForDay(selected) != null
+            ? selected
+            : window.end,
+      );
+      // The dialog contains dates but no provider counts. Never apply a
+      // result opened against another account, snapshot, or period.
+      if (date == null || !_calendarStillCurrent(summary, period, owner)) {
+        return;
+      }
+      if (_periodCalendar(summary).pageForDay(date) == null) return;
+      setState(() => _inspectedDay = date);
+    } finally {
+      _pickerOpen = false;
     }
+  }
 
-    if (!stillCurrent() || calendar.peak.date == null) return;
-    final page = calendar.pageForDay(calendar.peak.date!);
+  void _revealHeatmapDay({
+    required ContributionSummary summary,
+    required ContributionPeriod period,
+    required _PeriodCalendar calendar,
+    required (String?, String?) owner,
+    required DateTime day,
+    required GlobalKey cell,
+  }) {
+    if (!_calendarStillCurrent(summary, period, owner)) return;
+    final page = calendar.pageForDay(day);
     if (page == null) return;
     setState(() => _historyPage = page);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !stillCurrent() || _historyPage != page) return;
-      final cellContext = _peakCell.currentContext;
+      if (!_calendarStillCurrent(summary, period, owner) ||
+          _historyPage != page ||
+          (cell == _inspectedCell && _inspectedDay != day)) {
+        return;
+      }
+      final cellContext = cell.currentContext;
       if (cellContext == null) return;
       // Scroll without motion and only to the cell in the just-rendered page.
       unawaited(Scrollable.ensureVisible(cellContext, alignment: 0.35));
@@ -356,8 +405,14 @@ class _ContributionsPageState extends State<ContributionsPage> {
     final weeks = calendar.weeks(page);
     final date = MaterialLocalizations.of(context).formatCompactDate;
     final period = _period;
-    final canShowPeak = _mayShowPeak(state);
-    final peakDate = canShowPeak ? calendar.peak.date : null;
+    final canInspect = _mayInspectCalendar(state);
+    final owner = _owner(state);
+    final peakDate = canInspect ? calendar.peak.date : null;
+    final chosen = _inspectedDay;
+    final inspectedDate =
+        canInspect && chosen != null && calendar.pageForDay(chosen) != null
+        ? chosen
+        : null;
 
     Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
       isSample: false,
@@ -385,6 +440,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
       periodLabel: period.label.toUpperCase(),
       peakDay: peakDate,
       peakCellKey: peakDate == null ? null : _peakCell,
+      inspectedDay: inspectedDate,
+      inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
     );
 
     return [
@@ -396,18 +453,51 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ),
       ),
       AppSpacing.vSpaceMd,
-      if (canShowPeak) ...[
+      if (canInspect) ...[
         ContributionPeakDayCard(
           peak: calendar.peak,
           isSaved: state.isContributionSaved,
           onShowInHeatmap: peakDate == null
               ? null
-              : () => _revealPeakDay(
+              : () => _revealHeatmapDay(
                   summary: summary,
                   period: period,
                   calendar: calendar,
-                  owner: _owner(state),
+                  owner: owner,
+                  day: peakDate,
+                  cell: _peakCell,
                 ),
+        ),
+        AppSpacing.vSpaceMd,
+      ],
+      if (canInspect) ...[
+        ContributionDayInspector(
+          date: inspectedDate,
+          count: inspectedDate == null
+              ? null
+              : calendar.filtered.dailyCounts[contributionDateKey(
+                  inspectedDate,
+                )],
+          isSaved: state.isContributionSaved,
+          onPick: () => _chooseInspectionDay(
+            summary: summary,
+            period: period,
+            calendar: calendar,
+            owner: owner,
+          ),
+          onReveal: inspectedDate == null
+              ? null
+              : () => _revealHeatmapDay(
+                  summary: summary,
+                  period: period,
+                  calendar: calendar,
+                  owner: owner,
+                  day: inspectedDate,
+                  cell: _inspectedCell,
+                ),
+          onClear: inspectedDate == null
+              ? null
+              : () => setState(() => _inspectedDay = null),
         ),
         AppSpacing.vSpaceMd,
       ],
@@ -417,7 +507,12 @@ class _ContributionsPageState extends State<ContributionsPage> {
           message: 'No calendar observations for this period.',
         ),
         AppSpacing.vSpaceMd,
-        ContributionsCalendar(weeks: weeks, isSaved: state.isContributionSaved),
+        ContributionsCalendar(
+          weeks: weeks,
+          isSaved: state.isContributionSaved,
+          inspectedDay: inspectedDate,
+          inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
+        ),
       ] else if (!isYear)
         overview()
       else

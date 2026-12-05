@@ -139,6 +139,8 @@ class ContributionsCalendar extends StatelessWidget {
 
   final DateTime? peakDay;
   final Key? peakCellKey;
+  final DateTime? inspectedDay;
+  final Key? inspectedCellKey;
 
   const ContributionsCalendar({
     super.key,
@@ -146,6 +148,8 @@ class ContributionsCalendar extends StatelessWidget {
     this.isSaved = false,
     this.peakDay,
     this.peakCellKey,
+    this.inspectedDay,
+    this.inspectedCellKey,
   });
 
   /// Sample intensity levels for the preview grid (0-4).
@@ -302,18 +306,31 @@ class ContributionsCalendar extends StatelessWidget {
   }
 
   Widget _buildDayCell(_Cell cell, List<Color> colors) => Semantics(
-    key: cell.isPeak ? peakCellKey : null,
+    key: cell.isInspected && !cell.isPeak
+        ? inspectedCellKey
+        : cell.isPeak
+        ? peakCellKey
+        : null,
     container: true,
     excludeSemantics: true,
-    label: cell.isPeak ? 'Peak reported day. ${cell.tooltip}' : cell.tooltip,
+    label: [
+      if (cell.isInspected) 'Inspected day.',
+      if (cell.isPeak) 'Peak reported day.',
+      cell.tooltip,
+    ].join(' '),
     child: Tooltip(
+      key: cell.isInspected && cell.isPeak ? inspectedCellKey : null,
       message: cell.tooltip,
       excludeFromSemantics: true,
       child: _HeatmapSwatch(
         band: cell.band,
         background: colors[cell.band.index],
         symbol: cell.symbol,
-        isPeak: cell.isPeak,
+        outlineWidth: cell.isInspected
+            ? 3
+            : cell.isPeak
+            ? 2
+            : 1,
       ),
     ),
   );
@@ -471,6 +488,10 @@ class ContributionsCalendar extends StatelessWidget {
                     '-${day.date.day.toString().padLeft(2, '0')}';
                 final count = day.count;
                 return _Cell(
+                  isInspected:
+                      day.date == inspectedDay &&
+                      (day.status == ContributionDayStatus.observed ||
+                          day.status == ContributionDayStatus.missing),
                   isPeak:
                       day.status == ContributionDayStatus.observed &&
                       day.count > 0 &&
@@ -509,12 +530,14 @@ class _Cell {
   final String tooltip;
   final String symbol;
   final bool isPeak;
+  final bool isInspected;
 
   const _Cell({
     required this.band,
     required this.tooltip,
     this.symbol = '',
     this.isPeak = false,
+    this.isInspected = false,
   });
 }
 
@@ -530,13 +553,13 @@ class _HeatmapSwatch extends StatelessWidget {
     required this.band,
     required this.background,
     this.symbol = '',
-    this.isPeak = false,
+    this.outlineWidth = 1,
   });
 
   final _ContributionBand band;
   final Color background;
   final String symbol;
-  final bool isPeak;
+  final double outlineWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -546,8 +569,8 @@ class _HeatmapSwatch extends StatelessWidget {
         color: background,
         borderRadius: AppSpacing.borderRadiusXs,
         border: Border.all(
-          color: isPeak ? ink : ink.withValues(alpha: 0.3),
-          width: isPeak ? 2 : 1,
+          color: outlineWidth > 1 ? ink : ink.withValues(alpha: 0.3),
+          width: outlineWidth,
         ),
       ),
       child: SizedBox(

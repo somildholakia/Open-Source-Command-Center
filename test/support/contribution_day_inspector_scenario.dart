@@ -1,0 +1,254 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/app.dart';
+import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_calendar.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
+import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
+import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
+import 'package:opensource_command_center/services/connection/connection_store.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fake_developer_provider.dart';
+
+class _InspectorAuth extends AuthService {
+  @override
+  UserModel get currentUser => const UserModel(
+    uid: 'calendar-inspector-fixture',
+    displayName: 'Fixture',
+  );
+}
+
+/// Operates the real Contributions route and date picker. Account, provider
+/// and offline calendar values are synthetic, not live GitHub data.
+Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
+  final prefs = await SharedPreferences.getInstance();
+  const periodKey = 'contribution_display_period_v1';
+  const username = 'fixture-calendar-inspector';
+  final fetched = DateTime(2026, 3, 18, 12);
+  final peak = DateTime(2026, 2, 10);
+  final zero = DateTime(2026, 2, 11);
+  final missing = DateTime(2026, 2, 12);
+  final currentZero = DateTime(2026, 3, 17);
+  await prefs.setString(periodKey, 'lastYear');
+  await SharedPrefsConnectionStore(prefs).save(
+    ProviderConnectionRecord.connected(
+      providerId: 'github',
+      account: const ConnectedAccount(
+        providerId: 'github',
+        username: username,
+        avatarUrl: '',
+        profileUrl: '',
+      ),
+    ),
+  );
+  await LocalSnapshotStore(prefs).write(
+    accountId: 'github:$username',
+    namespace: 'contributions',
+    payload: ProviderSnapshotCodec.encodeContributions(
+      ContributionSummary(
+        fetchedAt: fetched,
+        dailyCounts: const {
+          '2026-02-10': 8,
+          '2026-02-11': 0,
+          '2026-03-17': 0,
+          '2026-03-18': 2,
+          '2026-03-19': 50, // beyond the snapshot boundary
+        },
+      ),
+    ),
+    schemaVersion: 1,
+  );
+  final provider = FakeDeveloperProvider(
+    connected: true,
+    profile: sampleProfile(username: username),
+    dataFailure: const RateLimited(),
+  );
+  final shell = find.byType(MainShell);
+  final inspector = find.byKey(const ValueKey('contribution-day-inspector'));
+  final heatmap = find.byType(ContributionsCalendar);
+  final picker = find.byType(DatePickerDialog);
+  Finder inInspector(String text) =>
+      find.descendant(of: inspector, matching: find.text(text));
+  Finder inPicker(Finder target) =>
+      find.descendant(of: picker, matching: target);
+  Finder marked(String label) => find.byWidgetPredicate(
+    (widget) => widget is Semantics && widget.properties.label == label,
+  );
+  List<int> requests() => [
+    provider.fetchProfileCalls,
+    provider.fetchRepositoriesCalls,
+    provider.fetchActivityCalls,
+    provider.fetchContributionsCalls,
+  ];
+  bool hasGridDate(DateTime value) => tester
+      .widget<ContributionsCalendar>(heatmap)
+      .weeks!
+      .expand((week) => week)
+      .any((day) => day.date == value);
+
+  Future<void> waitUntil(bool Function() ready, String stage) async {
+    for (var i = 0; i < 65; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      if (ready()) return;
+    }
+    fail('Contribution inspector fixture did not reach $stage');
+  }
+
+  Future<void> tap(Finder finder) async {
+    expect(finder, findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(finder), alignment: .32);
+    await tester.pumpAndSettle();
+    expect(finder.hitTestable(), findsOneWidget);
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openPicker({bool first = false}) async {
+    final trigger = find.descendant(
+      of: inspector,
+      matching: find.widgetWithText(
+        TextButton,
+        first ? 'Choose date' : 'Change date',
+      ),
+    );
+    await Scrollable.ensureVisible(tester.element(trigger), alignment: .35);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(trigger).height, greaterThanOrEqualTo(48));
+    await tap(trigger);
+    expect(picker, findsOneWidget);
+  }
+
+  Future<void> selectDay(DateTime day, {bool previousMonth = false}) async {
+    final l10n = MaterialLocalizations.of(tester.element(picker));
+    if (previousMonth) {
+      await tap(inPicker(find.byTooltip(l10n.previousMonthTooltip)));
+    }
+    await tap(inPicker(find.text(l10n.formatDecimal(day.day))));
+    await tap(inPicker(find.widgetWithText(TextButton, l10n.okButtonLabel)));
+  }
+
+  void expectDate(DateTime day, String value) {
+    final l10n = MaterialLocalizations.of(tester.element(inspector));
+    expect(inInspector(l10n.formatFullDate(day)), findsOneWidget);
+    expect(inInspector(value), findsOneWidget);
+  }
+
+  try {
+    await tester.pumpWidget(
+      App(
+        authService: _InspectorAuth(),
+        developerProvider: provider,
+        progressionClock: () => fetched,
+      ),
+    );
+    await waitUntil(() => shell.evaluate().isNotEmpty, 'Home');
+    final integration = tester.element(shell).read<IntegrationBloc>();
+    await waitUntil(
+      () => integration.state.isContributionSaved && !integration.state.isBusy,
+      'saved calendar',
+    );
+    await tap(find.byKey(const ValueKey('navigation-/contributions')));
+    expect(hasGridDate(peak), isFalse);
+    final before = requests();
+    await openPicker(first: true);
+    final lastYear = tester.widget<DatePickerDialog>(picker);
+    expect(lastYear.firstDate, DateTime(2025, 3, 18));
+    expect(lastYear.lastDate, DateTime(2026, 3, 18));
+    await selectDay(peak, previousMonth: true);
+    expectDate(peak, '8 contributions reported.');
+    expect(inInspector('Based on saved calendar'), findsOneWidget);
+    final show = inInspector('Show date in heatmap');
+    final beforeJump = tester.widget<ContributionsCalendar>(heatmap).weeks;
+    await tap(show);
+    expect(
+      tester.widget<ContributionsCalendar>(heatmap).weeks,
+      isNot(beforeJump),
+    );
+    expect(hasGridDate(peak), isTrue);
+    final both = marked(
+      'Inspected day. Peak reported day. 8 contributions on 2026-02-10',
+    );
+    expect(both, findsOneWidget);
+    final viewport = find.ancestor(
+      of: both,
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(viewport, findsOneWidget);
+    expect(tester.getRect(viewport).contains(tester.getCenter(both)), isTrue);
+
+    await openPicker();
+    expect(tester.widget<DatePickerDialog>(picker).initialDate, peak);
+    await selectDay(zero);
+    expectDate(zero, '0 contributions reported.');
+    expect(
+      marked('Inspected day. No contributions on 2026-02-11'),
+      findsOneWidget,
+    );
+    await openPicker();
+    await selectDay(missing);
+    expectDate(missing, 'No contribution data reported for this date.');
+    expect(
+      marked('Inspected day. No contribution data for 2026-02-12'),
+      findsOneWidget,
+    );
+    await openPicker();
+    final l10n = MaterialLocalizations.of(tester.element(picker));
+    await tap(
+      inPicker(find.widgetWithText(TextButton, l10n.cancelButtonLabel)),
+    );
+    expectDate(missing, 'No contribution data reported for this date.');
+    expect(requests(), before);
+    await prefs.reload();
+    expect(prefs.getString(periodKey), 'lastYear');
+
+    await tap(find.widgetWithText(ChoiceChip, 'This Week'));
+    expect(inInspector('Choose date'), findsOneWidget);
+    expect(both, findsNothing);
+    await openPicker(first: true);
+    expect(
+      tester.widget<DatePickerDialog>(picker).firstDate,
+      DateTime(2026, 3, 16),
+    );
+    await selectDay(currentZero);
+    expectDate(currentZero, '0 contributions reported.');
+    expect(requests(), before);
+
+    provider
+      ..dataFailure = null
+      ..contributions = ContributionSummary(
+        fetchedAt: fetched,
+        dailyCounts: const {'2026-03-17': 3, '2026-03-18': 2},
+      );
+    await tap(find.text('Retry'));
+    await waitUntil(
+      () => !integration.state.isBusy && !integration.state.isContributionSaved,
+      'same-account refresh',
+    );
+    expectDate(currentZero, '3 contributions reported.');
+    expect(inInspector('Based on loaded calendar'), findsOneWidget);
+    expect(requests(), [for (final n in before) n + 1]);
+
+    // Simulate account cleanup while the date-only dialog is visible. It
+    // must not apply the old result to any route or show old calendar counts.
+    await openPicker();
+    integration.add(const IntegrationDisconnectRequested());
+    await waitUntil(
+      () => integration.state.phase == IntegrationPhase.disconnected,
+      'disconnect during chooser',
+    );
+    expect(inspector, findsNothing);
+    await selectDay(currentZero);
+    expect(inspector, findsNothing);
+    expect(find.text('3 contributions reported.'), findsNothing);
+    expect(requests(), [for (final n in before) n + 1]);
+    expect(tester.takeException(), isNull);
+  } finally {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  }
+}

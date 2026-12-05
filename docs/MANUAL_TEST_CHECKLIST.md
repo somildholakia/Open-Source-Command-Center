@@ -504,6 +504,21 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   for push, request provider data by opening Settings, or deliver a notice
   outside Command Center.
 
+### Inspecting a contribution date
+
+- [ ] In **Contributions**, select a calendar period and choose **Inspect a
+  date → Choose date**. Select an older positive day outside the visible
+  weeks; the count is shown inline, and **Show date in heatmap** jumps to
+  that week. A date may be both the inspected and peak day. Pick a reported
+  zero and an unreported date and confirm they have distinct text and
+  heatmap labels. The picker is bounded to the current period, works from
+  saved data offline, and has no effect on provider requests or preferences.
+- [ ] Cancel or change periods and confirm the old selection does not leak
+  into the new window. Same-account refresh can update the inspected count;
+  disconnect hides the result and rejects an older open date dialog.
+  Installed synthetic fixtures verify the real route and calendar control
+  at both Android profiles; physical-device/TalkBack checks remain manual.
+
 ## Layout and accessibility
 
 The real-App widget suite runs Home, Activity, Contributions, Progress,
