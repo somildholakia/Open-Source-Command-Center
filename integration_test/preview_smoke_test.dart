@@ -19,6 +19,7 @@ import '../test/support/contribution_comparison_scenario.dart';
 import '../test/support/contribution_day_inspector_scenario.dart';
 import '../test/support/contribution_peak_day_scenario.dart';
 import '../test/support/daily_counts_account_scope_scenario.dart';
+import '../test/support/disconnect_confirmation_scope_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
@@ -545,6 +546,12 @@ void main() {
     'Contributions daily counts redacts a detached account without leaving the route',
     (tester) async {
       await exerciseDailyCountsAccountScope(tester);
+    },
+  );
+  testWidgets(
+    'Profile rejects an outdated disconnect and preserves the replacement account',
+    (tester) async {
+      await exerciseDisconnectConfirmationScope(tester);
     },
   );
 }

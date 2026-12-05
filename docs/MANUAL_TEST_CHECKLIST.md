@@ -418,6 +418,13 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   available. The installed synthetic check retries from Activity and verifies
   that snapshots stay intact after the failed attempt and are cleared only
   after a successful retry.
+- [ ] Open Profile’s **Disconnect GitHub?** dialog and review the named
+  account. Cancel leaves access alone. If the connection changes while
+  the dialog is open, it offers only **Close**; even an old queued action
+  cannot detach the replacement. Restoring the same saved connection also
+  requires a fresh confirmation. A fresh confirmation still disconnects
+  the named account, and checking for updates alone does not invalidate it.
+  The installed offline scenario uses synthetic connections only.
 - [ ] Reconnect with another account and confirm the previous account's data does not appear.
 
 - [ ] In **Contributions**, retry a failed refresh of a saved calendar. The
