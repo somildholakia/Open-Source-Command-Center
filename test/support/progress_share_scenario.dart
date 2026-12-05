@@ -197,7 +197,8 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
       'daily quest rollover from saved data on genuine foreground return',
     );
     expect(questText('COMPLETED'), findsNothing);
-    expect(questText('0 / 1').hitTestable(), findsOneWidget);
+    expect(questText('Waiting for today’s contribution data.'), findsOneWidget);
+    expect(questText('0 / 1'), findsNothing);
     expect(
       evaluated('weekly_contributions').periodKey,
       isNot(sundayWeekly.periodKey),

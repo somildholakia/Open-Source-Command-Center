@@ -15,6 +15,7 @@ import '../../../integrations/presentation/utils/failure_message.dart';
 import '../../../integrations/presentation/widgets/github_connect_callout.dart';
 import '../../../integrations/presentation/widgets/github_sync_action.dart';
 import '../bloc/intelligence_bloc.dart';
+import '../utils/daily_quest_evidence.dart';
 import '../utils/progress_share_text.dart';
 import '../widgets/progress_achievement_card.dart';
 import '../widgets/progress_consistency_card.dart';
@@ -62,7 +63,7 @@ class ProgressPage extends StatelessWidget {
                     ),
                     AppSpacing.vSpaceLg,
                     const ProgressConsistencyCard(),
-                    ..._buildBody(state),
+                    ..._buildBody(context, state),
                     AppSpacing.vSpaceXl,
                   ],
                 ),
@@ -74,7 +75,7 @@ class ProgressPage extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildBody(IntelligenceState state) {
+  List<Widget> _buildBody(BuildContext context, IntelligenceState state) {
     if (!state.hasData) {
       return _buildUnavailable(state);
     }
@@ -87,6 +88,37 @@ class ProgressPage extends StatelessWidget {
         .where((quest) => quest.definition.period == QuestPeriod.weekly)
         .toList(growable: false);
     final unlocked = intelligence.unlockedAchievementCount;
+    final dailyEvidence = context.select((IntegrationBloc bloc) {
+      final source = bloc.state;
+      final account = source.connection?.account;
+      if (!source.isConnected ||
+          source.isDisconnecting ||
+          source.needsDisconnectRetry ||
+          account == null ||
+          state.accountId != '${account.providerId}:${account.username}') {
+        return (contribution: false, activity: false);
+      }
+
+      final calendar = source.contributions;
+      final hasActivity = source.hasActivitySnapshot;
+      return (
+        contribution:
+            dailyQuestCalendarReportsToday(calendar, state.computedAt) ||
+            ((calendar?.dailyCounts.isEmpty ?? true) && hasActivity),
+        activity: hasActivity,
+      );
+    });
+
+    String? waitingFor(QuestProgress quest) {
+      if (quest.id == 'daily_contribution') {
+        return dailyEvidence.contribution
+            ? null
+            : 'Waiting for today’s contribution data.';
+      }
+      return dailyEvidence.activity
+          ? null
+          : 'Waiting for a public activity snapshot.';
+    }
 
     return [
       AppSpacing.vSpaceMd,
@@ -126,7 +158,7 @@ class ProgressPage extends StatelessWidget {
       ),
       AppSpacing.vSpaceMd,
       for (final quest in dailyQuests) ...[
-        ProgressQuestCard(quest: quest),
+        ProgressQuestCard(quest: quest, waitingForEvidence: waitingFor(quest)),
         AppSpacing.vSpaceSm,
       ],
       AppSpacing.vSpaceMd,
