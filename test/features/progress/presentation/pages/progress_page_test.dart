@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/core/theme/app_colors.dart';
 import 'package:opensource_command_center/core/theme/app_theme.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
@@ -17,6 +18,37 @@ import 'package:opensource_command_center/features/progress/presentation/widgets
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
 import '../../../../support/fake_developer_provider.dart';
+
+class _ProgressAuth extends AuthBloc {
+  _ProgressAuth() {
+    emit(const AuthAuthenticated(user: UserModel(uid: 'fixture-progress')));
+  }
+}
+
+class _ProgressIntegration extends IntegrationBloc {
+  _ProgressIntegration({
+    required List<DeveloperActivity> activities,
+    required ContributionSummary calendar,
+  }) : super(provider: FakeDeveloperProvider()) {
+    emit(
+      IntegrationState(
+        phase: IntegrationPhase.connected,
+        connection: ProviderConnectionRecord.connected(
+          providerId: 'github',
+          account: const ConnectedAccount(
+            providerId: 'github',
+            username: 'octocat',
+            avatarUrl: '',
+            profileUrl: '',
+          ),
+        ),
+        activities: activities,
+        contributions: calendar,
+        hasActivitySnapshot: true,
+      ),
+    );
+  }
+}
 
 void main() {
   // Thursday 2026-10-08; the current week started Monday 2026-10-05.
@@ -73,6 +105,7 @@ void main() {
     WidgetTester tester,
     IntelligenceBloc bloc, {
     IntegrationBloc? integration,
+    bool authenticated = false,
   }) async {
     final integrationBloc =
         integration ?? IntegrationBloc(provider: FakeDeveloperProvider());
@@ -85,7 +118,9 @@ void main() {
         theme: AppTheme.darkTheme,
         home: MultiBlocProvider(
           providers: [
-            BlocProvider<AuthBloc>(create: (_) => AuthBloc()),
+            BlocProvider<AuthBloc>(
+              create: (_) => authenticated ? _ProgressAuth() : AuthBloc(),
+            ),
             BlocProvider<IntegrationBloc>.value(value: integrationBloc),
             BlocProvider<IntelligenceBloc>.value(value: bloc),
           ],
@@ -151,7 +186,17 @@ void main() {
       final bloc = blocWithSource();
       addTearDown(bloc.close);
 
-      await pumpPage(tester, bloc);
+      // The evidence and weekly quest cards require the derived progress,
+      // authenticated shell and provider snapshot to belong to the same account.
+      await pumpPage(
+        tester,
+        bloc,
+        authenticated: true,
+        integration: _ProgressIntegration(
+          activities: [mergeActivity, pushActivity],
+          calendar: calendar,
+        ),
+      );
 
       // Pin the engine output the UI is rendering.
       final level = bloc.state.intelligence.level;
@@ -193,6 +238,7 @@ void main() {
       // contributions + consistency.
       expect(find.text('Daily Quests'), findsOneWidget);
       expect(find.text('Weekly Quests'), findsOneWidget);
+      expect(find.text('Weekly quest evidence'), findsOneWidget);
       expect(find.byType(ProgressQuestCard), findsNWidgets(7));
       // '1 / 1' shows on the completed daily contribution quest and on the
       // first-contribution / first-merge achievement cards.

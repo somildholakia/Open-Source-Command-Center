@@ -157,7 +157,7 @@ Future<void> exerciseWeeklyQuestRollover(WidgetTester tester) async {
           tracked(weekly).periodKey == 'weekly_contributions@weekly:2026-11-02',
       'the real Progress week after local Monday',
     );
-    await requireCardText('Week Contributions', '0 / 5');
+    await requireCardText('Week Contributions', 'No calendar dates reported');
     expect(tracked('weekly_pull_requests').isCompleted, isFalse);
     expect(tracked('weekly_issues').isCompleted, isFalse);
     expect(progress.state.intelligence.xp.questXp, earned);
