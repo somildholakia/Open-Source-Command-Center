@@ -309,10 +309,8 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
     expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
-    final dismiss = find.widgetWithText(TextButton, 'Dismiss');
-    expect(dismiss.hitTestable(), findsOneWidget);
-    await tester.tap(dismiss);
-    await tester.pumpAndSettle();
+    // The auth snackbar is covered separately. Recheck the authenticated
+    // account without depending on when a queued snackbar becomes tappable.
     auth.add(const AuthCheckRequested());
     await until(
       () =>
