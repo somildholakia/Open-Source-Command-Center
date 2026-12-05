@@ -353,6 +353,13 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     authService.signOutGate.complete();
     await waitUntil(() => auth.state is AuthSignOutFailed, 'sign-out failed');
     expectRedacted();
+    // Let the real sign-out error finish animating before pressing Dismiss.
+    await tester.pumpAndSettle();
+    final dismiss = find.widgetWithText(TextButton, 'Dismiss');
+    expect(dismiss.hitTestable(), findsOneWidget);
+    await tester.tap(dismiss);
+    await tester.pumpAndSettle();
+    expectRedacted();
     auth.add(const AuthCheckRequested());
     await waitUntil(
       () =>
@@ -362,10 +369,6 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       'same app identity',
     );
     expectRedacted();
-    final dismiss = find.widgetWithText(TextButton, 'Dismiss');
-    expect(dismiss.hitTestable(), findsOneWidget);
-    await tester.tap(dismiss);
-    await tester.pumpAndSettle();
     await tap(back);
 
     await tap(browse);
