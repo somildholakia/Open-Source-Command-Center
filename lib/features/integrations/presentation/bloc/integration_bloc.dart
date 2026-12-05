@@ -42,6 +42,9 @@ class IntegrationAuthorizationResumeRequested extends IntegrationEvent {
   const IntegrationAuthorizationResumeRequested();
 }
 
+/// Account identity and connection revision for a local action.
+typedef ConnectedAccountActionScope = ({String accountId, int revision});
+
 /// The specific local connection shown in a disconnect confirmation.
 ///
 /// A normal data refresh preserves it. Disconnect, restore or replacement
@@ -345,6 +348,24 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     });
   }
 
+  /// Local destructive actions must not use data retained while access is
+  /// being removed or credential removal requires retry.
+  ConnectedAccountActionScope? get connectedActionScope {
+    final account = state.connection?.account;
+    if (isClosed ||
+        !state.isConnected ||
+        state.isDisconnecting ||
+        state.needsDisconnectRetry ||
+        account == null ||
+        account.username.isEmpty) {
+      return null;
+    }
+    return (
+      accountId: '${account.providerId}:${account.username}',
+      revision: _lifecycleGeneration,
+    );
+  }
+
   GitHubDisconnectConfirmation? disconnectConfirmationFor(
     ConnectedAccount? displayedAccount,
   ) {
@@ -360,10 +381,7 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
   }
 
   bool canConfirmDisconnect(GitHubDisconnectConfirmation confirmation) =>
-      !isClosed &&
-      state.isConnected &&
-      !state.isDisconnecting &&
-      !state.needsDisconnectRetry &&
+      connectedActionScope != null &&
       identical(confirmation._authority, _disconnectConfirmationAuthority) &&
       confirmation._generation == _lifecycleGeneration &&
       state.connection?.account == confirmation._account;

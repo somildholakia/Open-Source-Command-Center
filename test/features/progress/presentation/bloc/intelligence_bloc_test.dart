@@ -590,6 +590,41 @@ void main() {
       },
     );
 
+    test('rechecks a queued reset before clearing after a save', () async {
+      final store = DelayedSaveProgressionStore();
+      final bloc = IntelligenceBloc(store, clock: () => now);
+      addTearDown(() async {
+        if (!store.releaseSave.isCompleted) store.releaseSave.complete();
+        await bloc.close();
+      });
+      const account = 'github:octocat';
+      bloc.add(connectedSource(accountId: account, withContributions: null));
+      await waitFor(bloc, (state) => state.accountId == account);
+      bloc.add(connectedSource(activities: [activity(id: 'merge')]));
+      await store.saveStarted.future;
+      var authorized = true;
+      bloc.add(
+        IntelligenceProgressionResetRequested(
+          expectedAccountId: account,
+          canClearReviewedHistory: () => authorized,
+        ),
+      );
+      await waitFor(
+        bloc,
+        (state) => state.resetStatus == ProgressionResetStatus.clearing,
+      );
+      authorized = false;
+      final settled = waitFor(
+        bloc,
+        (state) =>
+            state.resetStatus == ProgressionResetStatus.idle && state.hasData,
+      );
+      store.releaseSave.complete();
+      await settled;
+      expect(store.clearCompleted.isCompleted, isFalse);
+      expect(store.load(account).isAchievementUnlocked('first_merge'), isTrue);
+    });
+
     test('is a no-op while disconnected', () async {
       final bloc = IntelligenceBloc(
         InMemoryProgressionStore(),

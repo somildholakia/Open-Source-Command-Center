@@ -296,20 +296,48 @@ class _AppState extends State<App> with WidgetsBindingObserver {
               final colors = Theme.of(messenger.context).colorScheme;
               messenger.showSnackBar(
                 SnackBar(
-                  content: Text(
-                    state.message,
-                    style: TextStyle(color: colors.onError),
-                  ),
+                  // Give large text and the retry control separate lines.
+                  // A floating action row can overflow behind Settings.
+                  behavior: SnackBarBehavior.fixed,
+                  persist: true,
                   backgroundColor: colors.error,
-                  behavior: SnackBarBehavior.floating,
-                  action: SnackBarAction(
-                    label: 'Retry sign-out',
-                    textColor: colors.onError,
-                    onPressed: () {
-                      if (!auth.isClosed && identical(auth.state, state)) {
-                        auth.add(const AuthSignOutRequested());
-                      }
-                    },
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  content: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        state.message,
+                        style: TextStyle(color: colors.onError),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        children: [
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onError,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: messenger.hideCurrentSnackBar,
+                            child: const Text('Dismiss'),
+                          ),
+                          TextButton(
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onError,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            onPressed: () {
+                              if (!auth.isClosed &&
+                                  identical(auth.state, state)) {
+                                auth.add(const AuthSignOutRequested());
+                              }
+                            },
+                            child: const Text('Retry sign-out'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               );

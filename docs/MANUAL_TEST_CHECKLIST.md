@@ -409,6 +409,12 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   only the current account after storage acknowledges it; current activity
   still earns progress. The installed fixture uses synthetic history and
   the Android preferences plugin, not a real account.
+  An open reset confirmation becomes close-only if app sign-out or removal
+  of GitHub access starts. It stays close-only even if sign-out fails.
+  Failed GitHub removal does not erase history or reenable reset. The
+  installed fixture verifies retained history during these transitions;
+  a separate test confirms a queued clear rechecks session access after
+  earlier writes settle.
 - [ ] Disconnect GitHub and confirm the token, connection metadata, snapshots,
   and account-scoped progression history are cleared. Profile announces
   **Disconnecting GitHub…** until local removal finishes. If credential removal

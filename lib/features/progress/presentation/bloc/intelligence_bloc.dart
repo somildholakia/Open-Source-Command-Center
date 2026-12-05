@@ -105,7 +105,15 @@ class IntelligenceProgressionResetRequested extends IntelligenceEvent {
   /// The account reviewed in the confirmation dialog.
   final String? expectedAccountId;
 
-  const IntelligenceProgressionResetRequested({this.expectedAccountId});
+  /// Rechecks the initiating app and provider session without storing it.
+  /// The Settings gesture supplies this and the storage worker calls it again
+  /// after earlier writes settle, immediately before irreversible deletion.
+  final bool Function()? canClearReviewedHistory;
+
+  const IntelligenceProgressionResetRequested({
+    this.expectedAccountId,
+    this.canClearReviewedHistory,
+  });
 }
 
 /// The provider account was disconnected or replaced by another account.
@@ -431,10 +439,15 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     Emitter<IntelligenceState> emit,
   ) async {
     final accountId = state.accountId;
+    bool stillAuthorized() =>
+        !isClosed &&
+        state.accountId == accountId &&
+        _lastSource?.accountId == accountId &&
+        event.canClearReviewedHistory?.call() != false;
     if (accountId == null ||
-        _lastSource?.accountId != accountId ||
         (event.expectedAccountId != null &&
             event.expectedAccountId != accountId) ||
+        !stillAuthorized() ||
         !_resetsInFlight.add(accountId)) {
       return;
     }
@@ -442,14 +455,20 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     // Invalidate any source event still awaiting persistence before resetting.
     ++_sourceGeneration;
     emit(state.copyWith(resetStatus: ProgressionResetStatus.clearing));
-    var result = ProgressionResetStatus.failed;
+    var result = ProgressionResetStatus.idle;
     try {
-      await _enqueuePersistence(accountId, () => _store.clear(accountId));
-      _progressionByAccount.remove(accountId);
-      result = ProgressionResetStatus.succeeded;
+      await _enqueuePersistence(accountId, () async {
+        // A previously authorized reset may have been waiting behind a save
+        // while the user signed out, disconnected, or restored a session.
+        if (!stillAuthorized()) return;
+        await _store.clear(accountId);
+        _progressionByAccount.remove(accountId);
+        result = ProgressionResetStatus.succeeded;
+      });
     } catch (_) {
       // Keep the last-known record in this session if storage did not
       // acknowledge the clear. Do not expose the platform exception.
+      result = ProgressionResetStatus.failed;
     } finally {
       _resetsInFlight.remove(accountId);
     }
@@ -457,7 +476,12 @@ class IntelligenceBloc extends Bloc<IntelligenceEvent, IntelligenceState> {
     if (isClosed || state.accountId != accountId) return;
     final source = _lastSource;
     if (source == null || source.accountId != accountId) return;
-    emit(state.copyWith(resetStatus: result));
+    // Completion from an old context must not be announced in a new one.
+    emit(
+      state.copyWith(
+        resetStatus: stillAuthorized() ? result : ProgressionResetStatus.idle,
+      ),
+    );
     // Do not enqueue an old snapshot behind a newer account/source event.
     await _evaluateSource(source, emit);
   }
