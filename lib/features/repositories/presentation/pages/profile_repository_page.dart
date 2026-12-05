@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/navigation/app_router.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../domain/entities/repository.dart';
+import '../../../activity/presentation/repository_activity_scope.dart';
+import '../../../auth/presentation/bloc/auth.dart';
+import '../../../integrations/presentation/bloc/integration_bloc.dart';
+import '../repository_browser_scope.dart';
+import '../widgets/repository_explorer.dart';
+
+/// Profile’s own repository screen uses the same loaded explorer as Home.
+/// A stale or direct route never resolves another account’s list.
+class ProfileRepositoryPage extends StatelessWidget {
+  const ProfileRepositoryPage({super.key, required this.scope});
+
+  final RepositoryBrowserScope? scope;
+
+  Future<void> _openActivity(
+    BuildContext context,
+    Repository repository,
+  ) async {
+    final expected = scope;
+    if (expected == null || !context.mounted) return;
+    final state = context.read<IntegrationBloc>().state;
+    final current = activeRepositoryBrowserScope(
+      repositoryBrowserSession(context.read<AuthBloc>().state),
+      state,
+    );
+    // A tap can be dispatched before a refresh or cleanup paints its next
+    // frame. Resolve membership again instead of trusting the old card.
+    if (current != expected ||
+        !state.repositories.any(
+          (loaded) =>
+              loaded.id == repository.id &&
+              loaded.fullName == repository.fullName,
+        )) {
+      return;
+    }
+    await context.push<void>(
+      AppRouter.activity,
+      extra: RepositoryActivityScope(
+        repository: repository.fullName,
+        providerId: expected.providerId,
+        username: expected.username,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sessionId = context.select(
+      (AuthBloc bloc) => repositoryBrowserSession(bloc.state),
+    );
+    final source = context.select((IntegrationBloc bloc) {
+      final state = bloc.state;
+      if (scope == null ||
+          activeRepositoryBrowserScope(sessionId, state) != scope) {
+        return null;
+      }
+      return (
+        repositories: state.repositories,
+        caption: repositorySnapshotLabel(state),
+      );
+    });
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Repositories')),
+      body: SafeArea(
+        child: ResponsiveContainer(
+          child: CustomScrollView(
+            key: const ValueKey('profile-repository-viewport'),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: AppSpacing.md,
+                    bottom: AppSpacing.md,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        liveRegion: true,
+                        child: Text(
+                          source?.caption ?? 'Open repositories from Profile',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                      AppSpacing.vSpaceXs,
+                      Text(
+                        source == null
+                            ? 'This view is only available for the account that opened it.'
+                            : 'Only the available GitHub page is shown. Browsing doesn’t refresh it.',
+                      ),
+                      if (source == null && !context.canPop()) ...[
+                        AppSpacing.vSpaceSm,
+                        TextButton(
+                          onPressed: () => context.go(AppRouter.profile),
+                          child: const Text('Open Profile'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (source != null && source.repositories.isNotEmpty)
+                RepositoryExplorer(
+                  key: ValueKey(scope),
+                  repositories: source.repositories,
+                  standalone: true,
+                  onViewActivity: (repository) =>
+                      _openActivity(context, repository),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.lg)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

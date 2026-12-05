@@ -112,8 +112,10 @@ const _destinations = <_Destination>[
 
 String _selectedPath(BuildContext context) {
   final path = GoRouterState.of(context).uri.path;
-  // Settings is a child screen reached from Profile, not from Home.
-  return path == '/settings' ? '/profile' : path;
+  // Profile drill-downs keep their parent destination selected.
+  return path == '/settings' || path.startsWith('/profile/')
+      ? '/profile'
+      : path;
 }
 
 class _BottomNavigation extends StatelessWidget {

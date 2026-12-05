@@ -7,16 +7,21 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../domain/entities/repository.dart';
 import 'repository_list.dart';
 
-/// Sliver for exploring already-loaded repositories in Home's own viewport.
+/// Sliver for exploring already-loaded repositories in the caller’s viewport.
 /// Never fetches extra pages or presents this subset as the user's full catalog.
 class RepositoryExplorer extends StatefulWidget {
   const RepositoryExplorer({
     super.key,
     required this.repositories,
     this.onViewActivity,
+    this.standalone = false,
   });
 
   final List<Repository> repositories;
+
+  /// A full route opens directly to search and filters, even for a small page.
+  /// Home retains its own collapsible recent-repositories preview.
+  final bool standalone;
   final Future<void> Function(Repository)? onViewActivity;
 
   @override
@@ -159,7 +164,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     final repositories = widget.repositories;
     final hasExpandedView = repositories.length > _previewLimit;
     final openActivity = widget.onViewActivity == null ? null : _openActivity;
-    if (!_expanded || !hasExpandedView) {
+    if (!widget.standalone && (!_expanded || !hasExpandedView)) {
       return SliverToBoxAdapter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,12 +217,13 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextButton.icon(
-                onPressed: _toggle,
-                style: _buttonStyle,
-                icon: const Icon(Icons.arrow_back_rounded),
-                label: const Text('Back to recent repositories'),
-              ),
+              if (!widget.standalone)
+                TextButton.icon(
+                  onPressed: _toggle,
+                  style: _buttonStyle,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('Back to recent repositories'),
+                ),
               TextField(
                 controller: _search,
                 onChanged: (_) => setState(() {}),

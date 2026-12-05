@@ -13,6 +13,7 @@ import 'package:opensource_command_center/main.dart' as entry;
 
 import '../test/support/profile_contribution_summary_scenario.dart';
 import '../test/support/profile_github_sources_scenario.dart';
+import '../test/support/profile_repositories_scenario.dart';
 import '../test/support/contribution_comparison_scenario.dart';
 import '../test/support/contribution_peak_day_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
@@ -517,6 +518,12 @@ void main() {
     'Progress explains saved, missing and newly loaded weekly evidence offline',
     (tester) async {
       await exerciseWeeklyQuestEvidence(tester);
+    },
+  );
+  testWidgets(
+    'Profile opens, filters and returns to its own loaded GitHub repositories offline',
+    (tester) async {
+      await exerciseProfileRepositories(tester);
     },
   );
 }
