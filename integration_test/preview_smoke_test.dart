@@ -31,6 +31,7 @@ import '../test/support/progress_milestones_scenario.dart';
 import '../test/support/progress_share_scenario.dart';
 import '../test/support/sign_out_scenario.dart';
 import '../test/support/system_theme_scenario.dart';
+import '../test/support/weekly_quest_rollover_scenario.dart';
 import '../test/support/workload_coverage_scenario.dart';
 
 const _expectedWidth = int.fromEnvironment('OSCC_EXPECT_VIEWPORT_WIDTH');
@@ -503,6 +504,12 @@ void main() {
     'Contributions jumps to the strongest reported day in the selected period offline',
     (tester) async {
       await exerciseContributionPeakDay(tester);
+    },
+  );
+  testWidgets(
+    'Progress honors legacy weekly completions once and earns again on local Monday',
+    (tester) async {
+      await exerciseWeeklyQuestRollover(tester);
     },
   );
 }

@@ -120,11 +120,12 @@ class DeveloperIntelligenceEngine {
       asOf: nowLocal,
     );
 
+    final recordedQuestKeys = progression.distinctCompletionKeys;
     final questEvaluation = _evaluateQuests(
       todayWindow: todayWindow,
       weekWindow: weekWindow,
       now: nowLocal,
-      progression: progression,
+      recordedKeys: recordedQuestKeys,
     );
 
     final metrics = _computeMetrics(
@@ -150,10 +151,7 @@ class DeveloperIntelligenceEngine {
       activities: activities,
       activeDays: metrics.activeDays,
       achievementXp: achievementXp,
-      questXp: _questXp(
-        progression.completedQuestKeys,
-        questEvaluation.newlyCompletedKeys,
-      ),
+      questXp: _questXp(recordedQuestKeys, questEvaluation.newlyCompletedKeys),
     );
 
     return DeveloperIntelligence(
@@ -352,7 +350,7 @@ class DeveloperIntelligenceEngine {
     required ActivityWindow todayWindow,
     required ActivityWindow weekWindow,
     required DateTime now,
-    required ProgressionRecord progression,
+    required Set<String> recordedKeys,
   }) {
     final quests = <QuestProgress>[];
     final newlyCompleted = <String>{};
@@ -362,7 +360,7 @@ class DeveloperIntelligenceEngine {
           ? todayWindow
           : weekWindow;
       final periodKey = definition.periodKey(now);
-      final recorded = progression.isQuestCompleted(periodKey);
+      final recorded = recordedKeys.contains(periodKey);
       final observed = definition.selector(window);
       final completed = recorded || observed >= definition.target;
       if (completed && !recorded) newlyCompleted.add(periodKey);
@@ -383,7 +381,7 @@ class DeveloperIntelligenceEngine {
     return _QuestEvaluation(
       quests: List.unmodifiable(quests),
       newlyCompletedKeys: newlyCompleted,
-      completedCount: progression.completedQuestCount + newlyCompleted.length,
+      completedCount: recordedKeys.length + newlyCompleted.length,
     );
   }
 

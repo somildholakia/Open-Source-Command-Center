@@ -2,6 +2,10 @@ import 'dart:convert';
 
 import 'package:equatable/equatable.dart';
 
+import '../entities/contribution_summary.dart';
+import 'quest.dart';
+import 'quest_catalog.dart';
+
 /// The only progression state the app persists.
 ///
 /// Everything the intelligence engine computes is derived from normalized
@@ -41,10 +45,45 @@ class ProgressionRecord extends Equatable {
       unlockedAchievements.containsKey(achievementId);
 
   bool isQuestCompleted(String questKey) =>
-      completedQuestKeys.contains(questKey);
+      completedQuestKeys.contains(questKey) ||
+      distinctCompletionKeys.contains(_canonicalQuestKey(questKey));
+
+  /// Logical completions, coalescing legacy DST aliases for known weekly
+  /// quests. Raw records retain their original keys; no read rewrites data.
+  Set<String> get distinctCompletionKeys => {
+    for (final key in completedQuestKeys) _canonicalQuestKey(key),
+  };
 
   /// Quest instances completed across all time.
-  int get completedQuestCount => completedQuestKeys.length;
+  int get completedQuestCount => distinctCompletionKeys.length;
+
+  static final _weeklyKey = RegExp(r'^([^@:]+)@weekly:(\d{4}-\d{2}-\d{2})$');
+  static final _weeklyQuestIds = {
+    for (final quest in QuestCatalog.all)
+      if (quest.period == QuestPeriod.weekly) quest.id,
+  };
+
+  static String _canonicalQuestKey(String key) {
+    final match = _weeklyKey.firstMatch(key);
+    if (match == null || !_weeklyQuestIds.contains(match.group(1))) return key;
+    final dateKey = match.group(2)!;
+    if (!isValidContributionDate(dateKey)) return key;
+    // The legacy string is a civil date, not a timestamp. Use UTC just to
+    // evaluate the weekday and offset without the current device's zone.
+    final date = DateTime.parse('${dateKey}T00:00:00Z');
+    final offset = switch (date.weekday) {
+      DateTime.sunday => 1,
+      DateTime.tuesday => -1,
+      _ => 0,
+    };
+    if (offset == 0) return key;
+    final monday = contributionDateKey(
+      DateTime.utc(date.year, date.month, date.day + offset),
+    );
+    return isValidContributionDate(monday)
+        ? '${match.group(1)}@weekly:$monday'
+        : key;
+  }
 
   /// When [achievementId] was first unlocked, or null when it has never been
   /// recorded.
@@ -66,10 +105,11 @@ class ProgressionRecord extends Equatable {
 
   /// This record plus the completed quest instance [questKey].
   ProgressionRecord withQuestCompleted(String questKey) {
-    if (completedQuestKeys.contains(questKey)) return this;
+    final canonical = _canonicalQuestKey(questKey);
+    if (isQuestCompleted(canonical)) return this;
     return ProgressionRecord(
       unlockedAchievements: unlockedAchievements,
-      completedQuestKeys: {...completedQuestKeys, questKey},
+      completedQuestKeys: {...completedQuestKeys, canonical},
     );
   }
 
