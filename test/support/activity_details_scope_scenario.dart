@@ -210,8 +210,9 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
   } finally {
     if (!disconnectGate.isCompleted) disconnectGate.complete();
     if (!refreshGate.isCompleted) refreshGate.complete();
-    if (!authService.signOutGate.isCompleted)
+    if (!authService.signOutGate.isCompleted) {
       authService.signOutGate.complete();
+    }
     await tester.pumpWidget(const SizedBox.shrink());
     await settleFrames();
     await cache.clearAccount(accountId);
