@@ -234,6 +234,13 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                   child: InAppAchievementNotice(
                     titles: notice.titles,
                     onDismiss: _dismissAchievementNotice,
+                    onOpenProgress: () {
+                      if (!identical(_visibleAchievementNotice.value, notice)) {
+                        return;
+                      }
+                      _dismissAchievementNotice();
+                      _router.go(AppRouter.progress);
+                    },
                   ),
                 ),
             ],

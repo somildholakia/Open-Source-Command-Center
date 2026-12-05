@@ -10,6 +10,7 @@ import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/features/progress/presentation/pages/progress_page.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/in_app_achievement_notice.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
@@ -124,6 +125,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
   final settingsToggle = find.byKey(
     const ValueKey('in-app-achievement-notices'),
   );
+  final homeTab = find.byKey(const ValueKey('navigation-/'));
   final progressTab = find.byKey(const ValueKey('navigation-/progress'));
   final profileTab = find.byKey(const ValueKey('navigation-/profile'));
   final refresh = find.byTooltip('Refresh GitHub data');
@@ -212,7 +214,8 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     await prefs.reload();
     expect(prefs.getBool(AchievementNoticePreference.storageKey), isTrue);
     expect(fetches(), baselineCalls);
-    await tap(progressTab);
+    await tap(homeTab);
+    expect(find.byType(ProgressPage), findsNothing);
 
     final firstSave = Completer<bool>();
     history.finishingSave = firstSave;
@@ -239,8 +242,13 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     );
     final dismiss = find.byKey(const ValueKey('dismiss-achievement-notice'));
     expect(tester.getSize(dismiss).height, greaterThanOrEqualTo(48));
-    await tap(dismiss);
+    final open = find.byKey(const ValueKey('open-achievement-progress'));
+    expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
+    final beforeOpening = fetches();
+    await tap(open);
+    expect(find.byType(ProgressPage), findsOneWidget);
     expect(notice, findsNothing);
+    expect(fetches(), beforeOpening);
 
     await refreshAndObserve('first_pull_request');
     expect(notice, findsNothing);

@@ -9,10 +9,12 @@ class InAppAchievementNotice extends StatelessWidget {
     super.key,
     required this.titles,
     required this.onDismiss,
+    required this.onOpenProgress,
   });
 
   final List<String> titles;
   final VoidCallback onDismiss;
+  final VoidCallback onOpenProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -43,19 +45,35 @@ class InAppAchievementNotice extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: AppSpacing.xs,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            liveRegion: true,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                titles.length == 1
+                                    ? 'Achievement unlocked: ${titles.single}'
+                                    : '${titles.length} achievements unlocked.',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                            ),
                           ),
-                          child: Text(
-                            titles.length == 1
-                                ? 'Achievement unlocked: ${titles.single}'
-                                : '${titles.length} achievements unlocked. See your badges in Progress.',
-                            style: theme.textTheme.titleSmall,
+                          TextButton(
+                            key: const ValueKey('open-achievement-progress'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                              ),
+                            ),
+                            onPressed: onOpenProgress,
+                            child: const Text('Open Progress'),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                     IconButton(
