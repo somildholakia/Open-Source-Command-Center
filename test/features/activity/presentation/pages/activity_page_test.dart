@@ -10,13 +10,21 @@ import 'package:opensource_command_center/features/activity/presentation/reposit
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_header.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_timeline_placeholder.dart';
+import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
+import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
 import '../../../../support/activity_feed_test_helpers.dart';
 import '../../../../support/fake_developer_provider.dart';
 import '../../../../support/in_memory_connection_store.dart';
+
+class _ActivityFixtureAuth extends AuthService {
+  @override
+  UserModel get currentUser => const UserModel(uid: 'activity-page-fixture');
+}
 
 void main() {
   setUp(() {
@@ -36,6 +44,12 @@ void main() {
     return MaterialApp(
       home: MultiBlocProvider(
         providers: [
+          BlocProvider<AuthBloc>(
+            lazy: false,
+            create: (_) =>
+                AuthBloc(authService: _ActivityFixtureAuth())
+                  ..add(const AuthCheckRequested()),
+          ),
           BlocProvider<IntegrationBloc>(
             create: (context) {
               final bloc = IntegrationBloc(

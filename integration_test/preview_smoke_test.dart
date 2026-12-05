@@ -21,6 +21,7 @@ import '../test/support/contribution_peak_day_scenario.dart';
 import '../test/support/daily_counts_account_scope_scenario.dart';
 import '../test/support/disconnect_confirmation_scope_scenario.dart';
 import '../test/support/activity_type_preference_scenario.dart';
+import '../test/support/activity_details_scope_scenario.dart';
 import '../test/support/activity_contrast_test_helpers.dart';
 import '../test/support/activity_feed_test_helpers.dart';
 import '../test/support/app_lifecycle_cycle.dart';
@@ -559,6 +560,12 @@ void main() {
     'Settings cannot erase progression from an obsolete reset confirmation',
     (tester) async {
       await exerciseProgressionResetScope(tester);
+    },
+  );
+  testWidgets(
+    'Activity details stays redacted after the same accounts reconnect',
+    (tester) async {
+      await exerciseActivityDetailsScope(tester);
     },
   );
 }

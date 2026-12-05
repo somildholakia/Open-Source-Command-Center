@@ -21,7 +21,12 @@ class ActivityDetailsSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final event = activity;
     final details = event == null
-        ? const Text('This event is no longer available in this feed.')
+        ? Semantics(
+            liveRegion: true,
+            child: const Text(
+              'This event is no longer available in this feed.',
+            ),
+          )
         : _EventDetails(event: event, isSaved: isSaved);
 
     return FractionallySizedBox(

@@ -76,6 +76,7 @@ on:
       - improve/account-scoped-daily-counts
       - improve/scope-disconnect-confirmation
       - improve/scope-progression-reset
+      - improve/scope-activity-details
   pull_request:
     branches:
       - main
@@ -156,6 +157,7 @@ on:
       - improve/workload-triage
       - improve/account-scoped-daily-counts
       - improve/scope-disconnect-confirmation
+      - improve/scope-progression-reset
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
