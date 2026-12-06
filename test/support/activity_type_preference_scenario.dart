@@ -312,6 +312,20 @@ Future<void> exerciseActivityTypePreference(
     expect(dateState('All loaded'), findsOneWidget);
     await tapVisible(chip('Issues'));
     expect(find.text('1 of 5 loaded activities'), findsOneWidget);
+    final resetMatching = find.widgetWithText(
+      TextButton,
+      'Reset activity filters',
+    );
+    await tapVisible(resetMatching);
+    expect(selected('All'), isTrue);
+    expect(find.text('5 of 5 loaded activities'), findsOneWidget);
+    expect(
+      find.text('Showing loaded activity for $repository.'),
+      findsOneWidget,
+    );
+    expect(resetMatching, findsNothing);
+    await expectPreference('reviews');
+    await tapVisible(chip('Issues'));
     await chooseDate('Today');
     expect(
       find.text('No loaded activities match your search and filters.'),
@@ -351,6 +365,17 @@ Future<void> exerciseActivityTypePreference(
     expect(query(), isEmpty);
     expect(dateState('All loaded'), findsOneWidget);
     expect(find.text('6 of 6 loaded activities'), findsOneWidget);
+    expect(resetMatching, findsNothing);
+    await tapVisible(chip('Reviews'));
+    await chooseDate('Last 7 days');
+    expect(find.text('2 of 6 loaded activities'), findsOneWidget);
+    await tester.ensureVisible(resetMatching);
+    expect(tester.getSize(resetMatching).height, greaterThanOrEqualTo(48));
+    await tapVisible(resetMatching);
+    expect(selected('All'), isTrue);
+    expect(dateState('All loaded'), findsOneWidget);
+    expect(find.text('6 of 6 loaded activities'), findsOneWidget);
+    expect(resetMatching, findsNothing);
     await expectPreference(null);
     expect(requests(), afterRestart);
     expect(tester.takeException(), isNull);
