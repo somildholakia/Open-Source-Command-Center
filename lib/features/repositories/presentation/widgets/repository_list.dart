@@ -59,6 +59,16 @@ class RepositoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final localizations = MaterialLocalizations.of(context);
+    final stars = repository.stars;
+    final forks = repository.forks;
+    final updatedAt = repository.updatedAt;
+    final updateLabel = updatedAt == null ? null : formatTimeAgo(updatedAt);
+    final repositoryLabel = [
+      repository.name,
+      repository.isPrivate ? 'private repository' : 'public repository',
+      if (repository.isFork) 'fork',
+    ].join(', ');
 
     return Container(
       padding: AppSpacing.cardPaddingInsets,
@@ -83,6 +93,7 @@ class RepositoryCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   repository.name,
+                  semanticsLabel: repositoryLabel,
                   style: AppTypography.repoName.copyWith(
                     color: colorScheme.onSurface,
                   ),
@@ -120,23 +131,28 @@ class RepositoryCard extends StatelessWidget {
                   iconColor: _languageColor(repository.language),
                   label: repository.language,
                 ),
-              if (repository.stars != null)
+              if (stars != null)
                 _MetaChip(
                   icon: Icons.star_rounded,
                   iconColor: AppColors.achievement,
-                  label: '${repository.stars}',
+                  label: '$stars',
+                  semanticsLabel:
+                      '${localizations.formatDecimal(stars)} ${stars == 1 ? 'star' : 'stars'}',
                 ),
-              if (repository.forks != null)
+              if (forks != null)
                 _MetaChip(
                   icon: Icons.call_split_rounded,
                   iconColor: colorScheme.onSurfaceVariant,
-                  label: '${repository.forks}',
+                  label: '$forks',
+                  semanticsLabel:
+                      '${localizations.formatDecimal(forks)} ${forks == 1 ? 'fork' : 'forks'}',
                 ),
-              if (repository.updatedAt != null)
+              if (updateLabel != null)
                 _MetaChip(
                   icon: Icons.schedule_rounded,
                   iconColor: colorScheme.onSurfaceVariant,
-                  label: formatTimeAgo(repository.updatedAt!),
+                  label: updateLabel,
+                  semanticsLabel: 'Updated $updateLabel',
                 ),
             ],
           ),
@@ -210,11 +226,13 @@ class _MetaChip extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String label;
+  final String? semanticsLabel;
 
   const _MetaChip({
     required this.icon,
     required this.iconColor,
     required this.label,
+    this.semanticsLabel,
   });
 
   @override
@@ -228,6 +246,7 @@ class _MetaChip extends StatelessWidget {
         AppSpacing.hSpaceXxs,
         Text(
           label,
+          semanticsLabel: semanticsLabel,
           style: AppTypography.captionSmall.copyWith(
             color: colorScheme.onSurfaceVariant,
           ),

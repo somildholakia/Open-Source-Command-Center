@@ -694,3 +694,9 @@ offered it. While the request runs, the saved figures stay visible. An
 activation from a previous card after a successful refresh or account switch
 does not refresh the replacement view. A first-load failure is announced
 separately from a calendar that explicitly reports no observations.
+
+Repository cards should announce privacy and fork status with the repository
+name. Check that compact numeric badges announce star or fork units and
+relative update dates announce their purpose. A reported zero remains zero;
+a missing metric has no badge. Use TalkBack on a physical Android device
+to verify the complete interaction.

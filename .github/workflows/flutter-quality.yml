@@ -99,6 +99,7 @@ on:
       - improve/reset-activity-filters
       - improve/refresh-saved-profile-repositories
       - improve/scope-contribution-retry
+      - improve/describe-repository-metadata
   pull_request:
     branches:
       - main
@@ -202,6 +203,7 @@ on:
       - improve/step-contribution-days
       - improve/reset-activity-filters
       - improve/refresh-saved-profile-repositories
+      - improve/scope-contribution-retry
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
