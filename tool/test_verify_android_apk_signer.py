@@ -55,13 +55,14 @@ class AndroidSignerVerifierTest(unittest.TestCase):
         self.cli = Path(__file__).with_name("verify_android_apk_signer.py")
 
     def run_cli(self, signer_output, *, expected=None, exit_code=0,
-                swap=False, manifest=None, allow_debuggable=False):
+                swap=False, manifest=None, allow_debuggable=False, apk_digest=None):
         return subprocess.run(
             [sys.executable, str(self.cli), "--apk", str(self.apk),
              "--apksigner", str(self.tool), "--expected-cert-sha256",
              self.trusted if expected is None else expected,
              "--expected-package", self.package, "--aapt2", str(self.aapt2),
-             *(["--allow-debuggable"] if allow_debuggable else [])],
+             *(["--allow-debuggable"] if allow_debuggable else []),
+             *(["--expected-apk-sha256", apk_digest] if apk_digest is not None else [])],
             env=dict(os.environ, TEST_ORIGINAL=str(self.apk),
                      TEST_TOOL_STDOUT=signer_output, TEST_TOOL_EXIT=str(exit_code),
                      TEST_SWAP="1" if swap else "0",
@@ -134,3 +135,28 @@ class AndroidSignerVerifierTest(unittest.TestCase):
         )
         self.assertEqual(allowed.returncode, 0, allowed.stderr)
         self.assertIn("Debug policy: debuggable (explicit review allowance)", allowed.stdout)
+
+    def test_expected_exact_apk_digest_is_optional_and_checks_the_same_copy(self):
+        output = self.signer(self.trusted)
+        expected = hashlib.sha256(self.apk.read_bytes()).hexdigest()
+        omitted = self.run_cli(output)
+        self.assertEqual(omitted.returncode, 0, omitted.stderr)
+        self.assertIn("Trusted artifact digest: not supplied", omitted.stdout)
+        exact = self.run_cli(output, apk_digest=expected.upper())
+        self.assertEqual(exact.returncode, 0, exact.stderr)
+        self.assertIn("Trusted artifact digest: matched", exact.stdout)
+        # Simulate a second artifact with the same valid signing/manifest results.
+        self.apk.write_bytes(b"second build signed by the same trusted certificate")
+        wrong = self.run_cli(output, apk_digest=expected)
+        self.assertEqual(wrong.returncode, 1)
+        self.assertEqual(wrong.stdout, "")
+        self.assertIn("differs from the trusted artifact digest", wrong.stderr)
+        self.assertNotIn(expected, wrong.stderr)
+
+    def test_malformed_digest_cannot_be_treated_as_unspecified(self):
+        for value in ["", "abc", "f" * 63, "g" * 64, " " + "f" * 64]:
+            with self.subTest(value=value):
+                result = self.run_cli(self.signer(self.trusted), apk_digest=value)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("full SHA-256 digest", result.stderr)
