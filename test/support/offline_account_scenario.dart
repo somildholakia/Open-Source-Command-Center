@@ -1937,6 +1937,49 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'replacement account',
   );
   await until(() => !currentIntegration().isBusy, 'replacement profile data');
+  await openTab('/activity');
+  final firstFeedFailure = find.text(
+    'No network connection. Check your internet and try again.',
+  );
+  final firstFeedPending = find.text('Loading recent GitHub activity…');
+  Finder liveRegionFor(Finder target) => find.ancestor(
+    of: target,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.liveRegion == true,
+    ),
+  );
+  final firstFeedRetry = find.text('Retry');
+  await revealControl(firstFeedRetry);
+  expect(firstFeedFailure, findsOneWidget);
+  expect(liveRegionFor(firstFeedFailure), findsWidgets);
+  expect(firstFeedPending, findsNothing);
+  expect(find.byType(ActivityItem), findsNothing);
+  final activityRetryGate = Completer<void>();
+  addTearDown(() {
+    if (!activityRetryGate.isCompleted) activityRetryGate.complete();
+  });
+  github.onFetch = () => activityRetryGate.future;
+  final beforeFirstFeedRetry = github.fetchActivityCalls;
+  final firstFeedRetryPosition = tester.getCenter(firstFeedRetry);
+  await tester.tapAt(firstFeedRetryPosition);
+  await tester.tapAt(firstFeedRetryPosition);
+  await until(() => currentIntegration().isRefreshing, 'first Activity retry');
+  expect(firstFeedRetry, findsNothing);
+  expect(firstFeedFailure, findsNothing);
+  expect(firstFeedPending, findsOneWidget);
+  expect(liveRegionFor(firstFeedPending), findsWidgets);
+  expect(find.byType(ActivityItem), findsNothing);
+  github.onFetch = null;
+  activityRetryGate.complete();
+  await until(
+    () => !currentIntegration().isBusy && visible('Retry'),
+    'Activity stays unavailable after the failed retry',
+  );
+  expect(currentIntegration().hasActivitySnapshot, isFalse);
+  expect(firstFeedPending, findsNothing);
+  expect(liveRegionFor(firstFeedFailure), findsWidgets);
+  expect(github.fetchActivityCalls, beforeFirstFeedRetry + 1);
+
   await openTab('/');
   await revealOnHome(homeRetry);
   await Scrollable.ensureVisible(tester.element(homeRetry), alignment: .45);

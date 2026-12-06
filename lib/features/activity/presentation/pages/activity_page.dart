@@ -388,6 +388,7 @@ class _ActivityPageState extends State<ActivityPage> {
 
   Widget _savedActivityNotice(BuildContext context, IntegrationState state) {
     final busy = state.isBusy;
+    final expected = context.read<IntegrationBloc>().connectedActionScope;
     // The last failure remains useful after the request finishes, not while
     // the app is actively checking again.
     final failure = busy ? null : state.activityFailure;
@@ -403,20 +404,26 @@ class _ActivityPageState extends State<ActivityPage> {
         icon: busy ? Icons.hourglass_top_rounded : Icons.cloud_off_rounded,
         message: message,
         isError: failure != null,
-        actionLabel: busy
+        actionLabel: busy || expected == null
             ? null
             : failure == null
             ? 'Refresh'
             : 'Retry',
-        onAction: busy ? null : () => _refresh(context),
+        onAction: busy || expected == null
+            ? null
+            : () => _refresh(context, expected),
       ),
     );
   }
 
-  void _refresh(BuildContext context) {
-    context.read<IntegrationBloc>().add(
-      const IntegrationDataRefreshRequested(),
-    );
+  void _refresh(BuildContext context, ConnectedAccountActionScope? expected) {
+    final integration = context.read<IntegrationBloc>();
+    if (expected == null ||
+        integration.connectedActionScope != expected ||
+        integration.state.isBusy) {
+      return;
+    }
+    integration.add(const IntegrationDataRefreshRequested());
   }
 
   _ActivityContent _buildBody(
@@ -430,28 +437,27 @@ class _ActivityPageState extends State<ActivityPage> {
       return _buildDisconnected(context, state);
     }
 
-    // Connected: first load, failure with nothing cached, empty, or data.
-    if (!state.hasActivitySnapshot &&
-        (state.isBusy || state.activityFailure == null)) {
-      return const _ActivityContent(
-        details: [
-          StatusMessageCard(
-            icon: Icons.stream_rounded,
-            message: 'Loading recent GitHub activity…',
-          ),
-        ],
-      );
-    }
-
-    if (!state.hasActivitySnapshot && state.activityFailure != null) {
+    // The first sync has no rows to fall back to. Announce its result
+    // separately from a provider-confirmed empty feed.
+    if (!state.hasActivitySnapshot) {
+      final failure = state.isBusy ? null : state.activityFailure;
+      final expected = context.read<IntegrationBloc>().connectedActionScope;
+      final canRetry = failure != null && expected != null;
       return _ActivityContent(
         details: [
-          StatusMessageCard(
-            icon: Icons.error_outline_rounded,
-            message: failureMessage(state.activityFailure!),
-            isError: true,
-            actionLabel: 'Retry',
-            onAction: () => _refresh(context),
+          Semantics(
+            liveRegion: true,
+            child: StatusMessageCard(
+              icon: failure == null
+                  ? Icons.stream_rounded
+                  : Icons.error_outline_rounded,
+              message: failure == null
+                  ? 'Loading recent GitHub activity…'
+                  : failureMessage(failure),
+              isError: failure != null,
+              actionLabel: canRetry ? 'Retry' : null,
+              onAction: canRetry ? () => _refresh(context, expected) : null,
+            ),
           ),
         ],
       );
