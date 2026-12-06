@@ -84,7 +84,12 @@ digits. A same-signer, same-package build with different bytes will then fail.
 Do not derive the expected digest from the file being checked. A channel that
 re-signs or repackages builds needs the trusted digest for its output, not the
 upload artifact. Without this input the report explicitly states that no
-trusted artifact digest was supplied. The helper does not verify store distribution
+trusted artifact digest was supplied. If checking the build number from a
+trusted release record, additionally pass `--expected-version-code` with the
+positive Android `versionCode` shown in that record. The result distinguishes a
+match from a versionCode that was only inspected. This is the base Android
+manifest versionCode, not the display version or Android longVersionCode.
+The helper does not verify store distribution
 or configured-device behavior, and is not an AAB verifier.
 
 The CI policy test uses
