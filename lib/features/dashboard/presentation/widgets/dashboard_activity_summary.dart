@@ -23,19 +23,6 @@ class DashboardActivitySummary extends StatelessWidget {
       !state.isDisconnecting &&
       !state.needsDisconnectRetry;
 
-  static String _emptyMessage(IntegrationState state) {
-    if (state.hasActivitySnapshot) {
-      return state.isActivitySaved
-          ? 'The saved feed contains no public events.'
-          : 'No recent public events were reported.';
-    }
-    if (state.isBusy) return 'Loading your recent activity…';
-    final failure = state.activityFailure;
-    return failure == null
-        ? 'Recent activity has not loaded yet.'
-        : failureMessage(failure);
-  }
-
   static void _openActivity(BuildContext context, ConnectedAccount account) {
     final current = context.read<IntegrationBloc>().state;
     final identity = current.connection?.account;
@@ -88,7 +75,9 @@ class DashboardActivitySummary extends StatelessWidget {
           state.activityFailure,
         )) {
           (true, true, _) => 'Checking GitHub for activity updates…',
-          (true, false, final failure?) => failureMessage(failure),
+          (false, true, _) => 'Loading your recent activity…',
+          (_, false, final failure?) => failureMessage(failure),
+          (false, false, null) => 'Recent activity has not loaded yet.',
           _ => null,
         };
         final recent = state.hasActivitySnapshot
@@ -180,17 +169,19 @@ class DashboardActivitySummary extends StatelessWidget {
                   ),
                   child: const Text('Retry activity refresh'),
                 ),
-              if (recent.isEmpty)
+              if (state.hasActivitySnapshot && recent.isEmpty)
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    _emptyMessage(state),
+                    state.isActivitySaved
+                        ? 'The saved feed contains no public events.'
+                        : 'No recent public events were reported.',
                     style: AppTypography.bodySmall.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                 )
-              else ...[
+              else if (recent.isNotEmpty) ...[
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,

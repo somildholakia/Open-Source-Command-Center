@@ -1927,7 +1927,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
           DeveloperActivityType.commitPushed,
         ),
     ]
-    ..failActivity = false
+    ..failActivity = true
     ..failContributions = true;
   final connect = find.widgetWithText(FilledButton, 'Connect GitHub');
   await revealControl(connect);
@@ -1937,6 +1937,67 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'replacement account',
   );
   await until(() => !currentIntegration().isBusy, 'replacement profile data');
+  await openTab('/');
+  await revealOnHome(homeRetry);
+  await Scrollable.ensureVisible(tester.element(homeRetry), alignment: .45);
+  await tester.pumpAndSettle();
+  expect(homeRetry.hitTestable(), findsOneWidget);
+  expect(homeRetryError, findsOneWidget);
+  expect(
+    tester.getTopLeft(homeRetryError).dy,
+    lessThan(tester.getTopLeft(homeRetry).dy),
+    reason: 'Explain the first failure before offering its retry.',
+  );
+  expect(currentIntegration().hasActivitySnapshot, isFalse);
+  expect(recentHomeEvents, findsNothing);
+  expect(
+    withinHomeActivity(find.textContaining('no public events')),
+    findsNothing,
+  );
+
+  final allowFirstHomeActivity = Completer<void>();
+  addTearDown(() {
+    if (!allowFirstHomeActivity.isCompleted) allowFirstHomeActivity.complete();
+  });
+  github
+    ..failActivity = false
+    ..onFetch = () => allowFirstHomeActivity.future;
+  final firstActivityRequests = github.fetchActivityCalls;
+  await tester.tap(homeRetry);
+  await until(() => currentIntegration().isRefreshing, 'first Home feed retry');
+  final firstHomePending = withinHomeActivity(
+    find.text('Loading your recent activity…'),
+  );
+  expect(firstHomePending, findsOneWidget);
+  expect(
+    find.ancestor(
+      of: firstHomePending,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    ),
+    findsWidgets,
+  );
+  expect(homeRetryError, findsNothing);
+  expect(homeRetry, findsNothing);
+  expect(recentHomeEvents, findsNothing);
+  github.onFetch = null;
+  allowFirstHomeActivity.complete();
+  await until(
+    () =>
+        !currentIntegration().isBusy &&
+        currentIntegration().hasActivitySnapshot,
+    'first synced Home activity feed',
+  );
+  expect(github.fetchActivityCalls, firstActivityRequests + 1);
+  expect(firstHomePending, findsNothing);
+  expect(
+    withinHomeActivity(find.text('Replacement account commit')),
+    findsOneWidget,
+  );
+  expect(withinHomeActivity(find.text(savedReviewTitle)), findsNothing);
+
+  await openTab('/profile');
   final beforeReplacementShare = requests();
   await openEarnedAchievements('github:fixture-bob');
   expect(priorBadge, findsNothing);
