@@ -13,6 +13,8 @@ class ContributionDayInspector extends StatelessWidget {
     required this.onPick,
     required this.onReveal,
     required this.onClear,
+    this.onPreviousDay,
+    this.onNextDay,
   });
 
   final DateTime? date;
@@ -21,6 +23,8 @@ class ContributionDayInspector extends StatelessWidget {
   final VoidCallback onPick;
   final VoidCallback? onReveal;
   final VoidCallback? onClear;
+  final VoidCallback? onPreviousDay;
+  final VoidCallback? onNextDay;
 
   @override
   Widget build(BuildContext context) {
@@ -80,6 +84,18 @@ class ContributionDayInspector extends StatelessWidget {
                     calendarDate == null ? 'Choose date' : 'Change date',
                   ),
                 ),
+                if (calendarDate != null) ...[
+                  TextButton(
+                    onPressed: onPreviousDay,
+                    style: _minimum,
+                    child: const Text('Previous day'),
+                  ),
+                  TextButton(
+                    onPressed: onNextDay,
+                    style: _minimum,
+                    child: const Text('Next day'),
+                  ),
+                ],
                 if (onReveal != null)
                   TextButton.icon(
                     onPressed: onReveal,

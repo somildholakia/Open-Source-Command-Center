@@ -75,3 +75,10 @@ and includes a localized date and exact count per row. Recorded zero is
 the period are labeled separately. Changing periods or paging and reopening
 the sheet uses the new visible weeks. Sample preview does not offer real
 daily counts. The sheet makes no GitHub requests.
+
+After using **Inspect a date**, choose **Previous day** or **Next day** to
+read adjacent dates without opening the picker again. The controls stop at
+the current period’s bounds, including the saved snapshot date when offline.
+They retain the difference between a recorded zero and a missing day. They
+do not change the period, heatmap page, or saved preference, and they do not
+request data. Use **Show date in heatmap** to move the heatmap separately.

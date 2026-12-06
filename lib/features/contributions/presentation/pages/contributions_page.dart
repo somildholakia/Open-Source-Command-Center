@@ -298,6 +298,21 @@ class _ContributionsPageState extends State<ContributionsPage> {
     }
   }
 
+  void _stepInspectionDay({
+    required ContributionSummary summary,
+    required ContributionPeriod period,
+    required (String?, String?) owner,
+    required DateTime previous,
+    required DateTime next,
+  }) {
+    if (!_calendarStillCurrent(summary, period, owner) ||
+        _inspectedDay != previous ||
+        _periodCalendar(summary).pageForDay(next) == null) {
+      return;
+    }
+    setState(() => _inspectedDay = next);
+  }
+
   void _revealHeatmapDay({
     required ContributionSummary summary,
     required ContributionPeriod period,
@@ -418,6 +433,23 @@ class _ContributionsPageState extends State<ContributionsPage> {
         ? chosen
         : null;
 
+    VoidCallback? stepInspectionDay(int offset) {
+      if (inspectedDate == null) return null;
+      final adjacent = DateTime(
+        inspectedDate.year,
+        inspectedDate.month,
+        inspectedDate.day + offset,
+      );
+      if (calendar.pageForDay(adjacent) == null) return null;
+      return () => _stepInspectionDay(
+        summary: summary,
+        period: period,
+        owner: owner,
+        previous: inspectedDate,
+        next: adjacent,
+      );
+    }
+
     Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
       isSample: false,
       isSaved: state.isContributionSaved,
@@ -490,6 +522,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
             calendar: calendar,
             owner: owner,
           ),
+          onPreviousDay: stepInspectionDay(-1),
+          onNextDay: stepInspectionDay(1),
           onReveal: inspectedDate == null
               ? null
               : () => _revealHeatmapDay(
