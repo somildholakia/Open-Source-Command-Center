@@ -51,6 +51,24 @@ class ProfileRepositoryPage extends StatelessWidget {
     );
   }
 
+  void _retryFirstLoad(BuildContext context) {
+    final expected = scope;
+    final integration = context.read<IntegrationBloc>();
+    final state = integration.state;
+    if (expected == null ||
+        activeRepositoryBrowserScope(
+              repositoryBrowserSession(context.read<AuthBloc>().state),
+              integration,
+            ) !=
+            expected ||
+        state.isBusy ||
+        state.hasRepositorySnapshot ||
+        state.failure == null) {
+      return;
+    }
+    integration.add(const IntegrationDataRefreshRequested());
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.select(
@@ -65,6 +83,10 @@ class ProfileRepositoryPage extends StatelessWidget {
       return (
         repositories: state.repositories,
         caption: repositorySnapshotLabel(state),
+        canRetry:
+            !state.hasRepositorySnapshot &&
+            !state.isBusy &&
+            state.failure != null,
       );
     });
 
@@ -98,6 +120,17 @@ class ProfileRepositoryPage extends StatelessWidget {
                             ? 'This view is only available for the account that opened it.'
                             : 'Only the available GitHub page is shown. Browsing doesn’t refresh it.',
                       ),
+                      if (source?.canRetry ?? false) ...[
+                        AppSpacing.vSpaceSm,
+                        OutlinedButton(
+                          onPressed: () => _retryFirstLoad(context),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(48, 48),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                          ),
+                          child: const Text('Retry GitHub refresh'),
+                        ),
+                      ],
                       if (source == null && !context.canPop()) ...[
                         AppSpacing.vSpaceSm,
                         TextButton(
