@@ -681,3 +681,10 @@ testing a real device in both orientations.
 ## Results
 
 Record the device/Android version, APK commit SHA, passed checks, failures, and screenshots of any layout or functional issues. Manual device testing is not considered complete until the failed items are fixed and retested.
+
+### Refresh while browsing saved repositories
+When Profile’s repository browser still shows a saved page after a failed
+refresh, **Retry GitHub refresh** requests a new page without closing the
+browser. Saved rows remain visible while it runs. The action is hidden during
+that request, after a fresh page is loaded, and on an expired account route.
+Opening, searching, and navigating the saved list do not retry on their own.
