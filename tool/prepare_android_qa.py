@@ -1,6 +1,7 @@
 """Generate blank manual QA evidence for one exact Command Center debug APK."""
 
 import argparse
+import hmac
 import re
 import subprocess
 import sys
@@ -12,6 +13,7 @@ from verify_review_apk import verify
 
 APP_ID = "com.example.opensource_command_center"
 REVISION = re.compile(r"[0-9a-f]{40}")
+EXPECTED_APK_DIGEST = re.compile(r"[0-9a-fA-F]{64}")
 RECEIPT = re.compile(
     r"Source revision: ([0-9a-f]{40})\n"
     r"App version: ([!-~]{1,64})\n"
@@ -103,17 +105,36 @@ def check_installed(serial: str, apk_digest: str) -> None:
         raise ReviewError("The Android user or installed app changed during preflight. Run it again.")
 
 
-def prepare(apk: Path, receipt: Path, revision: str, serial: str | None) -> str:
+def prepare(
+    apk: Path, receipt: Path, revision: str, serial: str | None,
+    *, expected_apk_sha256: str | None = None,
+) -> str:
+    if expected_apk_sha256 is not None and not EXPECTED_APK_DIGEST.fullmatch(expected_apk_sha256):
+        raise ReviewError("Use the full SHA-256 digest of the expected APK.")
     verified = read_verified_receipt(apk, receipt, revision)
+    actual_digest = verified.rsplit(" ", 1)[1]
+    if expected_apk_sha256 is not None and not hmac.compare_digest(
+            actual_digest, expected_apk_sha256.lower()):
+        raise ReviewError("The APK SHA-256 does not match the independently expected digest.")
     if serial is not None:
-        check_installed(serial, verified.rsplit(" ", 1)[1])
-    return render_manual_report(verified, installed_checked=serial is not None)
+        check_installed(serial, actual_digest)
+    return render_manual_report(
+        verified, installed_checked=serial is not None,
+        trusted_digest_checked=expected_apk_sha256 is not None,
+    )
 
 
-def render_manual_report(verified: str, installed_checked: bool = False) -> str:
+def render_manual_report(
+    verified: str, installed_checked: bool = False,
+    *, trusted_digest_checked: bool = False,
+) -> str:
     device_state = (
         "matched for the current Android user on the selected device (ADB)"
         if installed_checked else "NOT CHECKED (no device selected)"
+    )
+    # Keep the archived blank template compatible with previously issued ZIPs.
+    digest_line = (
+        "- Independently expected APK digest: matched.\n" if trusted_digest_checked else ""
     )
     return f"""# Command Center: manual Android QA
 
@@ -122,7 +143,7 @@ def render_manual_report(verified: str, installed_checked: bool = False) -> str:
 {verified}
 
 - Selected APK digest and source stamp: verified.
-- Installed APK digest: {device_state}.
+{digest_line}- Installed APK digest: {device_state}.
 - Device class (physical / emulator), Android version and display size: **NOT RECORDED**
 - Font scaling, orientation and theme: **NOT RECORDED**
 - Fingerprint shown in Profile → Settings → About: **NOT RECORDED**
@@ -154,9 +175,13 @@ def main() -> int:
     parser.add_argument("--receipt", type=Path, required=True)
     parser.add_argument("--revision", required=True, help="expected full review commit")
     parser.add_argument("--serial", help="optional explicitly selected local ADB device")
+    parser.add_argument("--expected-apk-sha256", help="independently trusted raw APK SHA-256")
     args = parser.parse_args()
     try:
-        report = prepare(args.apk, args.receipt, args.revision, args.serial)
+        report = prepare(
+            args.apk, args.receipt, args.revision, args.serial,
+            expected_apk_sha256=args.expected_apk_sha256,
+        )
     except ReviewError as exc:
         print(f"Android QA preflight stopped: {exc}", file=sys.stderr)
         return 1
