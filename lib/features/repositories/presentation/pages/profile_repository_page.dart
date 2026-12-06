@@ -123,9 +123,9 @@ class ProfileRepositoryPage extends StatelessWidget {
                       ),
                       if (source?.checkingSaved ?? false) ...[
                         AppSpacing.vSpaceSm,
-                        const Semantics(
+                        Semantics(
                           liveRegion: true,
-                          child: Text(
+                          child: const Text(
                             'Checking GitHub for updates. Showing saved repositories.',
                           ),
                         ),
