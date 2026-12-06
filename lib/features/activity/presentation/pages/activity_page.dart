@@ -495,9 +495,19 @@ class _ActivityPageState extends State<ActivityPage> {
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
-    final referencePattern = RegExp(r'^#[0-9]+$');
-    final references = terms.where(referencePattern.hasMatch).toList();
-    final words = terms.where((term) => !referencePattern.hasMatch(term));
+    final referencePattern = RegExp(
+      r'^(?:([a-z0-9_.-]+/[a-z0-9_.-]+))?(#[0-9]+)$',
+    );
+    final references = <RegExpMatch>[];
+    final words = <String>[];
+    for (final term in terms) {
+      final reference = referencePattern.firstMatch(term);
+      if (reference == null) {
+        words.add(term);
+      } else {
+        references.add(reference);
+      }
+    }
     final now = DateTime.now();
     final items = loaded
         .where((activity) {
@@ -509,9 +519,13 @@ class _ActivityPageState extends State<ActivityPage> {
           final title = activity.title.toLowerCase();
           final repository = activity.repository.toLowerCase();
           final number = activity.identifier?.trim().toLowerCase() ?? '';
-          // A hash-prefixed query is a GitHub reference, not a substring
-          // search: #42 is not #421 or a mention inside another title.
-          if (!references.every((reference) => number == reference)) {
+          // Match a GitHub reference, not a substring or a title mention.
+          // An attached owner/repo qualifier must match the whole repository.
+          if (!references.every((reference) {
+            final qualifier = reference.group(1);
+            return number == reference.group(2) &&
+                (qualifier == null || repository == qualifier);
+          })) {
             return false;
           }
           return words.every(

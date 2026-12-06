@@ -108,7 +108,7 @@ Future<void> exerciseActivityTypePreference(
         repository: entry.$3,
         title: entry.$1,
         identifier: switch (entry.$1) {
-          'Saved review in telescope' => '#42',
+          'Saved review in telescope' || 'Saved review elsewhere' => '#42',
           'Previous fixture review' => '#421',
           _ => null,
         },
@@ -267,7 +267,7 @@ Future<void> exerciseActivityTypePreference(
     expect(selected('All'), isTrue);
     expect(dateState('All loaded'), findsOneWidget);
     final before = requests();
-    await typeQuery(value: '#42', expectMatch: true);
+    await typeQuery(value: '$repository#42', expectMatch: true);
     await tapVisible(find.byTooltip('Clear activity search'));
     expect(query(), isEmpty);
     expect(requests(), before);

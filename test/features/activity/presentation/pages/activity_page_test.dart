@@ -387,6 +387,63 @@ void main() {
     );
 
     testWidgets(
+      'qualified Activity reference matches the exact loaded repository',
+      (tester) async {
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          profile: sampleProfile(),
+          activities: [
+            sampleActivity(
+              id: 'repo-42',
+              type: DeveloperActivityType.pullRequestOpened,
+              title: 'Reader report',
+              repository: 'org/reader',
+              identifier: '#42',
+            ),
+            sampleActivity(
+              id: 'sibling-42',
+              type: DeveloperActivityType.pullRequestOpened,
+              title: 'Sibling report',
+              repository: 'org/reader-kit',
+              identifier: '#42',
+            ),
+            sampleActivity(
+              id: 'repo-421',
+              type: DeveloperActivityType.pullRequestOpened,
+              title: 'Reader report prefix',
+              repository: 'org/reader',
+              identifier: '#421',
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          createTestWidget(provider: provider, store: connectedStore()),
+        );
+        await settle(tester);
+        final before = provider.fetchActivityCalls;
+        final search = find.byType(TextField);
+        Future<void> searchFor(String query) async {
+          await tester.ensureVisible(search);
+          await tester.enterText(search, query);
+          await tester.testTextInput.receiveAction(TextInputAction.search);
+          await tester.pumpAndSettle();
+        }
+
+        await searchFor('#42');
+        expect(find.text('2 of 3 loaded activities'), findsOneWidget);
+        await searchFor('  ORG/READER#42   report ');
+        expect(find.text('1 of 3 loaded activities'), findsOneWidget);
+        expect(loadedActivityTitles(), ['Reader report']);
+        await searchFor('org/read#42');
+        expect(
+          find.text('No loaded activities match your search and filters.'),
+          findsOneWidget,
+        );
+        expect(provider.fetchActivityCalls, before);
+      },
+    );
+
+    testWidgets(
       'saved empty feed is distinguishable from a first failed sync',
       (tester) async {
         final provider = FakeDeveloperProvider(
