@@ -47,6 +47,7 @@ class ManualQaTest(unittest.TestCase):
         self.assertIn(self.revision, report)
         self.assertIn(self.digest, report)
         self.assertIn("Installed APK digest: NOT CHECKED", report)
+        self.assertNotIn("Independently expected APK digest", report)
         self.assertEqual(report.count("| NOT RUN |"), 7)
         self.assertNotIn(str(self.apk), report)
 
@@ -85,7 +86,11 @@ class ManualQaTest(unittest.TestCase):
                     self.android_user + "\n",
                 )
             ]
-            report = prepare(self.apk, self.receipt, self.revision, self.serial)
+            report = prepare(
+                self.apk, self.receipt, self.revision, self.serial,
+                expected_apk_sha256=self.digest.upper(),
+            )
+        self.assertIn("Independently expected APK digest: matched", report)
         shell = ["adb", "-s", self.serial, "shell"]
         user_query = [*shell, "am", "get-current-user"]
         scoped_app = [*shell, "pm", "path", "--user", self.android_user, APP_ID]
@@ -214,3 +219,27 @@ class ManualQaTest(unittest.TestCase):
             with self.assertRaises(ReviewError) as error:
                 check_installed(self.serial, self.digest)
         self.assertNotIn(self.serial, str(error.exception))
+
+    def test_cli_binds_the_no_device_report_to_the_expected_raw_apk(self):
+        cli = [sys.executable, str(self.cli), "--apk", str(self.apk), "--receipt",
+               str(self.receipt), "--revision", self.revision,
+               "--expected-apk-sha256", self.digest.upper()]
+        exact = subprocess.run(cli, capture_output=True, text=True, check=True)
+        self.assertIn("Independently expected APK digest: matched", exact.stdout)
+        self.assertIn("Installed APK digest: NOT CHECKED", exact.stdout)
+        with ZipFile(self.apk, "a") as archive:
+            archive.writestr("different-build", "different bytes, same stamp")
+        self.receipt.write_text(verify(self.apk, self.revision, self.version) + "\n")
+        second = subprocess.run(cli, capture_output=True, text=True)
+        self.assertEqual(second.returncode, 1)
+        self.assertEqual(second.stdout, "")
+        self.assertIn("does not match the independently expected digest", second.stderr)
+
+    def test_untrusted_or_malformed_digest_does_not_touch_adb(self):
+        for candidate, reason in [("b" * 64, "independently expected"),
+                                  ("", "full SHA-256"), ("0" * 63, "full SHA-256")]:
+            with self.subTest(candidate=candidate), patch("prepare_android_qa.adb_read") as adb:
+                with self.assertRaisesRegex(ReviewError, reason):
+                    prepare(self.apk, self.receipt, self.revision, self.serial,
+                            expected_apk_sha256=candidate)
+                adb.assert_not_called()
