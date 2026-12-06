@@ -277,6 +277,33 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                     ),
                 ],
               ),
+              if (activeFilters.length == 2)
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xxs,
+                  children: [
+                    TextButton(
+                      onPressed: () => setState(
+                        () => _filters = (
+                          visibility: _Visibility.any,
+                          kind: _filters.kind,
+                        ),
+                      ),
+                      style: _buttonStyle,
+                      child: const Text('Clear visibility filter'),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(
+                        () => _filters = (
+                          visibility: _filters.visibility,
+                          kind: _Kind.any,
+                        ),
+                      ),
+                      style: _buttonStyle,
+                      child: const Text('Clear repository type filter'),
+                    ),
+                  ],
+                ),
               AppSpacing.vSpaceXs,
               Semantics(
                 liveRegion: true,
