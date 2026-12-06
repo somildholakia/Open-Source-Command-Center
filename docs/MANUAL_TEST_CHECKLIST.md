@@ -77,8 +77,14 @@ re-signs the artifact, use that store’s app-signing certificate (not the
 upload certificate) when checking the actual store-provided APK. The helper
 requires one valid APK signer, the expected signed package ID, and a
 non-debuggable manifest. Do not use `--allow-debuggable` for a release; it is
-only for known debug review APKs and marks the report accordingly. The helper
-reports the checked artifact checksum but does not verify store distribution
+only for known debug review APKs and marks the report accordingly. When the
+trusted build or distribution record also supplies an independently obtained
+SHA-256 for the exact APK, pass `--expected-apk-sha256` and its 64 hexadecimal
+digits. A same-signer, same-package build with different bytes will then fail.
+Do not derive the expected digest from the file being checked. A channel that
+re-signs or repackages builds needs the trusted digest for its output, not the
+upload artifact. Without this input the report explicitly states that no
+trusted artifact digest was supplied. The helper does not verify store distribution
 or configured-device behavior, and is not an AAB verifier.
 
 The CI policy test uses
