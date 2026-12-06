@@ -12,15 +12,14 @@ from zlib import error as ZipPayloadError
 
 from prepare_android_qa import REVISION, ReviewError, read_verified_receipt, render_manual_report
 from smoke_review_apk_entry import parse_palette_evidence, parse_system_evidence, render_smoke_evidence
+from verify_review_apk import MAX_APK, MIB
 
 APK = "app-debug.apk"
 RECEIPT = "build-evidence.txt"
 SMOKE = "emulator-smoke-evidence.md"
 MANUAL = "manual-android-qa.md"
-MIB = 1024 * 1024
 MAX_ZIP = 256 * MIB
-KERNEL = "assets/flutter_assets/kernel_blob.bin"
-LIMITS = {APK: 256 * MIB, RECEIPT: 2048, SMOKE: 16 * 1024, MANUAL: 16 * 1024}
+LIMITS = {APK: MAX_APK, RECEIPT: 2048, SMOKE: 16 * 1024, MANUAL: 16 * 1024}
 
 
 def require_size(size: int, limit: int) -> None:
@@ -77,10 +76,6 @@ def verify_archive(
                         written += len(chunk)
                         require_size(written, LIMITS[APK])
                         output.write(chunk)
-                with ZipFile(apk) as embedded:
-                    kernel_entries = [info for info in embedded.infolist() if info.filename == KERNEL]
-                    if len(kernel_entries) != 1 or not 0 < kernel_entries[0].file_size <= 128 * MIB:
-                        raise ReviewError("Expected one bounded Flutter debug kernel in the APK.")
                 receipt = root / RECEIPT
                 receipt.write_bytes(archive.read(RECEIPT))
                 verified = read_verified_receipt(apk, receipt, revision)
