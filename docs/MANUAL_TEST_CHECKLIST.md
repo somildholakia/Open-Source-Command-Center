@@ -400,6 +400,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
+  With matching results visible, **Reset activity filters** clears search,
+  type and dates together. On a repository feed, it keeps the repository
+  selected and leaves the remembered main-feed type unchanged. The action
+  disappears once no activity filters remain.
 - [ ] Open **View activity details** on a saved result with a long title in a
   searched, repository-scoped feed. The read-only sheet shows the complete
   stored event, repository/reference, and localized date and clock time if
