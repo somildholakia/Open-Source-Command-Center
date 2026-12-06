@@ -346,6 +346,20 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('1 of 2 loaded activities'), findsOneWidget);
         expect(loadedActivityTitles(), ['Improve reader startup']);
+        final matchingReset = find.widgetWithText(
+          TextButton,
+          'Reset activity filters',
+        );
+        await tester.ensureVisible(matchingReset);
+        await tester.tap(matchingReset);
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+        expect(find.text('2 of 2 loaded activities'), findsOneWidget);
+        expect(matchingReset, findsNothing);
+        await tester.ensureVisible(search);
+        await tester.enterText(search, '  ORG/READER   #42  ');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
         final issues = find.widgetWithText(ChoiceChip, 'Issues');
         await Scrollable.ensureVisible(tester.element(issues), alignment: 0.25);
         await tester.pumpAndSettle();
