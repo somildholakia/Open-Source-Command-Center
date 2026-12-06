@@ -189,6 +189,7 @@ on:
       - improve/android-review-single-artifact
       - improve/android-release-signing-policy
       - improve/android-apk-signer-check
+      - improve/android-apk-release-identity
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
