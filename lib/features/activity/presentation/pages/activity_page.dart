@@ -516,6 +516,15 @@ class _ActivityPageState extends State<ActivityPage> {
         .map(ActivityItemData.fromDomain)
         .toList(growable: false);
 
+    final owner = _activityAccount(state);
+    void resetActivityFilters() => _applyFilter(
+      context,
+      ActivityFilter.all,
+      scope: scope,
+      owner: owner,
+      resetFilters: true,
+    );
+
     if (items.isEmpty) {
       return _ActivityContent(
         details: [
@@ -527,19 +536,16 @@ class _ActivityPageState extends State<ActivityPage> {
             actionLabel: scope != null && _dateFilter == ActivityDateFilter.all
                 ? 'Reset search and type'
                 : 'Reset activity filters',
-            onAction: () => _applyFilter(
-              context,
-              ActivityFilter.all,
-              scope: scope,
-              owner: _activityAccount(state),
-              resetFilters: true,
-            ),
+            onAction: resetActivityFilters,
           ),
         ],
       );
     }
 
-    final owner = _activityAccount(state);
+    final hasFilters =
+        terms.isNotEmpty ||
+        filter != ActivityFilter.all ||
+        _dateFilter != ActivityDateFilter.all;
     final appSessionActive = context.select<AuthBloc, bool>(
       (bloc) => bloc.state is AuthAuthenticated,
     );
@@ -553,6 +559,18 @@ class _ActivityPageState extends State<ActivityPage> {
             style: AppTypography.bodySmall,
           ),
         ),
+        if (hasFilters && _detailsAllowed(state))
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: resetActivityFilters,
+              child: const Text('Reset activity filters'),
+            ),
+          ),
         AppSpacing.vSpaceMd,
         if (scope == null) ...[
           const ActivityMilestonesCard(),
