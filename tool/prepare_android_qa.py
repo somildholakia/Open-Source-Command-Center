@@ -23,6 +23,7 @@ INSTALLED_PATH = re.compile(
     r"-[A-Za-z0-9_.~+=-]+/base\.apk"
 )
 SERIAL = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
+ANDROID_USER = re.compile(r"0|[1-9][0-9]{0,8}")
 
 
 class ReviewError(Exception):
@@ -68,20 +69,37 @@ def adb_read(serial: str, *args: str) -> str:
     return result.stdout.strip()
 
 
-def check_installed(serial: str, apk_digest: str) -> None:
-    if not SERIAL.fullmatch(serial) or serial.startswith("-"):
-        raise ReviewError("Provide one explicit, valid ADB device serial.")
-    output = adb_read(serial, "pm", "path", APP_ID)
+def foreground_user(serial: str) -> str:
+    user = adb_read(serial, "am", "get-current-user")
+    if not ANDROID_USER.fullmatch(user):
+        raise ReviewError("ADB could not identify the current Android user.")
+    return user
+
+
+def installed_base(serial: str, user: str) -> str:
+    output = adb_read(serial, "pm", "path", "--user", user, APP_ID)
     lines = output.splitlines()
     if len(lines) != 1 or not lines[0].startswith("package:"):
-        raise ReviewError("Expected one installed base APK for Command Center (no splits).")
+        raise ReviewError(
+            "Expected one installed Command Center base APK for the current Android user (no splits)."
+        )
     path = lines[0][len("package:"):]
     if not INSTALLED_PATH.fullmatch(path):
         raise ReviewError("The installed package path was not a Command Center base APK.")
+    return path
+
+
+def check_installed(serial: str, apk_digest: str) -> None:
+    if not SERIAL.fullmatch(serial) or serial.startswith("-"):
+        raise ReviewError("Provide one explicit, valid ADB device serial.")
+    user = foreground_user(serial)
+    path = installed_base(serial, user)
     output = adb_read(serial, "/system/bin/toybox", "sha256sum", path)
     matched = re.fullmatch(r"([0-9a-f]{64})[ \t]+" + re.escape(path), output)
     if matched is None or matched[1] != apk_digest:
         raise ReviewError("The installed APK does not match the selected review file.")
+    if installed_base(serial, user) != path or foreground_user(serial) != user:
+        raise ReviewError("The Android user or installed app changed during preflight. Run it again.")
 
 
 def prepare(apk: Path, receipt: Path, revision: str, serial: str | None) -> str:
@@ -93,7 +111,7 @@ def prepare(apk: Path, receipt: Path, revision: str, serial: str | None) -> str:
 
 def render_manual_report(verified: str, installed_checked: bool = False) -> str:
     device_state = (
-        "matched on selected device (ADB)"
+        "matched for the current Android user on the selected device (ADB)"
         if installed_checked else "NOT CHECKED (no device selected)"
     )
     return f"""# Command Center: manual Android QA

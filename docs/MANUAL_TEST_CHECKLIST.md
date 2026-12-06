@@ -94,10 +94,14 @@ python3 tool/prepare_android_qa.py --apk /path/to/extracted/app-debug.apk \
 After you manually install that single APK, you can add
 `--serial "<selected-ADB-device>"` to the same command. Choose a device you
 control from your local `adb devices` list; never share the serial. The helper
-does not install or modify anything. It reads only the installed Command Center base APK path and
-SHA-256 via the device you explicitly selected; the report never includes its
-serial, file path, or account data. Split installs, an unreadable installed APK,
-or any revision/digest mismatch stop preflight instead of creating evidence.
+does not install or modify anything. On a shared Android device, switch to the
+same Android user who will perform manual QA before running preflight. The
+helper checks that user’s installed Command Center base APK path and SHA-256
+via the device you selected. It checks the app path and user again before
+reporting a match. The report never includes the Android user number, device
+serial, file path, or account data. A missing app for that user, a detectable
+user switch or reinstall, split installs, an unreadable APK, or any
+revision/digest mismatch stop preflight instead of creating evidence.
 A report generated without ADB explicitly leaves installed bytes unchecked.
 A device match records a point-in-time file comparison, not device attestation.
 
