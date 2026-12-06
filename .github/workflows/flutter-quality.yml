@@ -94,6 +94,7 @@ on:
       - improve/android-apk-release-identity
       - improve/android-apk-exact-digest
       - improve/android-apk-version-code
+      - improve/android-manual-qa-expected-digest
   pull_request:
     branches:
       - main
@@ -192,6 +193,7 @@ on:
       - improve/android-apk-signer-check
       - improve/android-apk-release-identity
       - improve/android-apk-exact-digest
+      - improve/android-apk-version-code
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -284,6 +286,11 @@ jobs:
           python3 tool/prepare_android_qa.py --apk "$apk_dir/app-debug.apk" \
             --receipt "$apk_dir/build-evidence.txt" --revision "$oscc_revision" \
             > "$apk_dir/manual-android-qa.md"
+          expected_apk="$(awk '/^APK SHA-256: / {print $3}' "$apk_dir/build-evidence.txt")"
+          python3 tool/prepare_android_qa.py --apk "$apk_dir/app-debug.apk" \
+            --receipt "$apk_dir/build-evidence.txt" --revision "$oscc_revision" \
+            --expected-apk-sha256 "$expected_apk" > "$RUNNER_TEMP/qa-expected-digest.md"
+          grep -Fx -- '- Independently expected APK digest: matched.' "$RUNNER_TEMP/qa-expected-digest.md"
 
       - name: Verify Android release signing policy without building a release
         run: bash tool/check_android_release_signing_policy.sh
@@ -555,8 +562,10 @@ jobs:
           apk=build/app/outputs/flutter-apk/app-debug.apk
           python3 tool/verify_review_apk.py "$apk" "$oscc_revision" "$oscc_version" \
             > "$RUNNER_TEMP/installed-integration-receipt.txt"
+          expected_apk="$(awk '/^APK SHA-256: / {print $3}' "$RUNNER_TEMP/installed-integration-receipt.txt")"
           python3 tool/prepare_android_qa.py --apk "$apk" \
             --receipt "$RUNNER_TEMP/installed-integration-receipt.txt" \
-            --revision "$oscc_revision" --serial emulator-5554 \
+            --revision "$oscc_revision" --serial emulator-5554 --expected-apk-sha256 "$expected_apk" \
             > "$RUNNER_TEMP/emulator-qa.md"
           grep -Fx -- '- Installed APK digest: matched for the current Android user on the selected device (ADB).' "$RUNNER_TEMP/emulator-qa.md"
+          grep -Fx -- '- Independently expected APK digest: matched.' "$RUNNER_TEMP/emulator-qa.md"
