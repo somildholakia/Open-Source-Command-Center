@@ -51,7 +51,12 @@ class ProfileRepositoryPage extends StatelessWidget {
     );
   }
 
-  void _retryFirstLoad(BuildContext context) {
+  bool _canRetry(IntegrationState state) =>
+      !state.isBusy &&
+      state.failure != null &&
+      (!state.hasRepositorySnapshot || state.isRepositorySaved);
+
+  void _retryRepositories(BuildContext context) {
     final expected = scope;
     final integration = context.read<IntegrationBloc>();
     final state = integration.state;
@@ -61,9 +66,7 @@ class ProfileRepositoryPage extends StatelessWidget {
               integration,
             ) !=
             expected ||
-        state.isBusy ||
-        state.hasRepositorySnapshot ||
-        state.failure == null) {
+        !_canRetry(state)) {
       return;
     }
     integration.add(const IntegrationDataRefreshRequested());
@@ -83,10 +86,8 @@ class ProfileRepositoryPage extends StatelessWidget {
       return (
         repositories: state.repositories,
         caption: repositorySnapshotLabel(state),
-        canRetry:
-            !state.hasRepositorySnapshot &&
-            !state.isBusy &&
-            state.failure != null,
+        canRetry: _canRetry(state),
+        checkingSaved: state.isRepositorySaved && state.isBusy,
       );
     });
 
@@ -120,10 +121,19 @@ class ProfileRepositoryPage extends StatelessWidget {
                             ? 'This view is only available for the account that opened it.'
                             : 'Only the available GitHub page is shown. Browsing doesn’t refresh it.',
                       ),
+                      if (source?.checkingSaved ?? false) ...[
+                        AppSpacing.vSpaceSm,
+                        Semantics(
+                          liveRegion: true,
+                          child: const Text(
+                            'Checking GitHub for updates. Showing saved repositories.',
+                          ),
+                        ),
+                      ],
                       if (source?.canRetry ?? false) ...[
                         AppSpacing.vSpaceSm,
                         OutlinedButton(
-                          onPressed: () => _retryFirstLoad(context),
+                          onPressed: () => _retryRepositories(context),
                           style: OutlinedButton.styleFrom(
                             minimumSize: const Size(48, 48),
                             tapTargetSize: MaterialTapTargetSize.padded,

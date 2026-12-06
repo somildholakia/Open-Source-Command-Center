@@ -97,6 +97,7 @@ on:
       - improve/android-manual-qa-expected-digest
       - improve/step-contribution-days
       - improve/reset-activity-filters
+      - improve/refresh-saved-profile-repositories
   pull_request:
     branches:
       - main
@@ -198,6 +199,7 @@ on:
       - improve/android-apk-version-code
       - improve/android-manual-qa-expected-digest
       - improve/step-contribution-days
+      - improve/reset-activity-filters
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
