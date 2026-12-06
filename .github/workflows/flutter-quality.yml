@@ -475,4 +475,4 @@ jobs:
             --receipt "$RUNNER_TEMP/installed-integration-receipt.txt" \
             --revision "$oscc_revision" --serial emulator-5554 \
             > "$RUNNER_TEMP/emulator-qa.md"
-          grep -Fx -- '- Installed APK digest: matched on selected device (ADB).' "$RUNNER_TEMP/emulator-qa.md"
+          grep -Fx -- '- Installed APK digest: matched for the current Android user on the selected device (ADB).' "$RUNNER_TEMP/emulator-qa.md"
