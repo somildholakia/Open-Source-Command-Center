@@ -183,19 +183,21 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
 
     await openPicker();
     expect(tester.widget<DatePickerDialog>(picker).initialDate, peak);
-    await selectDay(zero);
+    await tap(inInspector('Next day'));
     expectDate(zero, '0 contributions reported.');
     expect(
       marked('Inspected day. No contributions on 2026-02-11'),
       findsOneWidget,
     );
-    await openPicker();
-    await selectDay(missing);
+    await tap(inInspector('Next day'));
     expectDate(missing, 'No contribution data reported for this date.');
     expect(
       marked('Inspected day. No contribution data for 2026-02-12'),
       findsOneWidget,
     );
+    await tap(inInspector('Previous day'));
+    expectDate(zero, '0 contributions reported.');
+    await tap(inInspector('Next day'));
     await openPicker();
     final l10n = MaterialLocalizations.of(tester.element(picker));
     await tap(
@@ -215,6 +217,38 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
       DateTime(2026, 3, 16),
     );
     await selectDay(currentZero);
+    expectDate(currentZero, '0 contributions reported.');
+    await tap(inInspector('Next day'));
+    expectDate(fetched, '2 contributions reported.');
+    expect(
+      tester
+          .widget<TextButton>(
+            find.ancestor(
+              of: inInspector('Next day'),
+              matching: find.byType(TextButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tap(inInspector('Previous day'));
+    await tap(inInspector('Previous day'));
+    expectDate(
+      DateTime(2026, 3, 16),
+      'No contribution data reported for this date.',
+    );
+    expect(
+      tester
+          .widget<TextButton>(
+            find.ancestor(
+              of: inInspector('Previous day'),
+              matching: find.byType(TextButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    await tap(inInspector('Next day'));
     expectDate(currentZero, '0 contributions reported.');
     expect(requests(), before);
 
