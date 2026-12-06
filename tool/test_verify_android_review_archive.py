@@ -163,7 +163,7 @@ class ReviewArchiveTest(unittest.TestCase):
         correct = self.members[preflight.MANUAL]
         for modified in [
             correct.replace("| NOT RUN |", "| PASS |", 1),
-            correct.replace("NOT CHECKED (no device selected)", "matched on selected device (ADB)"),
+            correct.replace("NOT CHECKED (no device selected)", "matched for the current Android user on the selected device (ADB)"),
             correct.replace(REVISION, "b" * 40),
         ]:
             with self.subTest(modified=modified):
