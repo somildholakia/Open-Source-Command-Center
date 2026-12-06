@@ -103,6 +103,7 @@ on:
       - improve/clear-individual-repository-filter
       - improve/exact-activity-reference
       - improve/qualified-activity-reference
+      - improve/return-to-latest-contribution-weeks
   pull_request:
     branches:
       - main
@@ -210,6 +211,7 @@ on:
       - improve/describe-repository-metadata
       - improve/clear-individual-repository-filter
       - improve/exact-activity-reference
+      - improve/qualified-activity-reference
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

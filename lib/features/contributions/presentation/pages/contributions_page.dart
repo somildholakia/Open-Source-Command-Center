@@ -471,6 +471,20 @@ class _ContributionsPageState extends State<ContributionsPage> {
       );
     }
 
+    void showHistoryPage(int requested) {
+      if (!_calendarStillCurrent(summary, period, owner) ||
+          requested < 0 ||
+          requested >= _periodCalendar(summary).pageCount) {
+        return;
+      }
+      setState(() => _historyPage = requested);
+    }
+
+    final pageButtonStyle = TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    );
+
     Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
       isSample: false,
       isSaved: state.isContributionSaved,
@@ -603,24 +617,37 @@ class _ContributionsPageState extends State<ContributionsPage> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             TextButton.icon(
-              onPressed: page + 1 < pageCount
-                  ? () => setState(() => _historyPage = page + 1)
+              onPressed: canInspect && page + 1 < pageCount
+                  ? () => showHistoryPage(page + 1)
                   : null,
+              style: pageButtonStyle,
               icon: const Icon(Icons.chevron_left_rounded),
               label: const Text('Earlier weeks'),
             ),
             TextButton.icon(
-              onPressed: page > 0
-                  ? () => setState(() => _historyPage = page - 1)
+              onPressed: canInspect && page > 0
+                  ? () => showHistoryPage(page - 1)
                   : null,
+              style: pageButtonStyle,
               icon: const Icon(Icons.chevron_right_rounded),
               label: const Text('Later weeks'),
+            ),
+            TextButton.icon(
+              onPressed: canInspect && page > 0
+                  ? () => showHistoryPage(0)
+                  : null,
+              style: pageButtonStyle,
+              icon: const Icon(Icons.skip_next_rounded),
+              label: const Text('Latest weeks'),
             ),
           ],
         ),
         Semantics(
           liveRegion: true,
-          child: Text('Weeks ${start + 1}–$end of ${calendar.weekCount}'),
+          child: Text(
+            'Weeks ${start + 1}–$end of ${calendar.weekCount}',
+            key: const ValueKey('contribution-history-position'),
+          ),
         ),
       ],
       if (isYear && !state.isDisconnecting && !state.needsDisconnectRetry) ...[
