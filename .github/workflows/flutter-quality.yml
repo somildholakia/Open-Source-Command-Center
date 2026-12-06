@@ -89,6 +89,7 @@ on:
       - improve/activity-first-load-announcement
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
+      - improve/android-release-signing-policy
   pull_request:
     branches:
       - main
@@ -182,6 +183,7 @@ on:
       - improve/profile-first-repository-retry
       - improve/activity-first-load-announcement
       - improve/android-user-qa-preflight
+      - improve/android-review-single-artifact
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -275,6 +277,8 @@ jobs:
             --receipt "$apk_dir/build-evidence.txt" --revision "$oscc_revision" \
             > "$apk_dir/manual-android-qa.md"
 
+      - name: Verify Android release signing policy without building a release
+        run: bash tool/check_android_release_signing_policy.sh
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 
