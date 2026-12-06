@@ -85,7 +85,7 @@ class ProgressAchievementCard extends StatelessWidget {
                       child: Text(
                         '+${status.xpReward} XP',
                         style: AppTypography.captionSmall.copyWith(
-                          color: colorScheme.primary,
+                          color: colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -141,11 +141,7 @@ class ProgressAchievementCard extends StatelessWidget {
                       child: Text(
                         unlocked ? 'UNLOCKED' : 'LOCKED',
                         style: AppTypography.captionSmall.copyWith(
-                          color: unlocked
-                              ? accent
-                              : colorScheme.onSurfaceVariant.withValues(
-                                  alpha: 0.6,
-                                ),
+                          color: colorScheme.onSurface,
                           fontWeight: FontWeight.w700,
                           fontSize: 9,
                           letterSpacing: 0.5,
@@ -156,9 +152,7 @@ class ProgressAchievementCard extends StatelessWidget {
                       Text(
                         'unlocked ${formatTimeAgo(unlockedAt, now: now)}',
                         style: AppTypography.captionSmall.copyWith(
-                          color: colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.7,
-                          ),
+                          color: colorScheme.onSurfaceVariant,
                           fontSize: 10,
                         ),
                       ),

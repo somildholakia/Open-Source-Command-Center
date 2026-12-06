@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/activity/presentation/widgets/activity_item.dart';
@@ -424,6 +425,32 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     expect(earnedDialog, findsNothing);
   }
 
+  Future<void> checkAchievementText(Finder card, List<Pattern> labels) async {
+    final initialTheme = ThemePreference.notifier.value;
+    try {
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        ThemePreference.notifier.value = mode;
+        await tester.pumpAndSettle();
+        expect(
+          Theme.of(tester.element(card)).brightness,
+          mode == ThemeMode.light ? Brightness.light : Brightness.dark,
+        );
+        for (final label in labels) {
+          final text = find.descendant(
+            of: card,
+            matching: find.textContaining(label),
+          );
+          await revealControl(text);
+          expectReadableText(tester, text);
+        }
+        expect(tester.takeException(), isNull);
+      }
+    } finally {
+      ThemePreference.notifier.value = initialTheme;
+      await tester.pumpAndSettle();
+    }
+  }
+
   final beforeBadges = requests();
   await openEarnedAchievements(aliceProgression);
   final priorBadge = find.descendant(
@@ -436,7 +463,28 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     findsOneWidget,
   );
   expect(requests(), beforeBadges);
+  final earnedBadge = find.descendant(
+    of: earnedDialog,
+    matching: find.widgetWithText(ProgressAchievementCard, 'Release Engineer'),
+  );
+  await checkAchievementText(earnedBadge, [
+    RegExp(r'^\+\d+ XP$'),
+    RegExp(r'^UNLOCKED$'),
+    RegExp(r'^unlocked '),
+  ]);
   await closeEarnedAchievements();
+  await openTab('/progress');
+  final lockedBadge = find
+      .byWidgetPredicate(
+        (widget) =>
+            widget is ProgressAchievementCard && !widget.status.unlocked,
+      )
+      .first;
+  await checkAchievementText(lockedBadge, [
+    RegExp(r'^\+\d+ XP$'),
+    RegExp(r'^LOCKED$'),
+  ]);
+  await openTab('/profile');
   expect(requests(), beforeBadges);
 
   final shareProfile = find.widgetWithText(
