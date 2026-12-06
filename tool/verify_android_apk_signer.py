@@ -1,4 +1,4 @@
-"""Verify a single APK signature against an independently trusted certificate."""
+"""Verify an APK signer, package ID and debugging policy before distribution."""
 
 import argparse
 import hashlib
@@ -14,6 +14,8 @@ from tempfile import TemporaryDirectory
 from verify_review_apk import CHUNK_BYTES, MIB, file_identity
 
 MAX_SIGNED_APK = 512 * MIB
+PACKAGE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
+BADGING_PACKAGE = re.compile(r"package: name='([^']+)'(?: .*|$)")
 SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 COLON_SHA256 = re.compile(r"(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}")
 SIGNER = re.compile(r"Signer #([1-9][0-9]*) certificate SHA-256 digest: ([0-9a-fA-F]{64})")
@@ -57,7 +59,42 @@ def verified_signer(apksigner: str, read_only_copy: Path) -> str:
     return fingerprints[0][1]
 
 
-def verify(apk: Path, expected_fingerprint: str, apksigner: str) -> str:
+def verified_manifest(aapt2: str, read_only_copy: Path) -> tuple[str, bool]:
+    try:
+        result = subprocess.run(
+            [aapt2, "dump", "badging", str(read_only_copy)],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            timeout=120,
+        )
+    except (OSError, subprocess.SubprocessError):
+        raise SignerCheckError("Android SDK aapt2 could not inspect the APK manifest.") from None
+    if result.returncode != 0:
+        raise SignerCheckError("Android SDK aapt2 rejected the APK manifest.")
+
+    lines = [line.strip() for line in result.stdout.splitlines()]
+    package = [line for line in lines if line.startswith("package:")]
+    match = BADGING_PACKAGE.fullmatch(package[0]) if len(package) == 1 else None
+    if match is None or not PACKAGE_ID.fullmatch(match[1]):
+        raise SignerCheckError("Expected one valid package ID in the signed APK manifest.")
+    return match[1], any(line.startswith("application-debuggable") for line in lines)
+
+
+def verify(
+    apk: Path,
+    expected_fingerprint: str,
+    apksigner: str,
+    *,
+    expected_package: str,
+    aapt2: str,
+    allow_debuggable: bool = False,
+) -> str:
+    if not PACKAGE_ID.fullmatch(expected_package):
+        raise SignerCheckError("Supply the expected Android package ID.")
     expected = normalize_expected(expected_fingerprint)
     digest = hashlib.sha256()
     try:
@@ -79,19 +116,27 @@ def verify(apk: Path, expected_fingerprint: str, apksigner: str) -> str:
             if copied != before.st_size:
                 raise SignerCheckError("The selected APK changed during verification.")
             actual = verified_signer(apksigner, staged)
+            if not hmac.compare_digest(actual, expected):
+                raise SignerCheckError("The verified signer differs from the trusted certificate.")
+            package, debuggable = verified_manifest(aapt2, staged)
+            if package != expected_package:
+                raise SignerCheckError("The signed APK package ID differs from the expected ID.")
+            if debuggable and not allow_debuggable:
+                raise SignerCheckError("The signed APK is debuggable and cannot pass a release check.")
             if (file_identity(before) != file_identity(os.fstat(source.fileno()))
                     or file_identity(before) != file_identity(apk.stat())):
                 raise SignerCheckError("The selected APK changed during verification.")
     except OSError:
         raise SignerCheckError("The APK could not be read or staged intact.") from None
 
-    if not hmac.compare_digest(actual, expected):
-        raise SignerCheckError("The verified signer differs from the trusted certificate.")
+    disposition = "debuggable (explicit review allowance)" if debuggable else "not debuggable"
     return (
-        "APK signature verified and signer matches the supplied trusted fingerprint.\n"
+        "APK signature and expected package ID verified.\n"
+        f"Package ID: {package}\n"
+        f"Debug policy: {disposition}\n"
         f"Signer certificate SHA-256: {actual}\n"
         f"APK SHA-256: {digest.hexdigest()}\n"
-        "Package identity, configured-device testing and distribution were not verified."
+        "Configured-device testing and distribution were not verified."
     )
 
 
@@ -99,10 +144,17 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--expected-cert-sha256", required=True)
+    parser.add_argument("--expected-package", required=True)
     parser.add_argument("--apksigner", default="apksigner", help="trusted Android SDK executable")
+    parser.add_argument("--aapt2", default="aapt2", help="trusted Android SDK executable")
+    parser.add_argument("--allow-debuggable", action="store_true", help="debug review only; not for release")
     args = parser.parse_args()
     try:
-        print(verify(args.apk, args.expected_cert_sha256, args.apksigner))
+        print(verify(
+            args.apk, args.expected_cert_sha256, args.apksigner,
+            expected_package=args.expected_package, aapt2=args.aapt2,
+            allow_debuggable=args.allow_debuggable,
+        ))
     except SignerCheckError as exc:
         print(f"Android APK signer check stopped: {exc}", file=sys.stderr)
         return 1
