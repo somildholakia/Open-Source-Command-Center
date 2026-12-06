@@ -154,6 +154,19 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     await tap(find.byKey(const ValueKey('navigation-/contributions')));
     expect(hasGridDate(peak), isFalse);
+    final range = find.byKey(const ValueKey('contribution-history-dates'));
+    final announcement = find.byKey(
+      const ValueKey('contribution-history-announcement'),
+    );
+    final rangeL10n = MaterialLocalizations.of(tester.element(range));
+    final newest = tester.widget<Text>(range).data;
+    expect(newest, endsWith(rangeL10n.formatCompactDate(fetched)));
+    final latestAnnouncement = tester.widget<Semantics>(announcement);
+    expect(latestAnnouncement.properties.liveRegion, isTrue);
+    expect(
+      latestAnnouncement.properties.label,
+      endsWith(rangeL10n.formatFullDate(fetched)),
+    );
     final before = requests();
     await openPicker(first: true);
     final lastYear = tester.widget<DatePickerDialog>(picker);
@@ -180,6 +193,15 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     expect(viewport, findsOneWidget);
     expect(tester.getRect(viewport).contains(tester.getCenter(both)), isTrue);
+    final older = tester.widget<Text>(range).data;
+    expect(older, isNot(newest));
+    expect(older, isNot(contains(rangeL10n.formatCompactDate(fetched))));
+    await tap(find.text('Latest weeks'));
+    expect(tester.widget<Text>(range).data, newest);
+    expectDate(peak, '8 contributions reported.');
+    expect(requests(), before);
+    await tap(show);
+    expect(tester.widget<Text>(range).data, older);
 
     await openPicker();
     expect(tester.widget<DatePickerDialog>(picker).initialDate, peak);

@@ -44,8 +44,11 @@ shows a missing-data state rather than a zero total. The annual heatmap
 opens on the most recent four weeks; Earlier/Later weeks page through the
 whole range independently of the period totals. **Latest weeks** returns
 directly to the newest four-week page for the available snapshot. It does
-not change the selected period, selected inspection date, or comparison,
-and makes no provider request. The separate streak,
+not change the selected period, selected inspection date, or comparison.
+The pager shows and announces the exact local dates for the currently
+displayed page, clipped to the selected period and the saved snapshot end,
+rather than including padding dates from a partial week. Paging changes
+only the visible heatmap and makes no provider request. The separate streak,
 current-week context and complete-week comparison appear in the annual view.
 Week, month, or year is remembered as a device display preference, including
 when returning to the tab or reopening the app offline. It does not store any

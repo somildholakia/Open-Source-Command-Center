@@ -439,7 +439,48 @@ class _ContributionsPageState extends State<ContributionsPage> {
     final end = calendar.endOf(page);
     final start = calendar.startOf(page);
     final weeks = calendar.weeks(page);
-    final date = MaterialLocalizations.of(context).formatCompactDate;
+    final localizations = MaterialLocalizations.of(context);
+    final date = localizations.formatCompactDate;
+    Widget historyPosition() {
+      final firstCellDate = weeks.first.first.date;
+      final lastCellDate = weeks.last.last.date;
+      // Do not describe leading padding or days after the snapshot as visible
+      // observations. Missing observations inside these bounds stay missing.
+      final pageStart = firstCellDate.isBefore(window.start)
+          ? window.start
+          : firstCellDate;
+      final pageEnd = lastCellDate.isAfter(window.end)
+          ? window.end
+          : lastCellDate;
+      final pagePosition = 'Weeks ${start + 1}–$end of ${calendar.weekCount}';
+      final pageDates = pageStart == pageEnd
+          ? date(pageStart)
+          : '${date(pageStart)} to ${date(pageEnd)}';
+      final spokenDates = pageStart == pageEnd
+          ? localizations.formatFullDate(pageStart)
+          : '${localizations.formatFullDate(pageStart)} to '
+                '${localizations.formatFullDate(pageEnd)}';
+      return Semantics(
+        key: const ValueKey('contribution-history-announcement'),
+        liveRegion: true,
+        excludeSemantics: true,
+        label: '$pagePosition. Visible dates: $spokenDates',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              pagePosition,
+              key: const ValueKey('contribution-history-position'),
+            ),
+            Text(
+              'Visible dates: $pageDates',
+              key: const ValueKey('contribution-history-dates'),
+            ),
+          ],
+        ),
+      );
+    }
+
     final period = _period;
     final canInspect = _mayInspectCalendar(state);
     final owner = _owner(state);
@@ -642,13 +683,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
             ),
           ],
         ),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            'Weeks ${start + 1}–$end of ${calendar.weekCount}',
-            key: const ValueKey('contribution-history-position'),
-          ),
-        ),
+        historyPosition(),
       ],
       if (isYear && !state.isDisconnecting && !state.needsDisconnectRetry) ...[
         AppSpacing.vSpaceLg,
