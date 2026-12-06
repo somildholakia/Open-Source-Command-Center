@@ -183,6 +183,10 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
 
     await openPicker();
     expect(tester.widget<DatePickerDialog>(picker).initialDate, peak);
+    final pickerL10n = MaterialLocalizations.of(tester.element(picker));
+    await tap(
+      inPicker(find.widgetWithText(TextButton, pickerL10n.cancelButtonLabel)),
+    );
     await tap(inInspector('Next day'));
     expectDate(zero, '0 contributions reported.');
     expect(
