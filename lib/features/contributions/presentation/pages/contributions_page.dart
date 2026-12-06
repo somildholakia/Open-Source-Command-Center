@@ -209,6 +209,24 @@ class _ContributionsPageState extends State<ContributionsPage> {
     );
   }
 
+  void _refreshCalendar(
+    ConnectedAccountActionScope expected,
+    ContributionSummary? expectedSummary,
+  ) {
+    if (!mounted) return;
+    final bloc = context.read<IntegrationBloc>();
+    final current = bloc.state;
+    if (bloc.connectedActionScope != expected ||
+        current.isBusy ||
+        !identical(current.contributions, expectedSummary) ||
+        (expectedSummary == null
+            ? _visibleFailure(current) == null
+            : !current.isContributionSaved)) {
+      return;
+    }
+    bloc.add(const IntegrationDataRefreshRequested());
+  }
+
   Widget? _savedCalendarStatus(BuildContext context, IntegrationState state) {
     if (!state.isConnected ||
         state.isDisconnecting ||
@@ -217,6 +235,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
       return null;
     }
     final busy = state.isBusy;
+    final expected = context.read<IntegrationBloc>().connectedActionScope;
     final failure = _visibleFailure(state);
     final message = switch ((busy, failure)) {
       (true, _) => 'Checking GitHub for updates. Showing saved calendar.',
@@ -230,16 +249,14 @@ class _ContributionsPageState extends State<ContributionsPage> {
         icon: busy ? Icons.hourglass_top_rounded : Icons.cloud_off_rounded,
         message: message,
         isError: !busy && failure != null,
-        actionLabel: busy
+        actionLabel: busy || expected == null
             ? null
             : failure == null
             ? 'Refresh'
             : 'Retry',
-        onAction: busy
+        onAction: busy || expected == null
             ? null
-            : () => context.read<IntegrationBloc>().add(
-                const IntegrationDataRefreshRequested(),
-              ),
+            : () => _refreshCalendar(expected, state.contributions),
       ),
     );
   }
@@ -377,14 +394,18 @@ class _ContributionsPageState extends State<ContributionsPage> {
     // Failure with nothing cached for this screen.
     final failure = _visibleFailure(state);
     if (summary == null && failure != null) {
+      final expected = context.read<IntegrationBloc>().connectedActionScope;
       return [
-        StatusMessageCard(
-          icon: Icons.error_outline_rounded,
-          message: failureMessage(failure),
-          isError: true,
-          actionLabel: 'Retry',
-          onAction: () => context.read<IntegrationBloc>().add(
-            const IntegrationDataRefreshRequested(),
+        Semantics(
+          liveRegion: true,
+          child: StatusMessageCard(
+            icon: Icons.error_outline_rounded,
+            message: failureMessage(failure),
+            isError: true,
+            actionLabel: expected == null ? null : 'Retry',
+            onAction: expected == null
+                ? null
+                : () => _refreshCalendar(expected, null),
           ),
         ),
       ];
