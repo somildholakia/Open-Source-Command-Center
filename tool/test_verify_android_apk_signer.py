@@ -1,0 +1,93 @@
+"""Run the public CLI against isolated apksigner output and exit fixtures."""
+
+import hashlib
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from verify_android_apk_signer import normalize_expected, SignerCheckError
+
+
+class AndroidSignerVerifierTest(unittest.TestCase):
+    trusted = "ab" * 32
+    different = "cd" * 32
+
+    def setUp(self):
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        self.apk = self.root / "private-operator-artifact.apk"
+        self.apk.write_bytes(b"artifact bytes for a synthetic signer tool")
+        self.tool = self.root / "apksigner-fixture"
+        self.tool.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            "from pathlib import Path\n"
+            "assert sys.argv[1:3] == ['verify', '--print-certs']\n"
+            "staged = Path(sys.argv[3])\n"
+            "original = Path(os.environ['TEST_ORIGINAL'])\n"
+            "assert staged.name == 'artifact.apk' and staged != original\n"
+            "assert staged.read_bytes() == original.read_bytes()\n"
+            "if os.environ['TEST_SWAP'] == '1':\n"
+            "    replaced = original.with_suffix('.replacement')\n"
+            "    replaced.write_bytes(b'different bytes')\n"
+            "    replaced.replace(original)\n"
+            "print(os.environ['TEST_TOOL_STDOUT'])\n"
+            "sys.exit(int(os.environ['TEST_TOOL_EXIT']))\n"
+        )
+        self.tool.chmod(0o700)
+        self.cli = Path(__file__).with_name("verify_android_apk_signer.py")
+
+    def run_cli(self, signer_output, *, expected=None, exit_code=0, swap=False):
+        return subprocess.run(
+            [sys.executable, str(self.cli), "--apk", str(self.apk),
+             "--apksigner", str(self.tool), "--expected-cert-sha256",
+             self.trusted if expected is None else expected],
+            env=dict(os.environ, TEST_ORIGINAL=str(self.apk),
+                     TEST_TOOL_STDOUT=signer_output, TEST_TOOL_EXIT=str(exit_code),
+                     TEST_SWAP="1" if swap else "0"),
+            text=True, capture_output=True,
+        )
+
+    def signer(self, value, index=1):
+        return f"Signer #{index} certificate SHA-256 digest: {value}"
+
+    def test_cli_accepts_trusted_match_and_prints_exact_artifact_digest(self):
+        output = self.signer(self.trusted)
+        result = self.run_cli(
+            output, expected=":".join(["AB"] * 32),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(hashlib.sha256(self.apk.read_bytes()).hexdigest(), result.stdout)
+        self.assertIn(self.trusted, result.stdout)
+        self.assertNotIn(str(self.apk), result.stdout)
+        self.assertIn("distribution were not verified", result.stdout)
+
+    def test_cli_refuses_wrong_certificate_tool_failure_and_multiple_signers(self):
+        for output, status, reason in [
+            (self.signer(self.different), 0, "differs from the trusted"),
+            (self.signer(self.trusted) + "\n" + self.signer(self.different, 2), 0, "exactly one"),
+            ("Signer #1 certificate DN: private subject", 0, "exactly one"),
+            (self.signer(self.trusted) + "\nprivate diagnostic", 1, "rejected"),
+        ]:
+            with self.subTest(output=output, status=status):
+                result = self.run_cli(output, exit_code=status)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(reason, result.stderr)
+                self.assertNotIn(str(self.apk), result.stderr)
+                self.assertNotIn("private", result.stderr)
+
+    def test_cli_refuses_changed_original_after_verifying_its_snapshot(self):
+        result = self.run_cli(self.signer(self.trusted), swap=True)
+        self.assertIn("changed during verification", result.stderr)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+
+    def test_fingerprint_normalization_rejects_partial_or_ambiguous_values(self):
+        for value in ["ab", "aa:bb", "f" * 65, "not a fingerprint", "FULL " + self.trusted]:
+            with self.subTest(value=value), self.assertRaises(SignerCheckError):
+                normalize_expected(value)

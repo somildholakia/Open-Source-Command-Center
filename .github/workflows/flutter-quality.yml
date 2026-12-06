@@ -90,6 +90,7 @@ on:
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
       - improve/android-release-signing-policy
+      - improve/android-apk-signer-check
   pull_request:
     branches:
       - main
@@ -184,6 +185,7 @@ on:
       - improve/activity-first-load-announcement
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
+      - improve/android-release-signing-policy
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -279,6 +281,53 @@ jobs:
 
       - name: Verify Android release signing policy without building a release
         run: bash tool/check_android_release_signing_policy.sh
+      - name: Verify the exact signed debug fixture against its known certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          apksigner="$sdk/build-tools/36.0.0/apksigner"
+          if [[ ! -x "$apksigner" ]]; then
+            candidates=( "$sdk"/cmdline-tools/latest/bin/sdkmanager "$sdk"/cmdline-tools/*/bin/sdkmanager )
+            sdkmanager=
+            for candidate in "${candidates[@]}"; do
+              if [[ -x "$candidate" ]]; then
+                sdkmanager="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$sdkmanager" ]]; then
+              echo '::error::Android SDK command-line tools are required for the signer check.'
+              exit 1
+            fi
+            "$sdkmanager" --sdk_root="$sdk" --install 'build-tools;36.0.0'
+          fi
+          if [[ ! -x "$apksigner" ]]; then
+            echo '::error::The selected Android SDK Build Tools did not provide apksigner.'
+            exit 1
+          fi
+          # Gradle signingReport describes its configured keystore, not the
+          # APK, so this digest is obtained independently of the artifact.
+          (cd android && bash ./gradlew --offline --console=plain --quiet :app:signingReport) \
+            > "$RUNNER_TEMP/apk-debug-signing-report.txt"
+          expected="$(awk '
+            /^Variant: / { debug = $0 == "Variant: debug" }
+            debug && /^SHA-256: / { sub(/^SHA-256: /, ""); print; exit }
+          ' "$RUNNER_TEMP/apk-debug-signing-report.txt")"
+          if [[ ! "$expected" =~ ^([[:xdigit:]]{2}:){31}[[:xdigit:]]{2}$ ]]; then
+            echo '::error::Gradle did not report a SHA-256 fingerprint for its debug signer.'
+            exit 1
+          fi
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
+            --expected-cert-sha256 "$expected"
+          wrong="$(printf '%064d' 0)"
+          if python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
+            --expected-cert-sha256 "$wrong" >/dev/null 2>"$RUNNER_TEMP/incorrect-signer.txt"; then
+            echo 'The verifier incorrectly accepted a different signing certificate.' >&2
+            exit 1
+          fi
+          grep -Fq 'verified signer differs from the trusted certificate' "$RUNNER_TEMP/incorrect-signer.txt"
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 

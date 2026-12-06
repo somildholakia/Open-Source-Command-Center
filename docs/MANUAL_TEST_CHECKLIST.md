@@ -62,10 +62,25 @@ supply all four environment variables from your own secret store:
 Keep the keystore outside the checkout and do not paste values into commands,
 chat, CI logs or checked-in properties. Supplying only part of the configuration
 fails. Verify the real output’s release signing certificate against the
-independently trusted certificate before distribution. The CI policy test uses
+independently trusted certificate before distribution. For an APK, use:
+
+```bash
+python3 tool/verify_android_apk_signer.py --apk /path/to/artifact.apk \
+  --expected-cert-sha256 "<fingerprint from your trusted signing record>" \
+  --apksigner /path/to/Android/Sdk/build-tools/VERSION/apksigner
+```
+
+Do not take the expected fingerprint from the APK you are checking. If a store
+re-signs the artifact, use that store’s app-signing certificate (not the
+upload certificate) when checking the actual store-provided APK. The helper
+requires one valid APK signer and reports the verified artifact checksum. It
+does not verify package ID or store distribution, and is not an AAB verifier.
+
+The CI policy test uses
 a disposable key with `signingReport` only: it checks the unsigned default and
 configuration behavior without building or signing a release artifact. It does
-not satisfy the release-signing or distribution gate.
+not satisfy the release-signing or distribution gate. The separate signer
+verification regression uses the disposable, exact debug APK only.
 
 ## Prepare a manual QA report
 
