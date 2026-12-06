@@ -55,14 +55,16 @@ class AndroidSignerVerifierTest(unittest.TestCase):
         self.cli = Path(__file__).with_name("verify_android_apk_signer.py")
 
     def run_cli(self, signer_output, *, expected=None, exit_code=0,
-                swap=False, manifest=None, allow_debuggable=False, apk_digest=None):
+                swap=False, manifest=None, allow_debuggable=False, apk_digest=None,
+                version_code=None):
         return subprocess.run(
             [sys.executable, str(self.cli), "--apk", str(self.apk),
              "--apksigner", str(self.tool), "--expected-cert-sha256",
              self.trusted if expected is None else expected,
              "--expected-package", self.package, "--aapt2", str(self.aapt2),
              *(["--allow-debuggable"] if allow_debuggable else []),
-             *(["--expected-apk-sha256", apk_digest] if apk_digest is not None else [])],
+             *(["--expected-apk-sha256", apk_digest] if apk_digest is not None else []),
+             *(["--expected-version-code", version_code] if version_code is not None else [])],
             env=dict(os.environ, TEST_ORIGINAL=str(self.apk),
                      TEST_TOOL_STDOUT=signer_output, TEST_TOOL_EXIT=str(exit_code),
                      TEST_SWAP="1" if swap else "0",
@@ -160,3 +162,32 @@ class AndroidSignerVerifierTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1)
                 self.assertEqual(result.stdout, "")
                 self.assertIn("full SHA-256 digest", result.stderr)
+
+    def test_version_code_must_match_when_provided(self):
+        output = self.signer(self.trusted)
+        omitted = self.run_cli(output)
+        self.assertIn("Expected versionCode: not supplied", omitted.stdout)
+        exact = self.run_cli(output, version_code="1")
+        self.assertEqual(exact.returncode, 0, exact.stderr)
+        self.assertIn("Manifest versionCode: 1", exact.stdout)
+        self.assertIn("Expected versionCode: matched", exact.stdout)
+        wrong = self.run_cli(output, version_code="2")
+        self.assertEqual(wrong.returncode, 1)
+        self.assertEqual(wrong.stdout, "")
+        self.assertIn("versionCode differs from the expected versionCode", wrong.stderr)
+
+    def test_version_code_rejects_malformed_expected_or_signed_value(self):
+        output = self.signer(self.trusted)
+        for value in ("", "0", "-1", "01", "2147483648", " 1"):
+            with self.subTest(expected=value):
+                result = self.run_cli(output, version_code=value)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("positive Android versionCode", result.stderr)
+        for manifest in (self.badging.split(" versionCode=")[0],
+                         self.badging + " versionCode='1'",
+                         self.badging.replace("'1'", "'01'")):
+            with self.subTest(manifest=manifest):
+                result = self.run_cli(output, manifest=manifest, version_code="1")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("one valid versionCode", result.stderr)
