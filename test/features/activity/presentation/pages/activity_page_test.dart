@@ -328,9 +328,9 @@ void main() {
             sampleActivity(
               id: 'issue-a',
               type: DeveloperActivityType.issueOpened,
-              title: 'Reader startup diagnostic',
+              title: 'Reader follow-up for #42',
               repository: 'org/other',
-              identifier: '#142',
+              identifier: '#421',
             ),
           ],
         );
@@ -340,6 +340,12 @@ void main() {
         await settle(tester);
         final requests = provider.fetchActivityCalls;
         final search = find.byType(TextField);
+        await tester.ensureVisible(search);
+        await tester.enterText(search, '#42');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(find.text('1 of 2 loaded activities'), findsOneWidget);
+        expect(loadedActivityTitles(), ['Improve reader startup']);
         await tester.ensureVisible(search);
         await tester.enterText(search, '  ORG/READER   #42  ');
         await tester.testTextInput.receiveAction(TextInputAction.search);
