@@ -137,11 +137,11 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     final refreshGate = Completer<void>();
     provider
       ..dataFailure = null
-      ..onFetch = () => refreshGate.future
-        ..contributions = ContributionSummary(
-          fetchedAt: fetched,
-          dailyCounts: {...counts, '2026-03-03': 2},
-        );
+      ..contributions = ContributionSummary(
+        fetchedAt: fetched,
+        dailyCounts: {...counts, '2026-03-03': 2},
+      )
+      ..onFetch = () => refreshGate.future;
     final retry = find.widgetWithText(TextButton, 'Retry');
     final staleRetry = tester.widget<TextButton>(retry).onPressed!;
     await tester.ensureVisible(retry);
