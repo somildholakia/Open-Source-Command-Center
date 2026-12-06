@@ -306,14 +306,18 @@ jobs:
             echo '::error::The selected Android SDK Build Tools did not provide apksigner.'
             exit 1
           fi
-          # Read the expected certificate from the disposable Android SDK debug
-          # keystore, independently of the APK; no real release key is used.
-          keystore="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
-          if [[ ! -r "$keystore" ]]; then
-            echo '::error::The disposable Gradle debug keystore is missing.'
+          # Gradle signingReport describes its configured keystore, not the
+          # APK, so this digest is obtained independently of the artifact.
+          (cd android && bash ./gradlew --offline --console=plain --quiet :app:signingReport) \
+            > "$RUNNER_TEMP/apk-debug-signing-report.txt"
+          expected="$(awk '
+            /^Variant: / { debug = $0 == "Variant: debug" }
+            debug && /^SHA-256: / { sub(/^SHA-256: /, ""); print; exit }
+          ' "$RUNNER_TEMP/apk-debug-signing-report.txt")"
+          if [[ ! "$expected" =~ ^([[:xdigit:]]{2}:){31}[[:xdigit:]]{2}$ ]]; then
+            echo '::error::Gradle did not report a SHA-256 fingerprint for its debug signer.'
             exit 1
           fi
-          expected="$(keytool -exportcert -keystore "$keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)"
           apk=build/app/outputs/flutter-apk/app-debug.apk
           python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
             --expected-cert-sha256 "$expected"
