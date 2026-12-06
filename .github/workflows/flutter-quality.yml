@@ -95,6 +95,7 @@ on:
       - improve/android-apk-exact-digest
       - improve/android-apk-version-code
       - improve/android-manual-qa-expected-digest
+      - improve/step-contribution-days
   pull_request:
     branches:
       - main
@@ -194,6 +195,7 @@ on:
       - improve/android-apk-release-identity
       - improve/android-apk-exact-digest
       - improve/android-apk-version-code
+      - improve/android-manual-qa-expected-digest
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
