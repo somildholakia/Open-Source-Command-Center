@@ -700,3 +700,9 @@ name. Check that compact numeric badges announce star or fork units and
 relative update dates announce their purpose. A reported zero remains zero;
 a missing metric has no badge. Use TalkBack on a physical Android device
 to verify the complete interaction.
+
+When both repository filters are active, **Clear visibility filter** and
+**Clear repository type filter** remove only the chosen filter. The current
+search and sort remain in effect and no new GitHub request occurs. Test an
+empty combination and check that clearing either filter restores the matching
+loaded page without reopening the filter dialog.
