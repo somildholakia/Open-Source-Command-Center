@@ -403,6 +403,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Use a hash-prefixed number such as `#42` for an exact issue or pull-request
   reference. It excludes `#421` and titles that only mention `#42`. Combine
   it with an owner/repository term when multiple repositories are loaded.
+  For a one-token exact repository reference, enter `owner/repo#42`.
+  The qualifier matches the complete loaded repository, not a name prefix.
   With matching results visible, **Reset activity filters** clears search,
   type and dates together. On a repository feed, it keeps the repository
   selected and leaves the remembered main-feed type unchanged. The action
