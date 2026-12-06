@@ -16,6 +16,9 @@ from verify_review_apk import CHUNK_BYTES, MIB, file_identity
 MAX_SIGNED_APK = 512 * MIB
 PACKAGE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 BADGING_PACKAGE = re.compile(r"package: name='([^']+)'(?: .*|$)")
+BADGING_VERSION_CODE = re.compile(r"(?:^| )versionCode='([^']*)'(?= |$)")
+VERSION_CODE = re.compile(r"[1-9][0-9]{0,9}")
+MAX_VERSION_CODE = 2_147_483_647
 SHA256 = re.compile(r"[0-9a-fA-F]{64}")
 COLON_SHA256 = re.compile(r"(?:[0-9a-fA-F]{2}:){31}[0-9a-fA-F]{2}")
 SIGNER = re.compile(r"Signer #([1-9][0-9]*) certificate SHA-256 digest: ([0-9a-fA-F]{64})")
@@ -59,7 +62,11 @@ def verified_signer(apksigner: str, read_only_copy: Path) -> str:
     return fingerprints[0][1]
 
 
-def verified_manifest(aapt2: str, read_only_copy: Path) -> tuple[str, bool]:
+def valid_version_code(value: str) -> bool:
+    return VERSION_CODE.fullmatch(value) is not None and int(value) <= MAX_VERSION_CODE
+
+
+def verified_manifest(aapt2: str, read_only_copy: Path) -> tuple[str, bool, str | None]:
     try:
         result = subprocess.run(
             [aapt2, "dump", "badging", str(read_only_copy)],
@@ -81,7 +88,12 @@ def verified_manifest(aapt2: str, read_only_copy: Path) -> tuple[str, bool]:
     match = BADGING_PACKAGE.fullmatch(package[0]) if len(package) == 1 else None
     if match is None or not PACKAGE_ID.fullmatch(match[1]):
         raise SignerCheckError("Expected one valid package ID in the signed APK manifest.")
-    return match[1], any(line.startswith("application-debuggable") for line in lines)
+    version = BADGING_VERSION_CODE.findall(package[0])
+    first_field = re.match(r"package: name='[^']+' versionCode='([^']*)'(?: |$)", package[0])
+    version_code = None
+    if first_field is not None and len(version) == 1 and valid_version_code(first_field[1]):
+        version_code = first_field[1]
+    return match[1], any(line.startswith("application-debuggable") for line in lines), version_code
 
 
 def verify(
@@ -93,12 +105,15 @@ def verify(
     aapt2: str,
     allow_debuggable: bool = False,
     expected_apk_sha256: str | None = None,
+    expected_version_code: str | None = None,
 ) -> str:
     if not PACKAGE_ID.fullmatch(expected_package):
         raise SignerCheckError("Supply the expected Android package ID.")
     expected = normalize_expected(expected_fingerprint)
     if expected_apk_sha256 is not None and not SHA256.fullmatch(expected_apk_sha256):
         raise SignerCheckError("Supply the full SHA-256 digest of the expected APK.")
+    if expected_version_code is not None and not valid_version_code(expected_version_code):
+        raise SignerCheckError("Supply a positive Android versionCode within the supported range.")
     digest = hashlib.sha256()
     try:
         with apk.open("rb") as source, TemporaryDirectory(prefix="oscc-apk-signer-") as tmp:
@@ -125,9 +140,13 @@ def verify(
             actual = verified_signer(apksigner, staged)
             if not hmac.compare_digest(actual, expected):
                 raise SignerCheckError("The verified signer differs from the trusted certificate.")
-            package, debuggable = verified_manifest(aapt2, staged)
+            package, debuggable, version_code = verified_manifest(aapt2, staged)
             if package != expected_package:
                 raise SignerCheckError("The signed APK package ID differs from the expected ID.")
+            if expected_version_code is not None and version_code is None:
+                raise SignerCheckError("Expected one valid versionCode in the signed APK manifest.")
+            if expected_version_code is not None and version_code != expected_version_code:
+                raise SignerCheckError("The signed APK versionCode differs from the expected versionCode.")
             if debuggable and not allow_debuggable:
                 raise SignerCheckError("The signed APK is debuggable and cannot pass a release check.")
             if (file_identity(before) != file_identity(os.fstat(source.fileno()))
@@ -140,6 +159,8 @@ def verify(
     return (
         "APK signature and expected package ID verified.\n"
         f"Package ID: {package}\n"
+        f"Manifest versionCode: {version_code if version_code is not None else 'not available'}\n"
+        f"Expected versionCode: {'matched' if expected_version_code is not None else 'not supplied'}\n"
         f"Debug policy: {disposition}\n"
         f"Signer certificate SHA-256: {actual}\n"
         f"APK SHA-256: {actual_digest}\n"
@@ -153,6 +174,7 @@ def main() -> int:
     parser.add_argument("--apk", type=Path, required=True)
     parser.add_argument("--expected-cert-sha256", required=True)
     parser.add_argument("--expected-package", required=True)
+    parser.add_argument("--expected-version-code", help="expected Android manifest versionCode")
     parser.add_argument("--expected-apk-sha256", help="trusted SHA-256 of the exact expected APK bytes")
     parser.add_argument("--apksigner", default="apksigner", help="trusted Android SDK executable")
     parser.add_argument("--aapt2", default="aapt2", help="trusted Android SDK executable")
@@ -164,6 +186,7 @@ def main() -> int:
             expected_package=args.expected_package, aapt2=args.aapt2,
             allow_debuggable=args.allow_debuggable,
             expected_apk_sha256=args.expected_apk_sha256,
+            expected_version_code=args.expected_version_code,
         ))
     except SignerCheckError as exc:
         print(f"Android APK signer check stopped: {exc}", file=sys.stderr)

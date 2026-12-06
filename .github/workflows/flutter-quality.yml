@@ -93,6 +93,7 @@ on:
       - improve/android-apk-signer-check
       - improve/android-apk-release-identity
       - improve/android-apk-exact-digest
+      - improve/android-apk-version-code
   pull_request:
     branches:
       - main
@@ -190,6 +191,7 @@ on:
       - improve/android-release-signing-policy
       - improve/android-apk-signer-check
       - improve/android-apk-release-identity
+      - improve/android-apk-exact-digest
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -329,8 +331,10 @@ jobs:
           package=com.example.opensource_command_center
           digest="$(awk '/^APK SHA-256: / {print $3}' build/app/outputs/flutter-apk/build-evidence.txt)"
           [[ "$digest" =~ ^[0-9a-fA-F]{64}$ ]]
+          build_number="$(awk '/^App version: / {split($3, v, "+"); print v[2]}' build/app/outputs/flutter-apk/build-evidence.txt)"
+          [[ "$build_number" =~ ^[1-9][0-9]*$ ]]
           "${verifier[@]}" --expected-cert-sha256 "$expected" --expected-package "$package" \
-            --expected-apk-sha256 "$digest" --allow-debuggable
+            --expected-apk-sha256 "$digest" --expected-version-code "$build_number" --allow-debuggable
           expect_refusal() {
             local reason="$1"
             shift
@@ -340,6 +344,10 @@ jobs:
             fi
             grep -Fq "$reason" "$RUNNER_TEMP/apk-identity-refused.txt"
           }
+          wrong_build=1
+          if [[ "$build_number" == "$wrong_build" ]]; then wrong_build=2; fi
+          expect_refusal 'versionCode differs from the expected versionCode' \
+            --expected-cert-sha256 "$expected" --expected-package "$package" --expected-version-code "$wrong_build" --allow-debuggable
           wrong="$(printf '%064d' 0)"
           expect_refusal 'APK SHA-256 differs from the trusted artifact digest' \
             --expected-cert-sha256 "$expected" --expected-package "$package" --expected-apk-sha256 "$wrong" --allow-debuggable
