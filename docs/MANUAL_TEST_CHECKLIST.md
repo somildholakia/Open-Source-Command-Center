@@ -400,6 +400,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Activity, search by title, repository, or issue/PR number and
   combine that search with a type filter. Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
+  Use a hash-prefixed number such as `#42` for an exact issue or pull-request
+  reference. It excludes `#421` and titles that only mention `#42`. Combine
+  it with an owner/repository term when multiple repositories are loaded.
   With matching results visible, **Reset activity filters** clears search,
   type and dates together. On a repository feed, it keeps the repository
   selected and leaves the remembered main-feed type unchanged. The action
