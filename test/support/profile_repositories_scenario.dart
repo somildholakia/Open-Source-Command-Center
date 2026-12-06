@@ -181,6 +181,11 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
 
   final authService = _RepositoryBrowserAuth();
   final disconnectGate = Completer<void>();
+  final firstRepositoryGate = Completer<void>();
+  final retryFirstRepository = find.widgetWithText(
+    OutlinedButton,
+    'Retry GitHub refresh',
+  );
   try {
     await tester.pumpWidget(
       App(authService: authService, developerProvider: provider),
@@ -204,6 +209,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     final oldScope = tester.widget<ProfileRepositoryPage>(route).scope!;
     expect(oldScope.username, username);
     expect(explorerText('2 saved repositories'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(explorerText('Back to recent repositories'), findsNothing);
     await revealSearch();
@@ -269,6 +275,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await tap(browse);
     expect(explorerText('No repositories in the loaded page'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
     expect(search, findsNothing);
     expect(requests(), [for (final value in initial) value + 1]);
     await tap(back);
@@ -296,7 +303,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(explorerText('Repository list unavailable'), findsOneWidget);
     expect(search, findsNothing);
     expect(find.byType(RepositoryCard), findsNothing);
-    await tap(back);
+    expect(requests(), replaced);
 
     const replacementRepo = Repository(
       id: 'profile-replacement',
@@ -307,16 +314,35 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     provider
       ..dataFailure = null
-      ..repositories = [replacementRepo];
-    await tap(githubAction('Refresh'));
+      ..repositories = [replacementRepo]
+      ..onFetch = () => firstRepositoryGate.future;
+    await revealOnRoute(retryFirstRepository);
+    expect(
+      tester.getSize(retryFirstRepository).height,
+      greaterThanOrEqualTo(48),
+    );
+    final retryPosition = tester.getCenter(retryFirstRepository);
+    await tester.tapAt(retryPosition);
+    await tester.tapAt(retryPosition);
+    await waitUntil(
+      () => integration.state.isBusy,
+      'explicit repository retry from the open route',
+    );
+    expect(explorerText('Checking for repositories…'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
+    expect(search, findsNothing);
+    expect(find.byType(RepositoryCard), findsNothing);
+    provider.onFetch = null;
+    firstRepositoryGate.complete();
     await waitUntil(
       () =>
           !integration.state.isBusy &&
           integration.state.repositories.contains(replacementRepo),
       'replacement account’s own repository page',
     );
-    await tap(browse);
+    expect(route, findsOneWidget);
     expect(explorerText('1 loaded repository'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
     await revealOnRoute(explorerText(replacementRepo.name));
     expect(explorerText(public.name), findsNothing);
     expect(explorerText(private.name), findsNothing);
@@ -341,6 +367,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     void expectRedacted() {
       expect(route, findsOneWidget);
       expect(explorerText('Open repositories from Profile'), findsOneWidget);
+      expect(retryFirstRepository, findsNothing);
       expect(search, findsNothing);
       expect(find.byType(RepositoryCard), findsNothing);
     }
@@ -406,6 +433,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       authService.signOutGate.complete();
     }
     if (!disconnectGate.isCompleted) disconnectGate.complete();
+    if (!firstRepositoryGate.isCompleted) firstRepositoryGate.complete();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }

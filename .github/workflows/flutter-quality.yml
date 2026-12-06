@@ -85,6 +85,7 @@ on:
       - improve/achievement-label-contrast
       - improve/home-activity-inline-retry
       - improve/home-first-activity-retry
+      - improve/profile-first-repository-retry
   pull_request:
     branches:
       - main
@@ -174,6 +175,7 @@ on:
       - improve/quest-status-contrast
       - improve/achievement-label-contrast
       - improve/home-activity-inline-retry
+      - improve/home-first-activity-retry
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

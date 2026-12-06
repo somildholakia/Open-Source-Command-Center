@@ -363,8 +363,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   list and search must disappear and stay unavailable on that route if sign-out
   fails or the same account reconnects. Back to Profile and a fresh open should
   load only the current saved/loaded page. The installed synthetic offline
-  test exercises those cases, filters, scoped Activity, and account replacement
-  without additional provider calls from the repository workflow.
+  test exercises those cases, filters, scoped Activity, and account replacement.
+  Browsing makes no provider calls. For an account with no saved repository
+  page and a failed first refresh, verify **Retry GitHub refresh** starts one
+  explicit retry, changes the caption to checking, and never appears on a
+  reported empty page or a redacted route.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the
