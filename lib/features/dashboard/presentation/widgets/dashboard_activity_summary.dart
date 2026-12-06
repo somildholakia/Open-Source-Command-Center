@@ -171,6 +171,15 @@ class DashboardActivitySummary extends StatelessWidget {
                 ),
                 AppSpacing.vSpaceSm,
               ],
+              if (!state.isBusy && state.activityFailure != null)
+                OutlinedButton(
+                  onPressed: () => _retryActivity(context, account),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  child: const Text('Retry activity refresh'),
+                ),
               if (recent.isEmpty)
                 Semantics(
                   liveRegion: true,
@@ -232,15 +241,6 @@ class DashboardActivitySummary extends StatelessWidget {
                   ),
                 ),
               ],
-              if (!state.isBusy && state.activityFailure != null)
-                OutlinedButton(
-                  onPressed: () => _retryActivity(context, account),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  child: const Text('Retry activity refresh'),
-                ),
             ],
           ),
         );

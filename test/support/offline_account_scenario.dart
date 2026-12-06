@@ -1236,6 +1236,9 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     find.text('Checking GitHub for activity updates…'),
   );
   await revealOnHome(homeRetry);
+  await Scrollable.ensureVisible(tester.element(homeRetry), alignment: .45);
+  await tester.pumpAndSettle();
+  expect(homeRetry.hitTestable(), findsOneWidget);
   expect(tester.getSize(homeRetry).height, greaterThanOrEqualTo(48));
   expect(homeRetryError, findsOneWidget);
   final beforeHomeRetry = homeActivityRequests();
@@ -1247,10 +1250,11 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await tester.tap(homeRetry);
   await tester.tap(homeRetry);
   await until(
-    () => homeRetryPending.evaluate().isNotEmpty,
+    () => currentIntegration().isBusy,
     'inline Home activity retry starts',
   );
   expect(find.byType(DashboardPage), findsOneWidget);
+  expect(homeRetryPending, findsOneWidget);
   expect(homeRetry, findsNothing);
   expect(homeRetryError, findsNothing);
   expect(recentHomeEvents, findsOneWidget);
