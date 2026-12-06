@@ -127,11 +127,28 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     expect(requests(), before);
 
     // The comparison is tied to the snapshot, not the chosen heatmap page.
+    final position = find.byKey(
+      const ValueKey('contribution-history-position'),
+    );
+    final latest = find.widgetWithText(TextButton, 'Latest weeks');
+    final initialPosition = tester.widget<Text>(position).data;
+    expect(tester.widget<TextButton>(latest).onPressed, isNull);
     await tap(find.text('Earlier weeks'));
     expect(inDay(3, 'Not reported'), findsOneWidget);
     expect(inDay(14, '2 contributions'), findsOneWidget);
     expect(partial, findsOneWidget);
     await tap(find.text('Later weeks'));
+    expect(tester.widget<Text>(position).data, initialPosition);
+    await tap(find.text('Earlier weeks'));
+    await tap(find.text('Earlier weeks'));
+    expect(tester.widget<Text>(position).data, isNot(initialPosition));
+    await tester.ensureVisible(latest);
+    expect(tester.getSize(latest).height, greaterThanOrEqualTo(48));
+    await tap(latest);
+    expect(tester.widget<Text>(position).data, initialPosition);
+    expect(tester.widget<TextButton>(latest).onPressed, isNull);
+    expect(inDay(3, 'Not reported'), findsOneWidget);
+    expect(partial, findsOneWidget);
     expect(requests(), before);
 
     final refreshGate = Completer<void>();
