@@ -47,6 +47,26 @@ and variable setup; its default branch selector is not a substitute for building
 the specific review SHA. Keep Firebase config, signing keys, credentials, access
 tokens and device codes out of chat, Git history, and evidence screenshots.
 
+## Check release signing separately
+
+The release variant is **unsigned by default** and never falls back to the
+Android debug signing configuration. Debug and the public review APK continue
+to use the disposable Android debug key. For a trusted local release build,
+supply all four environment variables from your own secret store:
+
+- `OSCC_ANDROID_RELEASE_STORE_FILE` (absolute path to the private keystore)
+- `OSCC_ANDROID_RELEASE_STORE_PASSWORD`
+- `OSCC_ANDROID_RELEASE_KEY_ALIAS`
+- `OSCC_ANDROID_RELEASE_KEY_PASSWORD`
+
+Keep the keystore outside the checkout and do not paste values into commands,
+chat, CI logs or checked-in properties. Supplying only part of the configuration
+fails. Verify the real output’s release signing certificate against the
+independently trusted certificate before distribution. The CI policy test uses
+a disposable key with `signingReport` only: it checks the unsigned default and
+configuration behavior without building or signing a release artifact. It does
+not satisfy the release-signing or distribution gate.
+
 ## Prepare a manual QA report
 
 The review workflow uploads the CI archive only after the exact debug APK

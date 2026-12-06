@@ -11,6 +11,18 @@ if (file("google-services.json").exists()) {
     apply(plugin = "com.google.gms.google-services")
 }
 
+// Only a fully supplied, non-default local signing configuration may sign
+// the release variant. No provider is read from the checkout or logged.
+val releaseSigningInputs = listOf(
+    "OSCC_ANDROID_RELEASE_STORE_FILE",
+    "OSCC_ANDROID_RELEASE_STORE_PASSWORD",
+    "OSCC_ANDROID_RELEASE_KEY_ALIAS",
+    "OSCC_ANDROID_RELEASE_KEY_PASSWORD",
+).map { providers.environmentVariable(it).orNull?.takeIf(String::isNotBlank) }
+require(releaseSigningInputs.all { it == null } || releaseSigningInputs.all { it != null }) {
+    "Provide all four OSCC_ANDROID_RELEASE_* signing variables, or unset all four."
+}
+
 android {
     namespace = "com.example.opensource_command_center"
     compileSdk = flutter.compileSdkVersion
@@ -36,11 +48,29 @@ android {
         versionName = flutter.versionName
     }
 
+    val releaseSigning = if (releaseSigningInputs.all { it != null }) {
+        val storePath = rootProject.file(requireNotNull(releaseSigningInputs[0]))
+        val alias = requireNotNull(releaseSigningInputs[2])
+        require(storePath.isFile && storePath.canRead()) {
+            "The configured Android release keystore is not a readable local file."
+        }
+        require(!alias.equals("androiddebugkey", ignoreCase = true)) {
+            "The Android debug key cannot be used as the release signing alias."
+        }
+        signingConfigs.create("osccRelease") {
+            storeFile = storePath
+            storePassword = releaseSigningInputs[1]
+            keyAlias = alias
+            keyPassword = releaseSigningInputs[3]
+        }
+    } else {
+        null
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Unsigned when not configured. Never silently use the debug key.
+            signingConfig = releaseSigning
         }
     }
 }
