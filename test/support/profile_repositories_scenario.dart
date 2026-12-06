@@ -182,7 +182,6 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   Future<void> revealSearch() => revealOnRoute(search);
 
   final semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
   final authService = _RepositoryBrowserAuth();
   final disconnectGate = Completer<void>();
   final firstRepositoryGate = Completer<void>();
@@ -493,6 +492,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(requests(), beforeFreshBrowse);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     if (!authService.signOutGate.isCompleted) {
       authService.signOutGate.complete();
     }
