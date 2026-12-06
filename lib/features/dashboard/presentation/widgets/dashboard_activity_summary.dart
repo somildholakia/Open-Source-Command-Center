@@ -50,6 +50,18 @@ class DashboardActivitySummary extends StatelessWidget {
     context.go(AppRouter.activity);
   }
 
+  static void _retryActivity(BuildContext context, ConnectedAccount account) {
+    final integration = context.read<IntegrationBloc>();
+    final current = integration.state;
+    if (!_hasActiveAccount(current) ||
+        current.connection?.account != account ||
+        current.isBusy ||
+        current.activityFailure == null) {
+      return;
+    }
+    integration.add(const IntegrationDataRefreshRequested());
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -70,6 +82,15 @@ class DashboardActivitySummary extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
+        final updateStatus = switch ((
+          state.hasActivitySnapshot,
+          state.isBusy,
+          state.activityFailure,
+        )) {
+          (true, true, _) => 'Checking GitHub for activity updates…',
+          (true, false, final failure?) => failureMessage(failure),
+          _ => null,
+        };
         final recent = state.hasActivitySnapshot
             ? state.activities.take(5).toList(growable: false)
             : const <DeveloperActivity>[];
@@ -138,6 +159,18 @@ class DashboardActivitySummary extends StatelessWidget {
                 ),
                 AppSpacing.vSpaceSm,
               ],
+              if (updateStatus != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    updateStatus,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                AppSpacing.vSpaceSm,
+              ],
               if (recent.isEmpty)
                 Semantics(
                   liveRegion: true,
@@ -199,6 +232,15 @@ class DashboardActivitySummary extends StatelessWidget {
                   ),
                 ),
               ],
+              if (!state.isBusy && state.activityFailure != null)
+                OutlinedButton(
+                  onPressed: () => _retryActivity(context, account),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                  child: const Text('Retry activity refresh'),
+                ),
             ],
           ),
         );

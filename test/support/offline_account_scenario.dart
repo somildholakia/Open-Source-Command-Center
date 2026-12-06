@@ -1226,6 +1226,49 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expect(find.text('Saved repository data'), findsNothing);
   expect(syncOn(DashboardPage), findsOneWidget);
 
+  final homeRetry = withinHomeActivity(
+    find.widgetWithText(OutlinedButton, 'Retry activity refresh'),
+  );
+  final homeRetryError = withinHomeActivity(
+    find.text('No network connection. Check your internet and try again.'),
+  );
+  final homeRetryPending = withinHomeActivity(
+    find.text('Checking GitHub for activity updates…'),
+  );
+  await revealOnHome(homeRetry);
+  expect(tester.getSize(homeRetry).height, greaterThanOrEqualTo(48));
+  expect(homeRetryError, findsOneWidget);
+  final beforeHomeRetry = homeActivityRequests();
+  final homeRetryGate = Completer<void>();
+  addTearDown(() {
+    if (!homeRetryGate.isCompleted) homeRetryGate.complete();
+  });
+  github.onFetch = () => homeRetryGate.future;
+  await tester.tap(homeRetry);
+  await tester.tap(homeRetry);
+  await until(
+    () => homeRetryPending.evaluate().isNotEmpty,
+    'inline Home activity retry starts',
+  );
+  expect(find.byType(DashboardPage), findsOneWidget);
+  expect(homeRetry, findsNothing);
+  expect(homeRetryError, findsNothing);
+  expect(recentHomeEvents, findsOneWidget);
+  expect(
+    withinHomeActivity(find.text('Saved activity on this device')),
+    findsOneWidget,
+  );
+  github.onFetch = null;
+  homeRetryGate.complete();
+  await until(
+    () => !currentIntegration().isBusy && homeRetryError.evaluate().isNotEmpty,
+    'inline Home activity retry settles after a failed activity response',
+  );
+  expect(homeRetry, findsOneWidget);
+  expect(homeRetryPending, findsNothing);
+  expect(recentHomeEvents, findsOneWidget);
+  expect(homeActivityRequests(), [for (final n in beforeHomeRetry) n + 1]);
+
   // Some provider sections refreshed, but Profile must not claim a full sync.
   expect(currentIntegration().isStale, isTrue);
   expect(currentIntegration().isRepositorySaved, isFalse);

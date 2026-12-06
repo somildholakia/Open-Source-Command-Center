@@ -324,7 +324,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   loaded public events (including when offline), labels the source as saved or
   synced, and does not imply a full GitHub history. **View loaded activity**
   switches to the account-wide local feed without starting a refresh. A known
-  empty snapshot differs from a first failed fetch; preview/disconnecting
+  empty snapshot differs from a first failed fetch. **Retry activity refresh**
+  stays on Home, names the activity-specific failure, and keeps saved rows
+  visible while the existing refresh runs. Repeated taps do not start a
+  second refresh. Preview/disconnecting
   states do not show another account's events. The installed airplane-mode
   suite checks the real Home-to-Activity route with stored synthetic data.
 - [ ] In Activity, search by title, repository, or issue/PR number and
