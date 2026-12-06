@@ -48,7 +48,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   const username = 'fixture-repository-alpha';
   const replacement = 'fixture-repository-bravo';
   const accountId = 'github:$username';
-  const public = Repository(
+  final public = Repository(
     id: 'profile-public',
     name: 'docs-lab',
     fullName: '$username/docs-lab',
@@ -56,7 +56,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     url: '',
     description: 'Project documentation and handbook',
     language: 'Dart',
-    stars: 3,
+    stars: 1,
+    updatedAt: DateTime(2025),
   );
   const private = Repository(
     id: 'profile-private',
@@ -68,6 +69,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     isPrivate: true,
     isFork: true,
     stars: 12,
+    forks: 0,
   );
   await SharedPrefsConnectionStore(prefs).save(
     ProviderConnectionRecord.connected(
@@ -179,6 +181,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
 
   Future<void> revealSearch() => revealOnRoute(search);
 
+  final semantics = tester.ensureSemantics();
+  addTearDown(semantics.dispose);
   final authService = _RepositoryBrowserAuth();
   final disconnectGate = Completer<void>();
   final firstRepositoryGate = Completer<void>();
@@ -220,6 +224,28 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await tester.pumpAndSettle();
     final stars = find.widgetWithText(ChoiceChip, 'Most stars');
     await tap(stars);
+    await revealOnRoute(explorerText(private.name));
+    final privateName = explorerText(private.name);
+    expect(
+      tester.getSemantics(privateName).label,
+      contains('private-lab, private repository, fork'),
+    );
+    await revealOnRoute(explorerText('0'));
+    expect(tester.getSemantics(explorerText('0')).label, contains('0 forks'));
+    await revealOnRoute(explorerText('12'));
+    expect(tester.getSemantics(explorerText('12')).label, contains('12 stars'));
+    await revealOnRoute(explorerText(public.name));
+    expect(
+      tester.getSemantics(explorerText(public.name)).label,
+      contains('docs-lab, public repository'),
+    );
+    await revealOnRoute(explorerText('1'));
+    expect(tester.getSemantics(explorerText('1')).label, contains('1 star'));
+    final updated = find.descendant(
+      of: route,
+      matching: find.bySemanticsLabel(RegExp('^Updated .+')),
+    );
+    expect(updated, findsOneWidget);
     await revealOnRoute(explorerText(private.name));
     final cards = find.descendant(
       of: route,
