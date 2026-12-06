@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 import verify_android_review_archive as preflight
 from prepare_android_qa import render_manual_report
 from smoke_review_apk_entry import SCAFFOLD_RGB, render_smoke_evidence
-from verify_review_apk import verify
+from verify_review_apk import KERNEL, verify
 
 
 REVISION = "a" * 40
@@ -37,7 +37,7 @@ class ReviewArchiveTest(unittest.TestCase):
     def make_apk(self, label: str = "original") -> Path:
         apk = self.root / f"{label}.apk"
         with ZipFile(apk, "w") as archive:
-            archive.writestr(preflight.KERNEL, f"OSCC_REVIEW_V1|{REVISION}|{VERSION}|END")
+            archive.writestr(KERNEL, f"OSCC_REVIEW_V1|{REVISION}|{VERSION}|END")
             archive.writestr("fixture-label.txt", label)
         return apk
 

@@ -83,7 +83,9 @@ anything, or mark any manual gate complete. If it stops, get a fresh original
 artifact from the successful run rather than editing one of its evidence files.
 
 You can verify the extracted APK again and generate a fresh manual report
-without connecting a device:
+without connecting a device. The checker reads the stamp and hashes the same
+open APK, rejects ambiguous or oversized kernels, and stops if the APK
+changes during verification. This is a point-in-time check, not signer verification:
 
 ```bash
 python3 tool/prepare_android_qa.py --apk /path/to/extracted/app-debug.apk \

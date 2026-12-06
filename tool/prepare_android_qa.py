@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from zipfile import BadZipFile
+from zlib import error as ZipPayloadError
 
 from verify_review_apk import verify
 
@@ -45,7 +46,7 @@ def read_verified_receipt(apk: Path, receipt: Path, revision: str) -> str:
         raise ReviewError("The receipt describes a different source revision.")
     try:
         actual = verify(apk, revision, matched[2])
-    except (OSError, ValueError, KeyError, BadZipFile, RuntimeError):
+    except (OSError, ValueError, KeyError, BadZipFile, RuntimeError, ZipPayloadError):
         raise ReviewError("The APK could not be verified as the stamped debug build.") from None
     if actual.splitlines() != contents.splitlines():
         raise ReviewError("The APK SHA-256 does not match the build receipt.")
