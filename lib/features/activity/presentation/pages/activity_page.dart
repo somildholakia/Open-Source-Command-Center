@@ -495,6 +495,9 @@ class _ActivityPageState extends State<ActivityPage> {
         .split(RegExp(r'\s+'))
         .where((term) => term.isNotEmpty)
         .toList(growable: false);
+    final referencePattern = RegExp(r'^#[0-9]+$');
+    final references = terms.where(referencePattern.hasMatch).toList();
+    final words = terms.where((term) => !referencePattern.hasMatch(term));
     final now = DateTime.now();
     final items = loaded
         .where((activity) {
@@ -505,8 +508,13 @@ class _ActivityPageState extends State<ActivityPage> {
           if (terms.isEmpty) return true;
           final title = activity.title.toLowerCase();
           final repository = activity.repository.toLowerCase();
-          final number = activity.identifier?.toLowerCase() ?? '';
-          return terms.every(
+          final number = activity.identifier?.trim().toLowerCase() ?? '';
+          // A hash-prefixed query is a GitHub reference, not a substring
+          // search: #42 is not #421 or a mention inside another title.
+          if (!references.every((reference) => number == reference)) {
+            return false;
+          }
+          return words.every(
             (term) =>
                 title.contains(term) ||
                 repository.contains(term) ||
