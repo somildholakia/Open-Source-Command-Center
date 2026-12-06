@@ -285,11 +285,35 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
-          test -x "$apksigner"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          apksigner="$sdk/build-tools/36.0.0/apksigner"
+          if [[ ! -x "$apksigner" ]]; then
+            candidates=( "$sdk"/cmdline-tools/latest/bin/sdkmanager "$sdk"/cmdline-tools/*/bin/sdkmanager )
+            sdkmanager=
+            for candidate in "${candidates[@]}"; do
+              if [[ -x "$candidate" ]]; then
+                sdkmanager="$candidate"
+                break
+              fi
+            done
+            if [[ -z "$sdkmanager" ]]; then
+              echo '::error::Android SDK command-line tools are required for the signer check.'
+              exit 1
+            fi
+            "$sdkmanager" --sdk_root="$sdk" --install 'build-tools;36.0.0'
+          fi
+          if [[ ! -x "$apksigner" ]]; then
+            echo '::error::The selected Android SDK Build Tools did not provide apksigner.'
+            exit 1
+          fi
           # Read the expected certificate from the disposable Android SDK debug
           # keystore, independently of the APK; no real release key is used.
-          expected="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)"
+          keystore="${ANDROID_USER_HOME:-$HOME/.android}/debug.keystore"
+          if [[ ! -r "$keystore" ]]; then
+            echo '::error::The disposable Gradle debug keystore is missing.'
+            exit 1
+          fi
+          expected="$(keytool -exportcert -keystore "$keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)"
           apk=build/app/outputs/flutter-apk/app-debug.apk
           python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
             --expected-cert-sha256 "$expected"
