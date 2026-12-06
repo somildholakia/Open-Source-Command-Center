@@ -107,6 +107,11 @@ Future<void> exerciseActivityTypePreference(
         type: entry.$2,
         repository: entry.$3,
         title: entry.$1,
+        identifier: switch (entry.$1) {
+          'Saved review in telescope' => '#42',
+          'Previous fixture review' => '#421',
+          _ => null,
+        },
         timestamp: entry.$4,
         timestampReported: entry.$5,
       ),
@@ -161,6 +166,7 @@ Future<void> exerciseActivityTypePreference(
   Future<void> typeQuery({
     String value = transientQuery,
     String? nativeRequest,
+    bool expectMatch = false,
   }) async {
     // Clear through the real Activity control before entering a replacement.
     // The native path then sends actual Android keys, not TestTextInput's
@@ -197,10 +203,14 @@ Future<void> exerciseActivityTypePreference(
       await tester.pumpAndSettle();
     }
     expect(query(), value);
-    expect(
-      find.text('No loaded activities match your search and filters.'),
-      findsOneWidget,
-    );
+    if (expectMatch) {
+      expect(find.text('1 of 6 loaded activities'), findsOneWidget);
+    } else {
+      expect(
+        find.text('No loaded activities match your search and filters.'),
+        findsOneWidget,
+      );
+    }
   }
 
   Finder dateState(String label) => find.text('Activity dates: $label');
@@ -257,6 +267,10 @@ Future<void> exerciseActivityTypePreference(
     expect(selected('All'), isTrue);
     expect(dateState('All loaded'), findsOneWidget);
     final before = requests();
+    await typeQuery(value: '#42', expectMatch: true);
+    await tapVisible(find.byTooltip('Clear activity search'));
+    expect(query(), isEmpty);
+    expect(requests(), before);
     await chooseDate('Last 7 days');
     expect(find.text('3 of 6 loaded activities'), findsOneWidget);
     await tapVisible(chip('Commits'));
