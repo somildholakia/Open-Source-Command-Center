@@ -90,6 +90,7 @@ on:
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
       - improve/android-release-signing-policy
+      - improve/android-apk-signer-check
   pull_request:
     branches:
       - main
@@ -184,6 +185,7 @@ on:
       - improve/activity-first-load-announcement
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
+      - improve/android-release-signing-policy
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -279,6 +281,25 @@ jobs:
 
       - name: Verify Android release signing policy without building a release
         run: bash tool/check_android_release_signing_policy.sh
+      - name: Verify the exact signed debug fixture against its known certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 2 -maxdepth 2 -type f -name apksigner | sort -V | tail -1)"
+          test -x "$apksigner"
+          # Read the expected certificate from the disposable Android SDK debug
+          # keystore, independently of the APK; no real release key is used.
+          expected="$(keytool -exportcert -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | sha256sum | cut -d ' ' -f 1)"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
+            --expected-cert-sha256 "$expected"
+          wrong="$(printf '%064d' 0)"
+          if python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
+            --expected-cert-sha256 "$wrong" >/dev/null 2>"$RUNNER_TEMP/incorrect-signer.txt"; then
+            echo 'The verifier incorrectly accepted a different signing certificate.' >&2
+            exit 1
+          fi
+          grep -Fq 'verified signer differs from the trusted certificate' "$RUNNER_TEMP/incorrect-signer.txt"
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 
