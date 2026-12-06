@@ -82,6 +82,7 @@ on:
       - improve/open-progress-from-achievement
       - improve/honest-daily-quest-progress
       - improve/quest-status-contrast
+      - improve/achievement-label-contrast
   pull_request:
     branches:
       - main
@@ -168,6 +169,7 @@ on:
       - improve/scope-progress-clipboard-access
       - improve/open-progress-from-achievement
       - improve/honest-daily-quest-progress
+      - improve/quest-status-contrast
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

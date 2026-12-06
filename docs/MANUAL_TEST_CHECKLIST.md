@@ -577,7 +577,9 @@ do not replace physical-device orientation, text scaling, or TalkBack acceptance
   observed-zero cell from `?` or `–`. The heatmap tests check measured
   label/mark contrast in Light and Dark at 200% text. Progress’s daily and
   weekly reset badges, countdown, waiting label and XP reward pill also have
-  routed checks against their painted backgrounds. This is not a full audit.
+  routed checks against their painted backgrounds. Earned badge status, XP
+  and unlock time in Profile, and locked badge status and XP in Progress,
+  have the same checks. This is not a full audit.
 - [ ] Increase system font size and confirm buttons, forms, cards, and bottom navigation remain readable and usable.
 
 The installed checks confirm the app receives Android's viewport and system
