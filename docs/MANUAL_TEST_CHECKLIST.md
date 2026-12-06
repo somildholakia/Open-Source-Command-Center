@@ -136,7 +136,12 @@ artifact from the successful run rather than editing one of its evidence files.
 You can verify the extracted APK again and generate a fresh manual report
 without connecting a device. The checker reads the stamp and hashes the same
 open APK, rejects ambiguous or oversized kernels, and stops if the APK
-changes during verification. This is a point-in-time check, not signer verification:
+changes during verification. This is a point-in-time check, not signer verification.
+To bind the report to known bytes, also use `--expected-apk-sha256` with the
+raw APK digest from a trusted build receipt or established release record, not
+a digest taken from the APK you are checking or its untrusted companion receipt.
+This is not the review ZIP digest. The report only states that the independently
+expected digest matched when you supply it. A mismatch stops before any ADB call:
 
 ```bash
 python3 tool/prepare_android_qa.py --apk /path/to/extracted/app-debug.apk \
