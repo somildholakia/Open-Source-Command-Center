@@ -102,6 +102,7 @@ on:
       - improve/describe-repository-metadata
       - improve/clear-individual-repository-filter
       - improve/exact-activity-reference
+      - improve/qualified-activity-reference
   pull_request:
     branches:
       - main
@@ -208,6 +209,7 @@ on:
       - improve/scope-contribution-retry
       - improve/describe-repository-metadata
       - improve/clear-individual-repository-filter
+      - improve/exact-activity-reference
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
