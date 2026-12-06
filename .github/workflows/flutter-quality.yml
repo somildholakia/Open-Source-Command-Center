@@ -91,6 +91,7 @@ on:
       - improve/android-review-single-artifact
       - improve/android-release-signing-policy
       - improve/android-apk-signer-check
+      - improve/android-apk-release-identity
   pull_request:
     branches:
       - main
@@ -186,6 +187,7 @@ on:
       - improve/android-user-qa-preflight
       - improve/android-review-single-artifact
       - improve/android-release-signing-policy
+      - improve/android-apk-signer-check
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
@@ -281,7 +283,7 @@ jobs:
 
       - name: Verify Android release signing policy without building a release
         run: bash tool/check_android_release_signing_policy.sh
-      - name: Verify the exact signed debug fixture against its known certificate
+      - name: Verify signer and package on the exact debug fixture; reject it as a release
         shell: bash
         run: |
           set -euo pipefail
@@ -319,15 +321,27 @@ jobs:
             exit 1
           fi
           apk=build/app/outputs/flutter-apk/app-debug.apk
-          python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
-            --expected-cert-sha256 "$expected"
+          verifier=(python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner"
+            --aapt2 "$sdk/build-tools/36.0.0/aapt2")
+          test -x "$sdk/build-tools/36.0.0/aapt2"
+          package=com.example.opensource_command_center
+          "${verifier[@]}" --expected-cert-sha256 "$expected" --expected-package "$package" --allow-debuggable
+          expect_refusal() {
+            local reason="$1"
+            shift
+            if "${verifier[@]}" "$@" >"$RUNNER_TEMP/apk-unexpected-success.txt" 2>"$RUNNER_TEMP/apk-identity-refused.txt"; then
+              echo 'The APK review unexpectedly passed a negative fixture.' >&2
+              exit 1
+            fi
+            grep -Fq "$reason" "$RUNNER_TEMP/apk-identity-refused.txt"
+          }
           wrong="$(printf '%064d' 0)"
-          if python3 tool/verify_android_apk_signer.py --apk "$apk" --apksigner "$apksigner" \
-            --expected-cert-sha256 "$wrong" >/dev/null 2>"$RUNNER_TEMP/incorrect-signer.txt"; then
-            echo 'The verifier incorrectly accepted a different signing certificate.' >&2
-            exit 1
-          fi
-          grep -Fq 'verified signer differs from the trusted certificate' "$RUNNER_TEMP/incorrect-signer.txt"
+          expect_refusal 'verified signer differs from the trusted certificate' \
+            --expected-cert-sha256 "$wrong" --expected-package "$package" --allow-debuggable
+          expect_refusal 'package ID differs from the expected ID' \
+            --expected-cert-sha256 "$expected" --expected-package com.example.different --allow-debuggable
+          expect_refusal 'debuggable and cannot pass a release check' \
+            --expected-cert-sha256 "$expected" --expected-package "$package"
       - name: Prepare Android emulator for the exact review APK
         run: bash tool/prepare_review_emulator.sh
 

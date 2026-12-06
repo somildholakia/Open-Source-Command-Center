@@ -14,6 +14,8 @@ from verify_android_apk_signer import normalize_expected, SignerCheckError
 class AndroidSignerVerifierTest(unittest.TestCase):
     trusted = "ab" * 32
     different = "cd" * 32
+    package = "com.example.review_fixture"
+    badging = f"package: name='{package}' versionCode='1'"
 
     def setUp(self):
         scratch = TemporaryDirectory()
@@ -39,16 +41,31 @@ class AndroidSignerVerifierTest(unittest.TestCase):
             "sys.exit(int(os.environ['TEST_TOOL_EXIT']))\n"
         )
         self.tool.chmod(0o700)
+        self.aapt2 = self.root / "aapt2-fixture"
+        self.aapt2.write_text(
+            f"#!{sys.executable}\n"
+            "import os, sys\n"
+            "from pathlib import Path\n"
+            "assert sys.argv[1:3] == ['dump', 'badging']\n"
+            "staged = Path(sys.argv[3])\n"
+            "assert staged.name == 'artifact.apk'\n"
+            "print(os.environ['TEST_BADGING'])\n"
+        )
+        self.aapt2.chmod(0o700)
         self.cli = Path(__file__).with_name("verify_android_apk_signer.py")
 
-    def run_cli(self, signer_output, *, expected=None, exit_code=0, swap=False):
+    def run_cli(self, signer_output, *, expected=None, exit_code=0,
+                swap=False, manifest=None, allow_debuggable=False):
         return subprocess.run(
             [sys.executable, str(self.cli), "--apk", str(self.apk),
              "--apksigner", str(self.tool), "--expected-cert-sha256",
-             self.trusted if expected is None else expected],
+             self.trusted if expected is None else expected,
+             "--expected-package", self.package, "--aapt2", str(self.aapt2),
+             *(["--allow-debuggable"] if allow_debuggable else [])],
             env=dict(os.environ, TEST_ORIGINAL=str(self.apk),
                      TEST_TOOL_STDOUT=signer_output, TEST_TOOL_EXIT=str(exit_code),
-                     TEST_SWAP="1" if swap else "0"),
+                     TEST_SWAP="1" if swap else "0",
+                     TEST_BADGING=self.badging if manifest is None else manifest),
             text=True, capture_output=True,
         )
 
@@ -64,6 +81,8 @@ class AndroidSignerVerifierTest(unittest.TestCase):
         self.assertIn(hashlib.sha256(self.apk.read_bytes()).hexdigest(), result.stdout)
         self.assertIn(self.trusted, result.stdout)
         self.assertNotIn(str(self.apk), result.stdout)
+        self.assertIn("Package ID: " + self.package, result.stdout)
+        self.assertIn("Debug policy: not debuggable", result.stdout)
         self.assertIn("distribution were not verified", result.stdout)
 
     def test_cli_refuses_wrong_certificate_tool_failure_and_multiple_signers(self):
@@ -91,3 +110,27 @@ class AndroidSignerVerifierTest(unittest.TestCase):
         for value in ["ab", "aa:bb", "f" * 65, "not a fingerprint", "FULL " + self.trusted]:
             with self.subTest(value=value), self.assertRaises(SignerCheckError):
                 normalize_expected(value)
+
+
+    def test_signed_foreign_or_ambiguous_package_is_rejected(self):
+        for manifest, reason in [
+            ("package: name='com.example.different' versionCode='1'", "differs"),
+            (self.badging + "\n" + self.badging, "one valid package ID"),
+            ("package: name='single' versionCode='1'", "one valid package ID"),
+        ]:
+            with self.subTest(manifest=manifest):
+                result = self.run_cli(self.signer(self.trusted), manifest=manifest)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, "")
+                self.assertIn(reason, result.stderr)
+
+    def test_debuggable_review_must_be_explicit_and_clearly_labeled(self):
+        manifest = self.badging + "\napplication-debuggable"
+        denied = self.run_cli(self.signer(self.trusted), manifest=manifest)
+        self.assertEqual(denied.returncode, 1)
+        self.assertIn("debuggable and cannot pass a release check", denied.stderr)
+        allowed = self.run_cli(
+            self.signer(self.trusted), manifest=manifest, allow_debuggable=True,
+        )
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertIn("Debug policy: debuggable (explicit review allowance)", allowed.stdout)

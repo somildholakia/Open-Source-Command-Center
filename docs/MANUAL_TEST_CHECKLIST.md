@@ -67,14 +67,19 @@ independently trusted certificate before distribution. For an APK, use:
 ```bash
 python3 tool/verify_android_apk_signer.py --apk /path/to/artifact.apk \
   --expected-cert-sha256 "<fingerprint from your trusted signing record>" \
-  --apksigner /path/to/Android/Sdk/build-tools/VERSION/apksigner
+  --expected-package "<application ID from your release record>" \
+  --apksigner /path/to/Android/Sdk/build-tools/VERSION/apksigner \
+  --aapt2 /path/to/Android/Sdk/build-tools/VERSION/aapt2
 ```
 
 Do not take the expected fingerprint from the APK you are checking. If a store
 re-signs the artifact, use that store’s app-signing certificate (not the
 upload certificate) when checking the actual store-provided APK. The helper
-requires one valid APK signer and reports the verified artifact checksum. It
-does not verify package ID or store distribution, and is not an AAB verifier.
+requires one valid APK signer, the expected signed package ID, and a
+non-debuggable manifest. Do not use `--allow-debuggable` for a release; it is
+only for known debug review APKs and marks the report accordingly. The helper
+reports the checked artifact checksum but does not verify store distribution
+or configured-device behavior, and is not an AAB verifier.
 
 The CI policy test uses
 a disposable key with `signingReport` only: it checks the unsigned default and
