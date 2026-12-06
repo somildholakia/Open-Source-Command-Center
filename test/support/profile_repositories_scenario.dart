@@ -243,9 +243,14 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(tester.getSemantics(explorerText('1')).label, contains('1 star'));
     final updated = find.descendant(
       of: route,
-      matching: find.bySemanticsLabel(RegExp('^Updated .+')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            (widget.semanticsLabel?.startsWith('Updated ') ?? false),
+      ),
     );
-    expect(updated, findsOneWidget);
+    await revealOnRoute(updated);
+    expect(tester.getSemantics(updated).label, contains('Updated '));
     await revealOnRoute(explorerText(private.name));
     final cards = find.descendant(
       of: route,
