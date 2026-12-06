@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -132,13 +134,30 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     await tap(find.text('Later weeks'));
     expect(requests(), before);
 
+    final refreshGate = Completer<void>();
     provider
       ..dataFailure = null
       ..contributions = ContributionSummary(
         fetchedAt: fetched,
         dailyCounts: {...counts, '2026-03-03': 2},
-      );
-    await tap(find.text('Retry'));
+      )
+      ..onFetch = () => refreshGate.future;
+    final retry = find.widgetWithText(TextButton, 'Retry');
+    final staleRetry = tester.widget<TextButton>(retry).onPressed!;
+    await tester.ensureVisible(retry);
+    await tester.pumpAndSettle();
+    final retryCenter = tester.getCenter(retry);
+    await tester.tapAt(retryCenter);
+    await tester.tapAt(retryCenter);
+    await awaitVisible(
+      find.text('Checking GitHub for updates. Showing saved calendar.'),
+      'refresh with saved data',
+    );
+    expect(partial, findsOneWidget);
+    expect(inDay(7, '0 contributions'), findsOneWidget);
+    expect(retry, findsNothing);
+    provider.onFetch = null;
+    refreshGate.complete();
     await awaitVisible(
       inCard('14 contributions · 2 more'),
       'a complete comparison',
@@ -148,6 +167,12 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     expect(inDay(3, '2 contributions'), findsOneWidget);
     expect(inDay(7, '0 contributions'), findsOneWidget);
     expect(requests(), [for (final count in before) count + 1]);
+    // An activation delivered from an old painted card after a completed
+    // refresh must not start a second request or change the replacement view.
+    staleRetry();
+    await tester.pumpAndSettle();
+    expect(requests(), [for (final count in before) count + 1]);
+    expect(inCard('Loaded contribution calendar'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final month = find.widgetWithText(ChoiceChip, 'This Month');

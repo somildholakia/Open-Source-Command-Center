@@ -688,3 +688,9 @@ refresh, **Retry GitHub refresh** requests a new page without closing the
 browser. Saved rows remain visible while it runs. The action is hidden during
 that request, after a fresh page is loaded, and on an expired account route.
 Opening, searching, and navigating the saved list do not retry on their own.
+
+A Contributions retry is valid only for the connection and calendar that
+offered it. While the request runs, the saved figures stay visible. An
+activation from a previous card after a successful refresh or account switch
+does not refresh the replacement view. A first-load failure is announced
+separately from a calendar that explicitly reports no observations.
