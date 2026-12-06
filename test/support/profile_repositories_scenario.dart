@@ -261,6 +261,41 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
+    await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
+    await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    await revealOnRoute(explorerText('Filters: Public only, Forks only'));
+    expect(
+      explorerText(
+        'No matching repositories. Change the search or clear filters.',
+      ),
+      findsOneWidget,
+    );
+    final clearType = find.widgetWithText(
+      TextButton,
+      'Clear repository type filter',
+    );
+    await revealOnRoute(clearType);
+    expect(tester.getSize(clearType).height, greaterThanOrEqualTo(48));
+    await tap(clearType);
+    await revealOnRoute(explorerText('Filters: Public only'));
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
+    expect(clearType, findsNothing);
+
+    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
+    await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    await tap(find.widgetWithText(TextButton, 'Clear visibility filter'));
+    await revealOnRoute(explorerText('Filters: Forks only'));
+    expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    expect(requests(), initial);
+
+    await tap(find.widgetWithText(TextButton, 'Clear repository filters'));
+    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
     await revealOnRoute(explorerText('1 of 2 loaded repositories'));
     expect(explorerText('Filters: Public only'), findsOneWidget);
