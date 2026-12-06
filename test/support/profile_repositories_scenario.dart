@@ -182,6 +182,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   final authService = _RepositoryBrowserAuth();
   final disconnectGate = Completer<void>();
   final firstRepositoryGate = Completer<void>();
+  final savedRepositoryGate = Completer<void>();
   final retryFirstRepository = find.widgetWithText(
     OutlinedButton,
     'Retry GitHub refresh',
@@ -209,7 +210,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     final oldScope = tester.widget<ProfileRepositoryPage>(route).scope!;
     expect(oldScope.username, username);
     expect(explorerText('2 saved repositories'), findsOneWidget);
-    expect(retryFirstRepository, findsNothing);
+    expect(retryFirstRepository, findsOneWidget);
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(explorerText('Back to recent repositories'), findsNothing);
     await revealSearch();
@@ -260,11 +261,43 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(explorerText('Filters: Public only'), findsNothing);
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
     expect(requests(), initial);
+
+    provider
+      ..dataFailure = null
+      ..repositories = [public, private]
+      ..onFetch = () => savedRepositoryGate.future;
+    await revealOnRoute(retryFirstRepository);
+    expect(
+      tester.getSize(retryFirstRepository).height,
+      greaterThanOrEqualTo(48),
+    );
+    final savedRetryPosition = tester.getCenter(retryFirstRepository);
+    await tester.tapAt(savedRetryPosition);
+    await tester.tapAt(savedRetryPosition);
+    await waitUntil(
+      () => integration.state.isBusy,
+      'explicit retry while the saved page remains visible',
+    );
+    expect(
+      explorerText('Checking GitHub for updates. Showing saved repositories.'),
+      findsOneWidget,
+    );
+    expect(explorerText('2 saved repositories'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
+    provider.onFetch = null;
+    savedRepositoryGate.complete();
+    await waitUntil(
+      () => !integration.state.isBusy && !integration.state.isRepositorySaved,
+      'fresh repositories loaded on the same route',
+    );
+    expect(explorerText('2 loaded repositories'), findsOneWidget);
+    expect(retryFirstRepository, findsNothing);
+    expect(requests(), [for (final value in initial) value + 1]);
     await tap(back);
 
     // An explicit Profile refresh may fetch. Browsing a verified empty page
     // must not trigger an additional fetch or show a misleading empty search.
-    provider.dataFailure = null;
+    provider.repositories = [];
     await tap(githubAction('Refresh'));
     await waitUntil(
       () =>
@@ -277,7 +310,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(explorerText('No repositories in the loaded page'), findsOneWidget);
     expect(retryFirstRepository, findsNothing);
     expect(search, findsNothing);
-    expect(requests(), [for (final value in initial) value + 1]);
+    expect(requests(), [for (final value in initial) value + 2]);
     await tap(back);
 
     await tap(githubAction('Disconnect'));
