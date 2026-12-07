@@ -317,18 +317,20 @@ Future<void> _exerciseSignUpPending(WidgetTester tester) async {
 
     final confirmation = fields.at(3);
     await reveal(confirmation);
-    await tester.enterText(confirmation, 'fixture-mismatched-pass');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.pumpAndSettle();
+    final confirmationText =
+        tester.widget<TextFormField>(confirmation).controller!;
+    // Set fixture text in the mounted form without a platform IME race.
+    confirmationText.text = 'fixture-mismatched-pass';
+    await tester.pump();
     await reveal(submit);
     await tester.tap(submit);
+    await tester.pump();
+    expect(auth.signUps, isEmpty);
     await tester.pumpAndSettle();
     expect(find.text('Passwords do not match'), findsOneWidget);
-    expect(auth.signUps, isEmpty);
 
     await reveal(confirmation);
-    await tester.enterText(confirmation, values.last);
-    FocusManager.instance.primaryFocus?.unfocus();
+    confirmationText.text = values.last;
     await tester.pumpAndSettle();
     await reveal(submit);
     final center = tester.getCenter(submit);
