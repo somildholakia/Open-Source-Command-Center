@@ -463,6 +463,7 @@ void main() {
       await exerciseActivityTypePreference(
         tester,
         nativeActivityKeyboard: _verifyActivityKeyboard,
+        nativeClipboard: true,
       );
     },
   );
