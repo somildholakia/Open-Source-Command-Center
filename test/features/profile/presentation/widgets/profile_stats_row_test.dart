@@ -111,6 +111,41 @@ void main() {
       }
     });
 
+    testWidgets('announces zero days for known progression without a streak', (
+      tester,
+    ) async {
+      final bloc = await pumpRow(tester);
+      bloc.add(
+        const IntelligenceSourceChanged(
+          accountId: 'github:octocat',
+          repositories: [
+            Repository(
+              id: 'known-repo',
+              name: 'known',
+              fullName: 'octocat/known',
+              owner: 'octocat',
+              url: '',
+            ),
+          ],
+          contributions: ContributionSummary(dailyCounts: {'2026-10-08': 0}),
+          status: IntelligenceSourceStatus.connected,
+        ),
+      );
+      await settle(tester);
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('profile-stat-Streak')))
+              .label,
+          'Streak, 0 days',
+        );
+      } finally {
+        semantics.dispose();
+      }
+    });
+
     testWidgets('hides subtexts instead of showing zero values', (
       tester,
     ) async {
