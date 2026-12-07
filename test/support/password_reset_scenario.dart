@@ -143,6 +143,7 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     await startReset();
     expect(auth.requests, hasLength(3));
     await enter(fields.last, 'fixture-only-pass');
+    await _exercisePasswordToggle(tester, fields.last, 'password');
     final signIn = find.text('Initialize Session');
     await reveal(signIn);
     final submitCenter = tester.getCenter(signIn);
@@ -189,6 +190,40 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
   await _exerciseSignUpPending(tester);
 }
 
+bool _isPasswordMasked(WidgetTester tester, Finder field) {
+  final editor = find.descendant(of: field, matching: find.byType(EditableText));
+  return tester.widget<EditableText>(editor).obscureText;
+}
+
+Future<void> _exercisePasswordToggle(
+  WidgetTester tester,
+  Finder field,
+  String name, {
+  Finder? otherField,
+}) async {
+  expect(_isPasswordMasked(tester, field), isTrue);
+  final show = find.byTooltip('Show $name');
+  await tester.ensureVisible(show);
+  await tester.pumpAndSettle();
+  expect(show.hitTestable(), findsOneWidget);
+  await tester.tap(show);
+  await tester.pumpAndSettle();
+
+  expect(show, findsNothing);
+  expect(_isPasswordMasked(tester, field), isFalse);
+  if (otherField != null) {
+    expect(_isPasswordMasked(tester, otherField), isTrue);
+  }
+  final hide = find.byTooltip('Hide $name');
+  expect(hide.hitTestable(), findsOneWidget);
+  await tester.tap(hide);
+  await tester.pumpAndSettle();
+
+  expect(hide, findsNothing);
+  expect(show, findsOneWidget);
+  expect(_isPasswordMasked(tester, field), isTrue);
+}
+
 Future<void> _exerciseSignUpPending(WidgetTester tester) async {
   final auth = _ResetFixture();
   final github = FakeDeveloperProvider();
@@ -228,6 +263,19 @@ Future<void> _exerciseSignUpPending(WidgetTester tester) async {
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
     }
+
+    await _exercisePasswordToggle(
+      tester,
+      fields.at(2),
+      'password',
+      otherField: fields.at(3),
+    );
+    await _exercisePasswordToggle(
+      tester,
+      fields.at(3),
+      'confirmation password',
+      otherField: fields.at(2),
+    );
 
     final terms = find.byType(Checkbox);
     await reveal(terms);
