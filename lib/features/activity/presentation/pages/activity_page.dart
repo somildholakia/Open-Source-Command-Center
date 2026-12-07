@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -206,6 +207,28 @@ class _ActivityPageState extends State<ActivityPage> {
     return null;
   }
 
+  static String? _copyableReference(DeveloperActivity event) {
+    final numbered = switch (event.type) {
+      DeveloperActivityType.issueOpened ||
+      DeveloperActivityType.issueClosed ||
+      DeveloperActivityType.issueCommented ||
+      DeveloperActivityType.pullRequestOpened ||
+      DeveloperActivityType.pullRequestClosed ||
+      DeveloperActivityType.pullRequestMerged ||
+      DeveloperActivityType.pullRequestReviewed => true,
+      _ => false,
+    };
+    final reference = event.identifier?.trim();
+    final repository = event.repository.trim();
+    if (!numbered ||
+        reference == null ||
+        !RegExp(r'^#[1-9][0-9]*$').hasMatch(reference) ||
+        !RegExp(r'^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$').hasMatch(repository)) {
+      return null;
+    }
+    return '$repository$reference';
+  }
+
   Future<void> _showDetails(
     BuildContext context,
     String owner,
@@ -242,12 +265,45 @@ class _ActivityPageState extends State<ActivityPage> {
           bloc: auth,
           builder: (_, _) => BlocBuilder<IntegrationBloc, IntegrationState>(
             bloc: bloc,
-            builder: (_, state) => ActivityDetailsSheet(
-              activity: canShowDetails()
+            builder: (sheetContext, state) {
+              final event = canShowDetails()
                   ? _matchActivity(state, owner, requested)
-                  : null,
-              isSaved: state.isActivitySaved,
-            ),
+                  : null;
+              final reference = event == null
+                  ? null
+                  : _copyableReference(event);
+              return ActivityDetailsSheet(
+                activity: event,
+                isSaved: state.isActivitySaved,
+                onCopyReference: reference == null
+                    ? null
+                    : () async {
+                        if (!sheetContext.mounted ||
+                            ModalRoute.of(sheetContext)?.isCurrent != true ||
+                            bloc.isClosed ||
+                            !canShowDetails()) {
+                          return false;
+                        }
+                        final live = _matchActivity(
+                          bloc.state,
+                          owner,
+                          requested,
+                        );
+                        if (live == null ||
+                            _copyableReference(live) != reference) {
+                          return false;
+                        }
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: reference),
+                          );
+                          return true;
+                        } catch (_) {
+                          return false;
+                        }
+                      },
+              );
+            },
           ),
         ),
       );

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/activity/presentation/widgets/activity_details_sheet.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/auth/presentation/bloc/auth.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
@@ -16,6 +17,7 @@ import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'activity_feed_test_helpers.dart';
+import 'clipboard_test_helpers.dart';
 import 'fake_developer_provider.dart';
 
 class _ActivityDetailsAuth extends AuthService {
@@ -121,6 +123,18 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(inside(find.text(label)), findsOneWidget);
   }
 
+  Future<void> copyReference(String expected) async {
+    final button = inside(find.widgetWithText(TextButton, 'Copy reference'));
+    await tester.ensureVisible(button);
+    await settleFrames();
+    expect(button.hitTestable(), findsOneWidget);
+    expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+    await tester.tap(button);
+    await expectClipboardText(tester, expected);
+    await settleFrames();
+    expect(inside(find.text('Reference copied.')), findsOneWidget);
+  }
+
   Future<void> close() async {
     await tester.tap(inside(find.byTooltip('Close activity details')));
     await settleFrames();
@@ -146,6 +160,7 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(inside(find.text('Saved activity')), findsOneWidget);
     expect(inside(find.text('#101')), findsOneWidget);
     expect(inside(find.text('Date and time (local)')), findsOneWidget);
+    await copyReference('$username/fixture-repo#101');
     expect(provider.fetchActivityCalls, beforeOpen);
 
     provider.activities = [event(refreshed, '#102')];
@@ -157,6 +172,11 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(inside(find.text(refreshed)), findsOneWidget);
     expect(inside(find.text('Synced activity')), findsOneWidget);
     expect(inside(find.text(title)), findsNothing);
+    expect(inside(find.text('Reference copied.')), findsNothing);
+    await copyReference('$username/fixture-repo#102');
+    final staleCopy = tester
+        .widget<ActivityDetailsSheet>(find.byType(ActivityDetailsSheet))
+        .onCopyReference!;
 
     auth.add(const AuthSignOutRequested());
     await waitUntil(() => auth.state is AuthSigningOut, 'pending sign-out');
@@ -164,6 +184,9 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(unavailable, findsOneWidget);
     expect(inside(find.text(refreshed)), findsNothing);
     expect(inside(find.text('#102')), findsNothing);
+    expect(inside(find.text('Copy reference')), findsNothing);
+    expect(await staleCopy(), isFalse);
+    await expectClipboardText(tester, '$username/fixture-repo#102');
     expect(inside(find.text('Date and time (local)')), findsNothing);
     expect(
       find.byTooltip('View activity details', skipOffstage: false),
@@ -204,6 +227,9 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     final fetches = provider.fetchActivityCalls;
     await open(reconnected);
     expect(inside(find.text('#103')), findsOneWidget);
+    await copyReference('$username/fixture-repo#103');
+    expect(await staleCopy(), isFalse);
+    await expectClipboardText(tester, '$username/fixture-repo#103');
     expect(provider.fetchActivityCalls, fetches);
     expect(tester.takeException(), isNull);
     await close();

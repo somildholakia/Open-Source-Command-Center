@@ -11,10 +11,12 @@ class ActivityDetailsSheet extends StatelessWidget {
     super.key,
     required this.activity,
     required this.isSaved,
+    this.onCopyReference,
   });
 
   final DeveloperActivity? activity;
   final bool isSaved;
+  final Future<bool> Function()? onCopyReference;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +29,11 @@ class ActivityDetailsSheet extends StatelessWidget {
               'This event is no longer available in this feed.',
             ),
           )
-        : _EventDetails(event: event, isSaved: isSaved);
+        : _EventDetails(
+            event: event,
+            isSaved: isSaved,
+            onCopyReference: onCopyReference,
+          );
 
     return FractionallySizedBox(
       key: const ValueKey('activity-details-sheet'),
@@ -76,10 +82,15 @@ class ActivityDetailsSheet extends StatelessWidget {
 }
 
 class _EventDetails extends StatelessWidget {
-  const _EventDetails({required this.event, required this.isSaved});
+  const _EventDetails({
+    required this.event,
+    required this.isSaved,
+    required this.onCopyReference,
+  });
 
   final DeveloperActivity event;
   final bool isSaved;
+  final Future<bool> Function()? onCopyReference;
 
   @override
   Widget build(BuildContext context) {
@@ -115,12 +126,73 @@ class _EventDetails extends StatelessWidget {
             _DetailField(label: 'Repository', value: event.repository),
           if (event.identifier case final id? when id.isNotEmpty)
             _DetailField(label: 'Reference', value: id),
+          if (onCopyReference case final copy?)
+            _ReferenceCopyAction(
+              key: ValueKey((event.repository, event.identifier)),
+              onCopy: copy,
+            ),
           _DetailField(
             label: 'Date and time (local)',
             value: event.timestampReported
                 ? '$date • $time'
                 : 'Exact event time was not recorded.',
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReferenceCopyAction extends StatefulWidget {
+  const _ReferenceCopyAction({super.key, required this.onCopy});
+
+  final Future<bool> Function() onCopy;
+
+  @override
+  State<_ReferenceCopyAction> createState() => _ReferenceCopyActionState();
+}
+
+class _ReferenceCopyActionState extends State<_ReferenceCopyAction> {
+  bool _busy = false;
+  bool? _copied;
+
+  Future<void> _copy() async {
+    if (!mounted || _busy) return;
+    setState(() {
+      _busy = true;
+      _copied = null;
+    });
+    final copied = await widget.onCopy();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _copied = copied;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextButton.icon(
+            onPressed: _busy ? null : _copy,
+            icon: const Icon(Icons.copy_rounded),
+            label: const Text('Copy reference'),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+          ),
+          if (_copied case final copied?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                copied ? 'Reference copied.' : 'Could not copy reference.',
+              ),
+            ),
         ],
       ),
     );
