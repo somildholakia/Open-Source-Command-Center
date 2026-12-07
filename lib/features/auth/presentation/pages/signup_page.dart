@@ -275,6 +275,7 @@ class _SignUpPageState extends State<SignUpPage> {
         hintText: 'At least 8 characters',
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
+          tooltip: _obscurePassword ? 'Show password' : 'Hide password',
           icon: Icon(
             _obscurePassword ? Icons.visibility_off : Icons.visibility,
             color: colorScheme.onSurfaceVariant,
@@ -337,6 +338,9 @@ class _SignUpPageState extends State<SignUpPage> {
         hintText: '••••••••',
         prefixIcon: const Icon(Icons.lock_outline),
         suffixIcon: IconButton(
+          tooltip: _obscureConfirmPassword
+              ? 'Show confirmation password'
+              : 'Hide confirmation password',
           icon: Icon(
             _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
             color: colorScheme.onSurfaceVariant,
