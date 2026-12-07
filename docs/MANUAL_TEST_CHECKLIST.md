@@ -206,8 +206,9 @@ device serials and unredacted screenshots in any shared report.
   Quickly submit the valid form twice while sign-in is pending. Only one
   provider request should run. **Signing in…** remains visible and is a
   live accessibility announcement, not just a spinner. If rejected, the
-  pending label disappears, the error stays readable, and a deliberate
-  retry is possible. The installed synthetic Login scenario
+  pending label disappears, the error appears next to the sign-in action
+  and stays visible until retry or navigation. TalkBack should announce it.
+  A deliberate retry replaces the old error with the pending label. The installed synthetic Login scenario
   uses two taps before the first rebuild and does not use live Firebase.
 - [ ] Create an account in the test Firebase project. Quickly submit the valid
   form twice. **Creating account…** stays visible and announces the pending
