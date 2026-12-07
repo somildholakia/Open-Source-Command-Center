@@ -124,6 +124,7 @@ on:
       - improve/inline-reset-email-validation
       - improve/persistent-password-reset-status
       - improve/persistent-sign-in-error
+      - fix/wrap-repository-card-metadata
   pull_request:
     branches:
       - main
@@ -252,6 +253,7 @@ on:
       - improve/signup-consent-accessibility
       - improve/inline-reset-email-validation
       - improve/persistent-password-reset-status
+      - improve/persistent-sign-in-error
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
