@@ -26,6 +26,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _resetResultKey = GlobalKey();
+  final _signInErrorKey = GlobalKey();
   final _emailFieldKey = GlobalKey<FormFieldState<String>>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -81,40 +82,9 @@ class _LoginPageState extends State<LoginPage> {
           ScaffoldMessenger.of(context).clearSnackBars();
         } else if (state is AuthPasswordResetResult &&
             _resetRequestEmail != null) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted ||
-                _resetRequestEmail == null ||
-                !identical(this.context.read<AuthBloc>().state, state)) {
-              return;
-            }
-            final resultContext = _resetResultKey.currentContext;
-            if (resultContext != null) {
-              Scrollable.ensureVisible(
-                resultContext,
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              );
-            }
-          });
+          _revealStatus(state, _resetResultKey);
         } else if (state is AuthError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    color: Theme.of(context).colorScheme.onError,
-                  ),
-                  AppSpacing.hSpaceSm,
-                  Expanded(child: Text(state.message)),
-                ],
-              ),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
-              ),
-            ),
-          );
+          _revealStatus(state, _signInErrorKey);
         }
       },
       builder: (context, state) {
@@ -182,6 +152,18 @@ class _LoginPageState extends State<LoginPage> {
 
                         // Login Button
                         _buildLoginButton(isLoading),
+                        if (state is AuthError) ...[
+                          AppSpacing.vSpaceSm,
+                          Semantics(
+                            key: _signInErrorKey,
+                            liveRegion: true,
+                            child: StatusMessageCard(
+                              icon: Icons.error_outline,
+                              isError: true,
+                              message: state.message,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -243,6 +225,21 @@ class _LoginPageState extends State<LoginPage> {
       icon: Icons.terminal_rounded,
       accent: AppColors.primaryAccent,
     );
+  }
+
+  void _revealStatus(AuthState state, GlobalKey key) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !identical(context.read<AuthBloc>().state, state)) {
+        return;
+      }
+      final statusContext = key.currentContext;
+      if (statusContext != null) {
+        Scrollable.ensureVisible(
+          statusContext,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        );
+      }
+    });
   }
 
   Widget _buildResetResult(AuthPasswordResetResult result) {
