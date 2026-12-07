@@ -112,6 +112,7 @@ on:
       - improve/contribution-week-observation-coverage
       - improve/progress-share-streak-evidence
       - improve/copy-activity-reference
+      - improve/activity-search-github-links
   pull_request:
     branches:
       - main
@@ -228,6 +229,7 @@ on:
       - improve/contribution-streak-evidence
       - improve/contribution-week-observation-coverage
       - improve/progress-share-streak-evidence
+      - improve/copy-activity-reference
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
