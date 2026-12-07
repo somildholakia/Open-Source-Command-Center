@@ -109,6 +109,7 @@ on:
       - improve/reflow-profile-progression
       - improve/profile-honest-streak-evidence
       - improve/contribution-streak-evidence
+      - improve/contribution-week-observation-coverage
   pull_request:
     branches:
       - main
@@ -222,6 +223,7 @@ on:
       - improve/describe-profile-progression
       - improve/reflow-profile-progression
       - improve/profile-honest-streak-evidence
+      - improve/contribution-streak-evidence
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
