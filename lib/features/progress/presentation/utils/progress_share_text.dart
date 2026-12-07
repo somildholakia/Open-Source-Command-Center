@@ -26,9 +26,12 @@ String buildProgressShareText(
     '',
     'LEVEL ${level.level} • ${level.levelTitle}',
     '${level.totalXp} XP on GitHub activity',
-    'Current streak: ${streak.currentStreak} '
-        '${streak.currentStreak == 1 ? 'day' : 'days'} '
-        '(longest ${streak.longestStreak})',
+    if (intelligence.hasStreakEvidence)
+      'Current streak: ${streak.currentStreak} '
+          '${streak.currentStreak == 1 ? 'day' : 'days'} '
+          '(longest ${streak.longestStreak})'
+    else
+      'Current streak: unavailable (no dated data)',
     'Achievements: $unlocked / $total',
     'Quests completed: $completed',
     'Contributions: ${metrics.totalContributions} '
