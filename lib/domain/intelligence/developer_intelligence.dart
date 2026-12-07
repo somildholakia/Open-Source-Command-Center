@@ -57,6 +57,7 @@ class DeveloperIntelligence extends Equatable {
   final XpBreakdown xp;
   final LevelProgress level;
   final StreakStats streak;
+  final bool hasObservedStreakCalendar;
 
   /// Every achievement with its status, in catalog order.
   final List<AchievementStatus> achievements;
@@ -80,12 +81,18 @@ class DeveloperIntelligence extends Equatable {
     required this.achievements,
     required this.quests,
     required this.weeklyQuestEvidence,
+    this.hasObservedStreakCalendar = false,
     this.newlyUnlockedAchievementIds = const {},
     this.newlyCompletedQuestKeys = const {},
   });
 
   /// Whether any real provider data backed this computation.
   bool get hasData => metrics.hasData;
+
+  /// Whether a streak value can be presented from an actual dated event or
+  /// a valid calendar day (including an explicit zero).
+  bool get hasStreakEvidence =>
+      hasObservedStreakCalendar || streak.activeDays > 0;
 
   List<AchievementStatus> get unlockedAchievements =>
       achievements.where((status) => status.unlocked).toList(growable: false);
@@ -105,6 +112,7 @@ class DeveloperIntelligence extends Equatable {
     xp,
     level,
     streak,
+    hasObservedStreakCalendar,
     achievements,
     quests,
     weeklyQuestEvidence,
@@ -197,6 +205,10 @@ class DeveloperIntelligenceEngine {
       xp: xp,
       level: LevelSystem.compute(xp.totalXp),
       streak: streak,
+      hasObservedStreakCalendar: StreakEngine.hasCalendarObservations(
+        contributions,
+        now: nowLocal,
+      ),
       achievements: achievements,
       quests: questEvaluation.quests,
       weeklyQuestEvidence: WeeklyQuestEvidence(
