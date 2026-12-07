@@ -26,6 +26,8 @@ import '../widgets/contributions_header.dart';
 import '../widgets/contributions_overview.dart';
 import '../widgets/contribution_peak_day_card.dart';
 
+typedef _ContributionWeek = ({int value, int reported, int elapsed});
+
 /// Contributions screen — overview of developer contribution analytics.
 ///
 /// Phase 2: contribution data comes from the connected provider's
@@ -526,36 +528,39 @@ class _ContributionsPageState extends State<ContributionsPage> {
       tapTargetSize: MaterialTapTargetSize.padded,
     );
 
-    Widget overview({int? streak, int? weekTotal}) => ContributionsOverview(
-      isSample: false,
-      isSaved: state.isContributionSaved,
-      stats: [
-        ...calendar.stats,
-        if (streak != null)
-          ContributionStatData(
-            label: 'Current Streak',
-            value: '$streak',
-            icon: Icons.local_fire_department_rounded,
-            accentColor: AppColors.streakAccent,
-            subtext: streak == 1 ? 'day in a row' : 'days in a row',
-          ),
-        if (weekTotal != null)
-          ContributionStatData(
-            label: 'This Week',
-            value: '$weekTotal',
-            icon: Icons.date_range_rounded,
-            accentColor: AppColors.secondaryAccent,
-            subtext: 'since Monday',
-          ),
-      ],
-      weeks: weeks,
-      periodLabel: period.label.toUpperCase(),
-      peakDay: peakDate,
-      peakCellKey: peakDate == null ? null : _peakCell,
-      inspectedDay: inspectedDate,
-      inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
-      dailyCountsScope: countsScope,
-    );
+    Widget overview({int? streak, _ContributionWeek? week}) =>
+        ContributionsOverview(
+          isSample: false,
+          isSaved: state.isContributionSaved,
+          stats: [
+            ...calendar.stats,
+            if (streak != null)
+              ContributionStatData(
+                label: 'Current Streak',
+                value: '$streak',
+                icon: Icons.local_fire_department_rounded,
+                accentColor: AppColors.streakAccent,
+                subtext: streak == 1 ? 'day in a row' : 'days in a row',
+              ),
+            if (week != null)
+              ContributionStatData(
+                label: 'This Week',
+                value: '${week.value}',
+                icon: Icons.date_range_rounded,
+                accentColor: AppColors.secondaryAccent,
+                subtext:
+                    '${week.reported} of ${week.elapsed} '
+                    '${week.elapsed == 1 ? 'day' : 'days'} reported',
+              ),
+          ],
+          weeks: weeks,
+          periodLabel: period.label.toUpperCase(),
+          peakDay: peakDate,
+          peakCellKey: peakDate == null ? null : _peakCell,
+          inspectedDay: inspectedDate,
+          inspectedCellKey: inspectedDate == null ? null : _inspectedCell,
+          dailyCountsScope: countsScope,
+        );
 
     return [
       Semantics(
@@ -637,18 +642,26 @@ class _ContributionsPageState extends State<ContributionsPage> {
         BlocSelector<
           IntelligenceBloc,
           IntelligenceState,
-          ({int? streak, int? weekTotal})
+          ({int? streak, _ContributionWeek? week})
         >(
-          selector: (state) => (
-            streak: state.intelligence.hasStreakEvidence
-                ? state.intelligence.streak.currentStreak
-                : null,
-            weekTotal: state.hasData
-                ? state.intelligence.metrics.contributionsThisWeek
-                : null,
-          ),
+          selector: (state) {
+            final intelligence = state.intelligence;
+            final evidence = intelligence.weeklyQuestEvidence;
+            return (
+              streak: intelligence.hasStreakEvidence
+                  ? intelligence.streak.currentStreak
+                  : null,
+              week: evidence.reportedCalendarDays > 0
+                  ? (
+                      value: intelligence.metrics.contributionsThisWeek,
+                      reported: evidence.reportedCalendarDays,
+                      elapsed: evidence.elapsedDays,
+                    )
+                  : null,
+            );
+          },
           builder: (context, progress) =>
-              overview(streak: progress.streak, weekTotal: progress.weekTotal),
+              overview(streak: progress.streak, week: progress.week),
         ),
       if (pageCount > 1) ...[
         AppSpacing.vSpaceSm,
