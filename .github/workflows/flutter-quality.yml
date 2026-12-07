@@ -119,6 +119,7 @@ on:
       - fix/serialize-authentication-submissions
       - improve/readable-sign-in-pending
       - improve/readable-sign-up-pending
+      - improve/accessible-password-visibility
   pull_request:
     branches:
       - main
@@ -242,6 +243,7 @@ on:
       - improve/github-verification-link-fallback
       - fix/serialize-authentication-submissions
       - improve/readable-sign-in-pending
+      - improve/readable-sign-up-pending
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
