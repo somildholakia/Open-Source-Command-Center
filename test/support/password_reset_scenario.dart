@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show CheckedState;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
@@ -280,11 +282,57 @@ Future<void> _exerciseSignUpPending(WidgetTester tester) async {
       otherField: fields.at(2),
     );
 
-    final terms = find.byType(Checkbox);
-    await reveal(terms);
-    await tester.tap(terms);
-    await tester.pumpAndSettle();
+    const termsLabel = 'I accept the Terms of Service & Privacy Policy';
+    final terms = find.byType(CheckboxListTile);
+    final termsText = find.text(termsLabel);
     final submit = find.text('Initialize New Agent');
+    await reveal(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(auth.signUps, isEmpty);
+    expect(
+      find.text('Please accept the Terms of Service to continue'),
+      findsOneWidget,
+    );
+
+    await reveal(termsText);
+    var termsNode = tester.getSemantics(terms);
+    expect(termsNode.label, termsLabel);
+    expect(
+      termsNode.getSemanticsData().flagsCollection.isChecked,
+      CheckedState.isFalse,
+    );
+    expect(termsNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    await tester.tap(termsText);
+    await tester.pumpAndSettle();
+    termsNode = tester.getSemantics(terms);
+    expect(
+      termsNode.getSemanticsData().flagsCollection.isChecked,
+      CheckedState.isTrue,
+    );
+    expect(
+      find.text('Please accept the Terms of Service to continue'),
+      findsNothing,
+    );
+
+    final confirmation = fields.at(3);
+    await reveal(confirmation);
+    final confirmationText = tester
+        .widget<TextFormField>(confirmation)
+        .controller!;
+    // Set fixture text in the mounted form without a platform IME race.
+    confirmationText.text = 'fixture-mismatched-pass';
+    await tester.pump();
+    await reveal(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(auth.signUps, isEmpty);
+    await tester.pumpAndSettle();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+
+    await reveal(confirmation);
+    confirmationText.text = values.last;
+    await tester.pumpAndSettle();
     await reveal(submit);
     final center = tester.getCenter(submit);
     await tester.tapAt(center);

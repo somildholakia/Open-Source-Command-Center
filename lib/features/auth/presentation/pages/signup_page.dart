@@ -35,6 +35,7 @@ class _SignUpPageState extends State<SignUpPage> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _acceptedTerms = false;
+  bool _showTermsError = false;
 
   @override
   void dispose() {
@@ -51,12 +52,7 @@ class _SignUpPageState extends State<SignUpPage> {
 
   void _submit() {
     if (!_acceptedTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the Terms of Service to continue'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+      setState(() => _showTermsError = true);
       return;
     }
 
@@ -389,29 +385,38 @@ class _SignUpPageState extends State<SignUpPage> {
   }
 
   Widget _buildTermsCheckbox(bool isLoading) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Checkbox(
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
           value: _acceptedTerms,
           onChanged: isLoading
               ? null
               : (value) {
                   setState(() {
                     _acceptedTerms = value ?? false;
+                    if (_acceptedTerms) _showTermsError = false;
                   });
                 },
           activeColor: AppColors.secondary,
-        ),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
-            child: Text(
-              'I accept the Terms of Service & Privacy Policy',
-              style: AppTypography.bodySmall,
-            ),
+          isError: _showTermsError,
+          title: Text(
+            'I accept the Terms of Service & Privacy Policy',
+            style: AppTypography.bodySmall,
           ),
         ),
+        if (_showTermsError)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Please accept the Terms of Service to continue',
+              style: AppTypography.bodySmall.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -214,6 +214,12 @@ device serials and unredacted screenshots in any shared report.
   state; only one provider request runs. A rejected attempt clears the label
   and permits retry. The installed synthetic form test covers that sequence
   and a successful retry without contacting Firebase.
+- [ ] On Create Account, activate the checkbox using the Terms of Service
+  and Privacy Policy label. With TalkBack, the same control announces the
+  label and checked state. Submission without consent or with a mismatched
+  confirmation displays an error and makes no account request. The installed
+  synthetic route checks both errors and the checkbox semantics; physical
+  TalkBack speech remains a manual check.
 - [ ] With TalkBack active, check that the password button says **Show
   password** when masked and **Hide password** when visible. Create Account
   names confirmation separately. Toggling either field leaves the other
