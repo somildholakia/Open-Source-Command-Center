@@ -35,7 +35,21 @@ class _LoginPageState extends State<LoginPage> {
   String? _resetRequestEmail;
 
   @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_onResetEmailChanged);
+  }
+
+  void _onResetEmailChanged() {
+    final requestEmail = _resetRequestEmail;
+    if (requestEmail != null && _emailController.text.trim() != requestEmail) {
+      setState(() => _resetRequestEmail = null);
+    }
+  }
+
+  @override
   void dispose() {
+    _emailController.removeListener(_onResetEmailChanged);
     _emailController.dispose();
     _passwordController.dispose();
     _emailFocusNode.dispose();
@@ -251,12 +265,6 @@ class _LoginPageState extends State<LoginPage> {
       autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       controller: _emailController,
       focusNode: _emailFocusNode,
-      onChanged: (value) {
-        final requestEmail = _resetRequestEmail;
-        if (requestEmail != null && value.trim() != requestEmail) {
-          setState(() => _resetRequestEmail = null);
-        }
-      },
       keyboardType: TextInputType.emailAddress,
       textInputAction: TextInputAction.next,
       onFieldSubmitted: (_) => _passwordFocusNode.requestFocus(),

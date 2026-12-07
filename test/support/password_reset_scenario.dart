@@ -170,12 +170,17 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     expect(find.text(_success), findsOneWidget);
     expect(find.text(_failure), findsNothing);
 
-    await enter(email, 'different@example.invalid');
+    // Apply the text edit to the mounted field without depending on Android
+    // IME connection timing after the status card moved the viewport.
+    final mountedEmail = tester.widget<TextFormField>(email).controller!;
+    mountedEmail.text = 'different@example.invalid';
+    await tester.pumpAndSettle();
     expect(find.text(_success), findsNothing);
     await startReset();
     expect(auth.requests, hasLength(3));
     expect(auth.requests.last.email, 'different@example.invalid');
-    await enter(email, _address);
+    mountedEmail.text = _address;
+    await tester.pumpAndSettle();
     auth.requests.last.result.complete(true);
     await tester.pumpAndSettle();
     // Finishing a request for an earlier address must not imply the current one was sent.
