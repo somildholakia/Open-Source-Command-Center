@@ -54,7 +54,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     fullName: '$username/docs-lab',
     owner: username,
     url: '',
-    description: 'Project documentation and handbook',
+    description: 'Project documentation and nullable Dart handbook',
     language: 'Dart',
     stars: 1,
     updatedAt: DateTime(2025),
@@ -218,6 +218,13 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(explorerText('Back to recent repositories'), findsNothing);
     await revealSearch();
     await tester.tap(search);
+    await tester.enterText(search, 'null');
+    await tester.pumpAndSettle();
+    await revealOnRoute(explorerText('1 of 2 loaded repositories'));
+    await revealOnRoute(explorerText(public.name));
+    expect(explorerText(private.name), findsNothing);
+    await revealSearch();
+    expect(requests(), initial);
     await tester.enterText(search, 'LAB');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
