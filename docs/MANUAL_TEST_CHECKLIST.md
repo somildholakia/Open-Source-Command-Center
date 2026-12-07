@@ -721,3 +721,8 @@ At large system text sizes on a narrow phone, Profile’s Level, XP and Streak
 reflow into separate rows rather than sharing three narrow columns. Verify
 long labels remain legible, all three values are reachable by scrolling, and
 the wider Profile keeps the compact row when space permits.
+
+Profile's Streak value needs dated evidence independently of Level and XP.
+Repository metadata or unavailable/invalid/future calendar days alone do not
+make a streak of zero. An explicitly observed zero calendar day can show
+zero streak even when Level and XP are still unavailable.
