@@ -67,6 +67,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     owner: username,
     url: '',
     description: 'Account-local private fork',
+    language: 'Extended Language Name with Multiple Words for Layout',
     isPrivate: true,
     isFork: true,
     stars: 12,
@@ -262,6 +263,20 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(tester.getSemantics(explorerText('0')).label, contains('0 forks'));
     await revealOnRoute(explorerText('12'));
     expect(tester.getSemantics(explorerText('12')).label, contains('12 stars'));
+    final languageLabel = explorerText(private.language);
+    await revealOnRoute(languageLabel);
+    final privateCard = find.ancestor(
+      of: privateName,
+      matching: find.byType(RepositoryCard),
+    );
+    final languageBounds = tester.getRect(languageLabel);
+    final cardBounds = tester.getRect(privateCard);
+    expect(languageBounds.left, greaterThanOrEqualTo(cardBounds.left));
+    expect(languageBounds.right, lessThanOrEqualTo(cardBounds.right));
+    expect(
+      tester.getSemantics(languageLabel).label,
+      contains(private.language),
+    );
     await revealOnRoute(explorerText(public.name));
     expect(
       tester.getSemantics(explorerText(public.name)).label,

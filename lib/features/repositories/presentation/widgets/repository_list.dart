@@ -244,11 +244,13 @@ class _MetaChip extends StatelessWidget {
       children: [
         Icon(icon, size: 12, color: iconColor),
         AppSpacing.hSpaceXxs,
-        Text(
-          label,
-          semanticsLabel: semanticsLabel,
-          style: AppTypography.captionSmall.copyWith(
-            color: colorScheme.onSurfaceVariant,
+        Flexible(
+          child: Text(
+            label,
+            semanticsLabel: semanticsLabel,
+            style: AppTypography.captionSmall.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
