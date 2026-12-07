@@ -79,6 +79,46 @@ void main() {
   }
 
   group('ContributionsPage', () {
+    testWidgets('annual history cannot invent a weekly zero from older dates', (
+      tester,
+    ) async {
+      final now = DateTime.now();
+      final older = DateTime(now.year, now.month, now.day - 14);
+      final summary = ContributionSummary(
+        dailyCounts: {contributionDateKey(older): 4},
+        fetchedAt: now,
+      );
+      final provider = FakeDeveloperProvider(
+        connected: true,
+        profile: sampleProfile(),
+        contributions: summary,
+      );
+      await tester.pumpWidget(
+        createTestWidget(provider: provider, store: connectedStore()),
+      );
+      await settle(tester);
+      tester
+          .element(find.byType(ContributionsPage))
+          .read<IntelligenceBloc>()
+          .add(
+            IntelligenceSourceChanged(
+              accountId: 'github:octocat',
+              contributions: summary,
+              status: IntelligenceSourceStatus.connected,
+            ),
+          );
+      await settle(tester);
+      final overview = tester.widget<ContributionsOverview>(
+        find.byType(ContributionsOverview),
+      );
+      final stats = overview.stats!;
+      expect(
+        stats.singleWhere((stat) => stat.label == 'Contributions').value,
+        '4',
+      );
+      expect(stats.any((stat) => stat.label == 'This Week'), isFalse);
+    });
+
     testWidgets('renders AppBar with Contributions title', (tester) async {
       await tester.pumpWidget(createTestWidget());
       await settle(tester);
