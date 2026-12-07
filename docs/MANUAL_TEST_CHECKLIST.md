@@ -711,3 +711,8 @@ When both repository filters are active, **Clear visibility filter** and
 search and sort remain in effect and no new GitHub request occurs. Test an
 empty combination and check that clearing either filter restores the matching
 loaded page without reopening the filter dialog.
+
+On Profile, screen readers should hear Level, XP and Streak as complete
+values rather than separate unlabeled numbers. When provider data is
+unavailable, the visual dash should be announced as “Level unavailable,”
+“XP unavailable,” or “Streak unavailable,” never zero.

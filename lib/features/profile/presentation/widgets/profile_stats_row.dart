@@ -31,7 +31,7 @@ class ProfileStatsRow extends StatelessWidget {
             Expanded(
               child: _StatCard(
                 label: 'Level',
-                value: hasData ? '${level.level}' : '—',
+                value: hasData ? '${level.level}' : null,
                 subtext: hasData ? level.levelTitle : null,
                 color: AppColors.secondaryAccent,
               ),
@@ -40,7 +40,7 @@ class ProfileStatsRow extends StatelessWidget {
             Expanded(
               child: _StatCard(
                 label: 'XP',
-                value: hasData ? '${xp.totalXp}' : '—',
+                value: hasData ? '${xp.totalXp}' : null,
                 subtext: hasData ? 'total earned' : null,
                 color: AppColors.primaryAccent,
               ),
@@ -49,7 +49,7 @@ class ProfileStatsRow extends StatelessWidget {
             Expanded(
               child: _StatCard(
                 label: 'Streak',
-                value: hasData ? '${streak.currentStreak}' : '—',
+                value: hasData ? '${streak.currentStreak}' : null,
                 subtext: hasData
                     ? (streak.currentStreak == 1 ? 'day' : 'days')
                     : null,
@@ -65,7 +65,7 @@ class ProfileStatsRow extends StatelessWidget {
 
 class _StatCard extends StatelessWidget {
   final String label;
-  final String value;
+  final String? value;
   final String? subtext;
   final Color color;
 
@@ -80,27 +80,44 @@ class _StatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Column(
-      children: [
-        Text(value, style: AppTypography.monoMedium.copyWith(color: color)),
-        if (subtext != null) ...[
-          AppSpacing.vSpaceXxs,
+    final number = value;
+    final detail = subtext;
+    final announcement = number == null
+        ? '$label unavailable'
+        : detail == null
+        ? '$label, $number'
+        : '$label, $number $detail';
+
+    return Semantics(
+      key: ValueKey('profile-stat-$label'),
+      container: true,
+      excludeSemantics: true,
+      label: announcement,
+      child: Column(
+        children: [
           Text(
-            subtext!,
-            style: AppTypography.captionSmall.copyWith(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-              fontSize: 10,
+            number ?? '—',
+            style: AppTypography.monoMedium.copyWith(color: color),
+          ),
+          if (subtext != null) ...[
+            AppSpacing.vSpaceXxs,
+            Text(
+              subtext!,
+              style: AppTypography.captionSmall.copyWith(
+                color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                fontSize: 10,
+              ),
+            ),
+          ],
+          AppSpacing.vSpaceXs,
+          Text(
+            label,
+            style: AppTypography.labelMedium.copyWith(
+              color: colorScheme.onSurface,
             ),
           ),
         ],
-        AppSpacing.vSpaceXs,
-        Text(
-          label,
-          style: AppTypography.labelMedium.copyWith(
-            color: colorScheme.onSurface,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

@@ -193,6 +193,11 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Loaded',
     );
+    final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
+    expect(
+      tester.widget<Semantics>(streakStat).properties.label,
+      'Streak unavailable',
+    );
     expect(requests(), [for (final count in initial) count + 1]);
 
     // Independent failures retain profile and the known empty repository page.
