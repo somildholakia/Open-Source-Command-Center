@@ -325,6 +325,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildLoginButton(bool isLoading) {
+    final pendingColor = Theme.of(context).colorScheme.onSurfaceVariant;
     return Container(
       height: 56,
       decoration: BoxDecoration(
@@ -341,14 +342,33 @@ class _LoginPageState extends State<LoginPage> {
           borderRadius: AppSpacing.borderRadiusMd,
           child: Center(
             child: isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        AppColors.primary,
-                      ),
+                ? Semantics(
+                    liveRegion: true,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const ExcludeSemantics(
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.primary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        AppSpacing.hSpaceSm,
+                        Flexible(
+                          child: Text(
+                            'Signing in…',
+                            style: AppTypography.buttonLarge.copyWith(
+                              color: pendingColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   )
                 : Text(
