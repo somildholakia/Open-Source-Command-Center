@@ -358,9 +358,20 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(requests(), initial);
 
     await revealSearch();
-    await tester.enterText(search, 'LAB');
-    await tester.testTextInput.receiveAction(TextInputAction.search);
+    // Inject through the mounted field instead of racing the Android IME
+    // while focus returns from the reset button.
+    final field = tester.state<EditableTextState>(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+    );
+    field.userUpdateTextEditingValue(
+      const TextEditingValue(
+        text: 'LAB',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+      SelectionChangedCause.keyboard,
+    );
     await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
