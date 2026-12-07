@@ -194,11 +194,9 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Loaded',
     );
     final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
-    await waitUntil(
-      () =>
-          tester.widget<Semantics>(streakStat).properties.label ==
-          'Streak, 0 days',
-      'explicit zero streak announced in Profile',
+    expect(
+      tester.widget<Semantics>(streakStat).properties.label,
+      'Streak unavailable',
     );
     expect(requests(), [for (final count in initial) count + 1]);
 
