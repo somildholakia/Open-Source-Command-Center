@@ -295,13 +295,17 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 ## GitHub and local-first data
 
 - [ ] Start **Connect GitHub** and confirm the code, expiry note, and
-  **Copy device code**, **Open GitHub**, and **Cancel** actions appear. On a
+  **Copy device code**, **Open GitHub**, **Copy verification link**, and
+  **Cancel** actions appear. On a
   compact phone with large text, confirm the actions wrap instead of clipping.
   Verify that copying keeps the full code intact. Routed widgets measure the
   expiry note and action labels at 4.5:1 or better in both themes at
   320 dp/200% text. The installed airplane-mode suite copies a fake code to Android's clipboard,
   checks reachable 48 dp actions and tap semantics, and cancels using a
-  synthetic provider. It never opens the verification link.
+  synthetic provider. It verifies the separate link clipboard action copies
+  only the verification address, with no code, and never opens the link.
+  If the device browser does not open, use **Copy verification link** and
+  paste into a browser manually; confirm launch failure leaves the code visible.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
 - [ ] In **Activity**, use **Activity dates** with a saved feed. **Today** and
