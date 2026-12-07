@@ -317,8 +317,9 @@ Future<void> _exerciseSignUpPending(WidgetTester tester) async {
 
     final confirmation = fields.at(3);
     await reveal(confirmation);
-    final confirmationText =
-        tester.widget<TextFormField>(confirmation).controller!;
+    final confirmationText = tester
+        .widget<TextFormField>(confirmation)
+        .controller!;
     // Set fixture text in the mounted form without a platform IME race.
     confirmationText.text = 'fixture-mismatched-pass';
     await tester.pump();
