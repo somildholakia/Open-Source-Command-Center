@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/status_message_card.dart';
 import '../../../../services/firebase/firebase_service.dart';
 import '../bloc/auth.dart';
 
@@ -24,15 +25,31 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
+  final _resetResultKey = GlobalKey();
   final _emailFieldKey = GlobalKey<FormFieldState<String>>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _emailFocusNode = FocusNode();
   final _passwordFocusNode = FocusNode();
   bool _obscurePassword = true;
+  String? _resetRequestEmail;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_onResetEmailChanged);
+  }
+
+  void _onResetEmailChanged() {
+    final requestEmail = _resetRequestEmail;
+    if (requestEmail != null && _emailController.text.trim() != requestEmail) {
+      setState(() => _resetRequestEmail = null);
+    }
+  }
 
   @override
   void dispose() {
+    _emailController.removeListener(_onResetEmailChanged);
     _emailController.dispose();
     _passwordController.dispose();
     _emailFocusNode.dispose();
@@ -62,16 +79,22 @@ class _LoginPageState extends State<LoginPage> {
           context.go('/');
         } else if (state is AuthPasswordResetInProgress) {
           ScaffoldMessenger.of(context).clearSnackBars();
-        } else if (state is AuthPasswordResetResult) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(state.message),
-              backgroundColor: state.success
-                  ? AppColors.successAccent
-                  : AppColors.errorAccent,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+        } else if (state is AuthPasswordResetResult &&
+            _resetRequestEmail != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted ||
+                _resetRequestEmail == null ||
+                !identical(this.context.read<AuthBloc>().state, state)) {
+              return;
+            }
+            final resultContext = _resetResultKey.currentContext;
+            if (resultContext != null) {
+              Scrollable.ensureVisible(
+                resultContext,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              );
+            }
+          });
         } else if (state is AuthError) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -152,6 +175,9 @@ class _LoginPageState extends State<LoginPage> {
                             ),
                           ),
                         ),
+                        if (state is AuthPasswordResetResult &&
+                            _resetRequestEmail != null)
+                          _buildResetResult(state),
                         AppSpacing.vSpaceLg,
 
                         // Login Button
@@ -216,6 +242,20 @@ class _LoginPageState extends State<LoginPage> {
       subtitle: 'Connect to continue your journey',
       icon: Icons.terminal_rounded,
       accent: AppColors.primaryAccent,
+    );
+  }
+
+  Widget _buildResetResult(AuthPasswordResetResult result) {
+    return Semantics(
+      key: _resetResultKey,
+      liveRegion: true,
+      child: StatusMessageCard(
+        icon: result.success
+            ? Icons.mark_email_read_outlined
+            : Icons.error_outline,
+        isError: !result.success,
+        message: result.message,
+      ),
     );
   }
 
@@ -494,6 +534,7 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
     FocusScope.of(context).unfocus();
+    _resetRequestEmail = emailParam;
     context.read<AuthBloc>().add(AuthPasswordResetRequested(email: emailParam));
   }
 }
