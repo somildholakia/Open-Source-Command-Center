@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
@@ -167,6 +168,7 @@ Future<void> exerciseActivityTypePreference(
     String value = transientQuery,
     String? nativeRequest,
     bool expectMatch = false,
+    bool paste = false,
   }) async {
     // Clear through the real Activity control before entering a replacement.
     // The native path then sends actual Android keys, not TestTextInput's
@@ -195,6 +197,22 @@ Future<void> exerciseActivityTypePreference(
       );
       debugPrint('OSCC Activity keyboard confirmed: $nativeRequest');
       tester.widget<EditableText>(input).focusNode.unfocus();
+      await tester.pumpAndSettle();
+    } else if (nativeActivityKeyboard && paste) {
+      await Clipboard.setData(ClipboardData(text: value));
+      await tapVisible(search);
+      final input = find.descendant(
+        of: search,
+        matching: find.byType(EditableText),
+      );
+      final editable = tester.state<EditableTextState>(input);
+      await until(
+        () => editable.widget.focusNode.hasFocus,
+        'the native Activity search gaining focus for paste',
+      );
+      await editable.pasteText(SelectionChangedCause.toolbar);
+      await until(() => query() == value, 'the pasted clipboard value');
+      editable.widget.focusNode.unfocus();
       await tester.pumpAndSettle();
     } else {
       await tester.enterText(search, value);
@@ -273,14 +291,15 @@ Future<void> exerciseActivityTypePreference(
           'https://github.com/${repository.toUpperCase()}/pull/42'
           '?source=copy#issuecomment-123',
       expectMatch: true,
+      paste: true,
     );
     await typeQuery(
       value: 'https://github.com/$repository/issues/42',
-      expectMatch: false,
+      paste: true,
     );
     await typeQuery(
       value: 'https://github.com.example.org/$repository/pull/42',
-      expectMatch: false,
+      paste: true,
     );
     await tapVisible(find.byTooltip('Clear activity search'));
     expect(query(), isEmpty);
