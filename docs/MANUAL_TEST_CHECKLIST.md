@@ -486,6 +486,7 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Combine **Filter repositories** (visibility and repository type) with search
   and sort; inspect the counts and active selections. **Clear repository
   filters** keeps search and sort, while canceling does not apply draft changes.
+  With a keyboard, closing the filter dialog returns focus to its opener.
   Closing the explorer or changing account clears search and filters. Only the
   loaded page is narrowed; filters do not change GitHub visibility or fetch.
   From an expanded result, choose **View activity** on a repository without

@@ -69,6 +69,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   static const _sortKey = 'repository_explorer_sort_v1';
   static const _previewLimit = 3;
   final _search = TextEditingController();
+  final _filterButtonFocus = FocusNode(debugLabel: 'Repository filters');
   var _expanded = false;
   var _order = _Order.recent;
   var _hasChosenOrder = false;
@@ -117,6 +118,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
 
   @override
   void dispose() {
+    _filterButtonFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -137,7 +139,9 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     if (_filterDialogOpen) return;
     _filterDialogOpen = true;
     try {
-      FocusManager.instance.primaryFocus?.unfocus();
+      // Transfer focus from search before opening the dialog so the route
+      // restores focus to this button, not the soft keyboard, on dismissal.
+      _filterButtonFocus.requestFocus();
       final selection = await showDialog<_RepositoryFilters>(
         context: context,
         builder: (_) => _RepositoryFilterDialog(initial: _filters),
@@ -277,6 +281,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                 children: [
                   OutlinedButton.icon(
                     onPressed: _editFilters,
+                    focusNode: _filterButtonFocus,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),

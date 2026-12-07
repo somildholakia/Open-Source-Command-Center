@@ -303,10 +303,26 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       tester.widgetList<RepositoryCard>(cards).first.repository.id,
       private.id,
     );
-    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    final filterButton = find.widgetWithText(
+      OutlinedButton,
+      'Filter repositories',
+    );
+    await tap(filterButton);
+    await tap(find.widgetWithText(ChoiceChip, 'Public only'));
+    await tap(find.widgetWithText(TextButton, 'Cancel'));
+    expect(
+      tester.widget<OutlinedButton>(filterButton).focusNode!.hasFocus,
+      isTrue,
+    );
+    expect(explorerText('Filters: Public only'), findsNothing);
+    await tap(filterButton);
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    expect(
+      tester.widget<OutlinedButton>(filterButton).focusNode!.hasFocus,
+      isTrue,
+    );
     await revealOnRoute(explorerText('Filters: Public only, Forks only'));
     expect(
       explorerText(
