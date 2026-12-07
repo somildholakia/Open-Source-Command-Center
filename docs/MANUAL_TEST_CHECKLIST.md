@@ -746,3 +746,9 @@ or `https://github.com/owner/repo/issues/42` as a local search term.
 Check that the repository, issue/PR type and number must match a saved event.
 A copied comment anchor or tracking query does not change the match. The
 search does not open the link, fetch missing history, or change active filters.
+
+In Profile → Repositories, enter `branch:main` to find only loaded
+repositories whose recorded default branch is exactly `main`. Combine this
+with a word (such as `dart branch:main`) and the existing repository filters.
+A repository with no reported default branch must not match. The search is
+local and does not check remote branches or change repository settings.
