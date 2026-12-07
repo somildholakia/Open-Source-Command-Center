@@ -462,7 +462,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   clears the disclosure and ignores callbacks from old rows.
 - [ ] In **Profile → Repositories**, use **Browse loaded repositories** with
   one or two saved entries. Search and filter the list offline and inspect
-  **View activity** on a result. Back from Activity restores the search and
+  **View activity** on a result. When no repository matches, **Reset
+  repository search and filters** restores the loaded list in the same sort
+  order without fetching. Back from Activity restores the search and
   filters; Back from Repositories goes to Profile. Reopen to confirm search
   and filters clear. A reported empty page is not an unavailable source.
   While the browser is open, start a sign-out or disconnect GitHub. The
