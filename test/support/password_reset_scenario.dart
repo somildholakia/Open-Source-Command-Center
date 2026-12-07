@@ -133,10 +133,21 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     await tester.tapAt(submitCenter);
     await tester.pump();
     expect(auth.signIns, hasLength(1));
+    final signingIn = find.text('Signing in…');
+    expect(signingIn, findsOneWidget);
+    expect(signIn, findsNothing);
+    final announcement = find.ancestor(
+      of: signingIn,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+    expect(announcement, findsOneWidget);
     expect(find.byType(MainShell), findsNothing);
     auth.signIns.single.complete(false);
     await tester.pumpAndSettle();
     expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+    expect(signingIn, findsNothing);
 
     await reveal(signIn);
     await tester.tap(signIn);
