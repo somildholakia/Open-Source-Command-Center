@@ -746,3 +746,8 @@ or `https://github.com/owner/repo/issues/42` as a local search term.
 Check that the repository, issue/PR type and number must match a saved event.
 A copied comment anchor or tracking query does not change the match. The
 search does not open the link, fetch missing history, or change active filters.
+
+In Profile → Repositories, search for a word that one loaded description
+actually contains (for example, `null` in `nullable`). A second repository
+with no language or description must not match the word just because a field
+is missing. The search remains on the loaded page, without fetching.
