@@ -34,6 +34,8 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordFocusNode = FocusNode();
   bool _obscurePassword = true;
   String? _resetRequestEmail;
+  bool _signInSubmittedHere = false;
+  AuthError? _signInError;
 
   @override
   void initState() {
@@ -63,6 +65,7 @@ class _LoginPageState extends State<LoginPage> {
       // Hide keyboard
       FocusScope.of(context).unfocus();
 
+      _signInSubmittedHere = true;
       context.read<AuthBloc>().add(
         AuthSignInRequested(
           email: _emailController.text.trim(),
@@ -83,7 +86,9 @@ class _LoginPageState extends State<LoginPage> {
         } else if (state is AuthPasswordResetResult &&
             _resetRequestEmail != null) {
           _revealStatus(state, _resetResultKey);
-        } else if (state is AuthError) {
+        } else if (state is AuthError && _signInSubmittedHere) {
+          _signInSubmittedHere = false;
+          _signInError = state;
           _revealStatus(state, _signInErrorKey);
         }
       },
@@ -152,7 +157,8 @@ class _LoginPageState extends State<LoginPage> {
 
                         // Login Button
                         _buildLoginButton(isLoading),
-                        if (state is AuthError) ...[
+                        if (state is AuthError &&
+                            identical(state, _signInError)) ...[
                           AppSpacing.vSpaceSm,
                           Semantics(
                             key: _signInErrorKey,

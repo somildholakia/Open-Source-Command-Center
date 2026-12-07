@@ -212,8 +212,9 @@ device serials and unredacted screenshots in any shared report.
   uses two taps before the first rebuild and does not use live Firebase.
 - [ ] Create an account in the test Firebase project. Quickly submit the valid
   form twice. **Creating account…** stays visible and announces the pending
-  state; only one provider request runs. A rejected attempt clears the label
-  and permits retry. The installed synthetic form test covers that sequence
+  state; only one provider request runs. A rejected attempt replaces the
+  pending label with a persistent, announced error next to the submit button
+  and permits retry. It must not appear on Login. The installed synthetic form test covers that sequence
   and a successful retry without contacting Firebase.
 - [ ] On Create Account, activate the checkbox using the Terms of Service
   and Privacy Policy label. With TalkBack, the same control announces the

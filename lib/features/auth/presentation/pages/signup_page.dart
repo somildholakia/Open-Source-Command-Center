@@ -8,6 +8,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/utils/email_validator.dart';
 import '../../../../core/widgets/cartoon_page_banner.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../core/widgets/status_message_card.dart';
 import '../bloc/auth.dart';
 
 /// Sign-up page for new developers.
@@ -22,6 +23,7 @@ class SignUpPage extends StatefulWidget {
 
 class _SignUpPageState extends State<SignUpPage> {
   final _formKey = GlobalKey<FormState>();
+  final _submitErrorKey = GlobalKey();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -36,6 +38,8 @@ class _SignUpPageState extends State<SignUpPage> {
   bool _obscureConfirmPassword = true;
   bool _acceptedTerms = false;
   bool _showTermsError = false;
+  bool _signUpSubmittedHere = false;
+  AuthError? _signUpError;
 
   @override
   void dispose() {
@@ -59,6 +63,7 @@ class _SignUpPageState extends State<SignUpPage> {
     if (_formKey.currentState?.validate() ?? false) {
       FocusScope.of(context).unfocus();
 
+      _signUpSubmittedHere = true;
       context.read<AuthBloc>().add(
         AuthSignUpRequested(
           email: _emailController.text.trim(),
@@ -78,26 +83,22 @@ class _SignUpPageState extends State<SignUpPage> {
       listener: (context, state) {
         if (state is AuthAuthenticated) {
           context.go('/');
-        } else if (state is AuthError) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Row(
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    color: Theme.of(context).colorScheme.onError,
-                  ),
-                  AppSpacing.hSpaceSm,
-                  Expanded(child: Text(state.message)),
-                ],
-              ),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                borderRadius: AppSpacing.borderRadiusMd,
-              ),
-            ),
-          );
+        } else if (state is AuthError && _signUpSubmittedHere) {
+          _signUpSubmittedHere = false;
+          _signUpError = state;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted ||
+                !identical(this.context.read<AuthBloc>().state, state)) {
+              return;
+            }
+            final errorContext = _submitErrorKey.currentContext;
+            if (errorContext != null) {
+              Scrollable.ensureVisible(
+                errorContext,
+                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              );
+            }
+          });
         }
       },
       builder: (context, state) {
@@ -144,6 +145,19 @@ class _SignUpPageState extends State<SignUpPage> {
 
                         // Register Button
                         _buildSignUpButton(isLoading),
+                        if (state is AuthError &&
+                            identical(state, _signUpError)) ...[
+                          AppSpacing.vSpaceSm,
+                          Semantics(
+                            key: _submitErrorKey,
+                            liveRegion: true,
+                            child: StatusMessageCard(
+                              icon: Icons.error_outline,
+                              isError: true,
+                              message: state.message,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

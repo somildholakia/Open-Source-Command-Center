@@ -413,11 +413,30 @@ Future<void> _exerciseSignUpPending(WidgetTester tester) async {
     auth.signUps.single.complete(false);
     await tester.pumpAndSettle();
     expect(pending, findsNothing);
-    expect(find.text('Sign-up failed. Please try again.'), findsWidgets);
+    final signUpProblem = find.text('Sign-up failed. Please try again.');
+    expect(signUpProblem.hitTestable(), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      find.text('Sign-up failed. Please try again.', skipOffstage: false),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: signUpProblem,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(signUpProblem.hitTestable(), findsOneWidget);
     await reveal(submit);
     await tester.tap(submit);
     await tester.pump();
     expect(auth.signUps, hasLength(2));
+    expect(signUpProblem, findsNothing);
     expect(pending, findsOneWidget);
 
     auth.signUps.last.complete(true);
