@@ -25,38 +25,62 @@ class ProfileStatsRow extends StatelessWidget {
         final xp = state.intelligence.xp;
         final streak = state.intelligence.streak;
 
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Expanded(
-              child: _StatCard(
-                label: 'Level',
-                value: hasData ? '${level.level}' : null,
-                subtext: hasData ? level.levelTitle : null,
-                color: AppColors.secondaryAccent,
-              ),
-            ),
-            Container(width: 1, height: 40, color: colorScheme.outline),
-            Expanded(
-              child: _StatCard(
-                label: 'XP',
-                value: hasData ? '${xp.totalXp}' : null,
-                subtext: hasData ? 'total earned' : null,
-                color: AppColors.primaryAccent,
-              ),
-            ),
-            Container(width: 1, height: 40, color: colorScheme.outline),
-            Expanded(
-              child: _StatCard(
-                label: 'Streak',
-                value: hasData ? '${streak.currentStreak}' : null,
-                subtext: hasData
-                    ? (streak.currentStreak == 1 ? 'day' : 'days')
-                    : null,
-                color: AppColors.streakAccent,
-              ),
-            ),
-          ],
+        final cards = [
+          _StatCard(
+            label: 'Level',
+            value: hasData ? '${level.level}' : null,
+            subtext: hasData ? level.levelTitle : null,
+            color: AppColors.secondaryAccent,
+          ),
+          _StatCard(
+            label: 'XP',
+            value: hasData ? '${xp.totalXp}' : null,
+            subtext: hasData ? 'total earned' : null,
+            color: AppColors.primaryAccent,
+          ),
+          _StatCard(
+            label: 'Streak',
+            value: hasData ? '${streak.currentStreak}' : null,
+            subtext: hasData
+                ? (streak.currentStreak == 1 ? 'day' : 'days')
+                : null,
+            color: AppColors.streakAccent,
+          ),
+        ];
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Keep the three-column overview at standard phone text sizes,
+            // but give each value space when labels take up the entire row.
+            final labelScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            if (constraints.maxWidth < 280 * labelScale) {
+              return Column(
+                key: const ValueKey('profile-stats-stacked'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < cards.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: AppSpacing.md,
+                        color: colorScheme.outline,
+                      ),
+                    cards[i],
+                  ],
+                ],
+              );
+            }
+            return Row(
+              key: const ValueKey('profile-stats-inline'),
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (var i = 0; i < cards.length; i++) ...[
+                  if (i > 0)
+                    Container(width: 1, height: 40, color: colorScheme.outline),
+                  Expanded(child: cards[i]),
+                ],
+              ],
+            );
+          },
         );
       },
     );
@@ -103,6 +127,7 @@ class _StatCard extends StatelessWidget {
             AppSpacing.vSpaceXxs,
             Text(
               subtext!,
+              textAlign: TextAlign.center,
               style: AppTypography.captionSmall.copyWith(
                 color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                 fontSize: 10,
