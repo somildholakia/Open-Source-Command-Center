@@ -107,6 +107,7 @@ on:
       - improve/contribution-page-date-range
       - improve/describe-profile-progression
       - improve/reflow-profile-progression
+      - improve/profile-honest-streak-evidence
   pull_request:
     branches:
       - main
@@ -218,6 +219,7 @@ on:
       - improve/return-to-latest-contribution-weeks
       - improve/contribution-page-date-range
       - improve/describe-profile-progression
+      - improve/reflow-profile-progression
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
