@@ -201,10 +201,15 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
         repo.fullName,
         repo.name,
         repo.owner,
-        if (repo.language case final language?) language,
-        if (repo.description case final description?) description,
+        repo.language,
+        repo.description,
       ].join(' ').toLowerCase();
-      return terms.every(haystack.contains);
+      return terms.every((term) {
+        const prefix = 'branch:';
+        if (!term.startsWith(prefix)) return haystack.contains(term);
+        final branch = term.substring(prefix.length);
+        return branch.isNotEmpty && repo.defaultBranch.toLowerCase() == branch;
+      });
     }).toList();
     if (_order != _Order.recent) {
       matches.sort((a, b) {
@@ -234,6 +239,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   labelText: 'Search loaded repositories',
+                  hintText: 'Name, language, or branch:main',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _search.text.isEmpty
                       ? null
