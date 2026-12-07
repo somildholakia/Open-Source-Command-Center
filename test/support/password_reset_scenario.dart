@@ -121,13 +121,29 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     await reveal(reset);
     await tester.tap(reset);
     await tester.pumpAndSettle();
+    final email = fields.first;
     expect(
-      find.text('Please enter a valid email address first'),
+      find.descendant(
+        of: email,
+        matching: find.text('Please enter a valid email address'),
+      ),
       findsOneWidget,
     );
+    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: email, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+    expect(find.text('Please enter your password'), findsNothing);
     expect(auth.requests, isEmpty);
 
     await enter(fields.first, '  $_address  ');
+    expect(find.text('Please enter a valid email address'), findsNothing);
     await startReset(doubleTap: true);
     expect(auth.requests.map((request) => request.email), [_address]);
     auth.requests.single.result.complete(false);

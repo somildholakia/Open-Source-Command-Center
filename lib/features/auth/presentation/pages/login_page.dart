@@ -24,6 +24,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
+  final _emailFieldKey = GlobalKey<FormFieldState<String>>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _emailFocusNode = FocusNode();
@@ -220,6 +221,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildEmailField(bool isLoading) {
     return TextFormField(
+      key: _emailFieldKey,
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       controller: _emailController,
       focusNode: _emailFocusNode,
       keyboardType: TextInputType.emailAddress,
@@ -255,10 +258,11 @@ class _LoginPageState extends State<LoginPage> {
         ),
       ),
       validator: (value) {
-        if (value == null || value.trim().isEmpty) {
+        final email = value?.trim() ?? '';
+        if (email.isEmpty) {
           return 'Please enter your email';
         }
-        if (!EmailValidator.isValid(value)) {
+        if (!EmailValidator.isValid(email)) {
           return 'Please enter a valid email address';
         }
         return null;
@@ -485,20 +489,12 @@ class _LoginPageState extends State<LoginPage> {
 
   void _showForgotPassword() {
     final emailParam = _emailController.text.trim();
-    if (EmailValidator.isValid(emailParam)) {
-      FocusScope.of(context).unfocus();
-      context.read<AuthBloc>().add(
-        AuthPasswordResetRequested(email: emailParam),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please enter a valid email address first'),
-          backgroundColor: AppColors.warningAccent,
-        ),
-      );
+    if (!(_emailFieldKey.currentState?.validate() ?? false)) {
       _emailFocusNode.requestFocus();
+      return;
     }
+    FocusScope.of(context).unfocus();
+    context.read<AuthBloc>().add(AuthPasswordResetRequested(email: emailParam));
   }
 }
 
