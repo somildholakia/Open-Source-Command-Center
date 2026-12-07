@@ -197,9 +197,13 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
       if (!_filters.visibility.accepts(repo) || !_filters.kind.accepts(repo)) {
         return false;
       }
-      final haystack =
-          '${repo.fullName} ${repo.name} ${repo.language} ${repo.description}'
-              .toLowerCase();
+      final haystack = [
+        repo.fullName,
+        repo.name,
+        repo.owner,
+        if (repo.language case final language?) language,
+        if (repo.description case final description?) description,
+      ].join(' ').toLowerCase();
       return terms.every(haystack.contains);
     }).toList();
     if (_order != _Order.recent) {
