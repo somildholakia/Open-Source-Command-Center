@@ -24,6 +24,7 @@ class ProfileStatsRow extends StatelessWidget {
         final level = state.intelligence.level;
         final xp = state.intelligence.xp;
         final streak = state.intelligence.streak;
+        final hasStreak = state.intelligence.hasStreakEvidence;
 
         final cards = [
           _StatCard(
@@ -40,8 +41,8 @@ class ProfileStatsRow extends StatelessWidget {
           ),
           _StatCard(
             label: 'Streak',
-            value: hasData ? '${streak.currentStreak}' : null,
-            subtext: hasData
+            value: hasStreak ? '${streak.currentStreak}' : null,
+            subtext: hasStreak
                 ? (streak.currentStreak == 1 ? 'day' : 'days')
                 : null,
             color: AppColors.streakAccent,
