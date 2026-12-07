@@ -336,6 +336,16 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                   ],
                 ),
               ),
+              if (matches.isEmpty &&
+                  (_search.text.trim().isNotEmpty || activeFilters.isNotEmpty))
+                TextButton(
+                  onPressed: () => setState(() {
+                    _search.clear();
+                    _filters = _noFilters;
+                  }),
+                  style: _buttonStyle,
+                  child: const Text('Reset repository search and filters'),
+                ),
               AppSpacing.vSpaceSm,
             ],
           ),

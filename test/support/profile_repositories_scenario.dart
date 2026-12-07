@@ -338,6 +338,40 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(requests(), initial);
 
     await tap(find.widgetWithText(TextButton, 'Clear repository filters'));
+    await revealOnRoute(explorerText('2 of 2 loaded repositories'));
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
+    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    await tap(find.widgetWithText(ChoiceChip, 'Public only'));
+    await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
+    await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    final resetSearch = find.widgetWithText(
+      TextButton,
+      'Reset repository search and filters',
+    );
+    await revealOnRoute(resetSearch);
+    expect(tester.getSize(resetSearch).height, greaterThanOrEqualTo(48));
+    await tap(resetSearch);
+    await revealOnRoute(explorerText('2 of 2 loaded repositories'));
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    expect(resetSearch, findsNothing);
+    expect(requests(), initial);
+
+    await revealSearch();
+    // Inject through the mounted field instead of racing the Android IME
+    // while focus returns from the reset button.
+    final field = tester.state<EditableTextState>(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+    );
+    field.userUpdateTextEditingValue(
+      const TextEditingValue(
+        text: 'LAB',
+        selection: TextSelection.collapsed(offset: 3),
+      ),
+      SelectionChangedCause.keyboard,
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
