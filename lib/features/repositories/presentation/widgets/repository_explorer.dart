@@ -205,6 +205,10 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
         repo.description,
       ].join(' ').toLowerCase();
       return terms.every((term) {
+        if (term.startsWith('http://') || term.startsWith('https://')) {
+          final reference = _githubRepositoryReference(term);
+          return reference != null && repo.fullName.toLowerCase() == reference;
+        }
         const prefix = 'branch:';
         if (!term.startsWith(prefix)) return haystack.contains(term);
         final branch = term.substring(prefix.length);
@@ -353,6 +357,18 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
       ],
     );
   }
+
+  static String? _githubRepositoryReference(String term) {
+    final uri = Uri.tryParse(term);
+    if (uri == null || uri.scheme != 'https' || uri.authority != 'github.com') {
+      return null;
+    }
+    final match = _repositoryPath.firstMatch(uri.path);
+    if (match == null) return null;
+    return '${match[1]}/${match[2]}';
+  }
+
+  static final _repositoryPath = RegExp(r'^/([a-z0-9-]+)/([a-z0-9_.-]+)/?$');
 
   static final _buttonStyle = TextButton.styleFrom(
     minimumSize: const Size(48, 48),

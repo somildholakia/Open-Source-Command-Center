@@ -752,3 +752,9 @@ repositories whose recorded default branch is exactly `main`. Combine this
 with a word (such as `dart branch:main`) and the existing repository filters.
 A repository with no reported default branch must not match. The search is
 local and does not check remote branches or change repository settings.
+
+In Profile → Repositories, paste a standard GitHub repository link such as
+`https://github.com/owner/project`. The loaded list must match that precise
+repository, ignoring link fragments and tracking queries. Lookalike domains
+and links to issues, branches or other nested pages do not match. The link is
+never opened and the search does not request more data from GitHub.
