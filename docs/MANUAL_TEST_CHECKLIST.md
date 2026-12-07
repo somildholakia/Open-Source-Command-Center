@@ -716,3 +716,8 @@ On Profile, screen readers should hear Level, XP and Streak as complete
 values rather than separate unlabeled numbers. When provider data is
 unavailable, the visual dash should be announced as “Level unavailable,”
 “XP unavailable,” or “Streak unavailable,” never zero.
+
+At large system text sizes on a narrow phone, Profile’s Level, XP and Streak
+reflow into separate rows rather than sharing three narrow columns. Verify
+long labels remain legible, all three values are reachable by scrolling, and
+the wider Profile keeps the compact row when space permits.

@@ -146,6 +146,36 @@ void main() {
       }
     });
 
+    testWidgets('stats reflow only when large text crowds the available row', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 568);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpRow(tester);
+      await settle(tester);
+      final inline = find.byKey(const ValueKey('profile-stats-inline'));
+      final stacked = find.byKey(const ValueKey('profile-stats-stacked'));
+      final level = find.byKey(const ValueKey('profile-stat-Level'));
+      final streak = find.byKey(const ValueKey('profile-stat-Streak'));
+      expect(inline, findsOneWidget);
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pump();
+      expect(stacked, findsOneWidget);
+      expect(tester.getCenter(level).dy, lessThan(tester.getCenter(streak).dy));
+      expect(tester.getSize(level).width, tester.getSize(stacked).width);
+      expect(tester.takeException(), isNull);
+
+      tester.view.physicalSize = const Size(800, 1040);
+      await tester.pump();
+      expect(inline, findsOneWidget);
+      expect(tester.getCenter(level).dx, lessThan(tester.getCenter(streak).dx));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('hides subtexts instead of showing zero values', (
       tester,
     ) async {

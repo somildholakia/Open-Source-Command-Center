@@ -153,6 +153,20 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'initial cache restore with the provider unavailable',
     );
     await tap(find.byKey(const ValueKey('navigation-/profile')));
+    final levelStat = find.byKey(const ValueKey('profile-stat-Level'));
+    final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
+    final media = MediaQuery.of(tester.element(levelStat));
+    if (media.size.width <= 360 && media.textScaler.scale(14) >= 25) {
+      expect(
+        tester.getCenter(levelStat).dy,
+        lessThan(tester.getCenter(streakStat).dy),
+      );
+    } else if (media.size.width >= 760) {
+      expect(
+        tester.getCenter(levelStat).dx,
+        lessThan(tester.getCenter(streakStat).dx),
+      );
+    }
     final opener = find.widgetWithText(ExpansionTile, 'GitHub data sources');
     expect(source('Activity'), findsNothing);
     await tester.ensureVisible(opener);
@@ -193,7 +207,6 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Loaded',
     );
-    final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
     expect(
       tester.widget<Semantics>(streakStat).properties.label,
       'Streak unavailable',
