@@ -268,6 +268,20 @@ Future<void> exerciseActivityTypePreference(
     expect(dateState('All loaded'), findsOneWidget);
     final before = requests();
     await typeQuery(value: '$repository#42', expectMatch: true);
+    await typeQuery(
+      value:
+          'https://github.com/${repository.toUpperCase()}/pull/42'
+          '?source=copy#issuecomment-123',
+      expectMatch: true,
+    );
+    await typeQuery(
+      value: 'https://github.com/$repository/issues/42',
+      expectMatch: false,
+    );
+    await typeQuery(
+      value: 'https://github.com.example.org/$repository/pull/42',
+      expectMatch: false,
+    );
     await tapVisible(find.byTooltip('Clear activity search'));
     expect(query(), isEmpty);
     expect(requests(), before);
