@@ -26,6 +26,7 @@ class _FilterAuth extends AuthService {
 Future<void> exerciseActivityTypePreference(
   WidgetTester tester, {
   bool nativeActivityKeyboard = false,
+  bool nativeClipboard = false,
 }) async {
   const username = 'fixture-filter';
   const account = 'github:$username';
@@ -198,7 +199,7 @@ Future<void> exerciseActivityTypePreference(
       debugPrint('OSCC Activity keyboard confirmed: $nativeRequest');
       tester.widget<EditableText>(input).focusNode.unfocus();
       await tester.pumpAndSettle();
-    } else if (nativeActivityKeyboard && paste) {
+    } else if (nativeClipboard && paste) {
       await Clipboard.setData(ClipboardData(text: value));
       await tapVisible(search);
       final input = find.descendant(
