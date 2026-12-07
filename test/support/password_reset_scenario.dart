@@ -191,7 +191,10 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
 }
 
 bool _isPasswordMasked(WidgetTester tester, Finder field) {
-  final editor = find.descendant(of: field, matching: find.byType(EditableText));
+  final editor = find.descendant(
+    of: field,
+    matching: find.byType(EditableText),
+  );
   return tester.widget<EditableText>(editor).obscureText;
 }
 
