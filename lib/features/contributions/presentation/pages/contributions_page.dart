@@ -637,18 +637,18 @@ class _ContributionsPageState extends State<ContributionsPage> {
         BlocSelector<
           IntelligenceBloc,
           IntelligenceState,
-          ({int streak, int weekTotal})?
+          ({int? streak, int? weekTotal})
         >(
-          selector: (state) => state.hasData
-              ? (
-                  streak: state.intelligence.streak.currentStreak,
-                  weekTotal: state.intelligence.metrics.contributionsThisWeek,
-                )
-              : null,
-          builder: (context, progress) => overview(
-            streak: progress?.streak,
-            weekTotal: progress?.weekTotal,
+          selector: (state) => (
+            streak: state.intelligence.hasStreakEvidence
+                ? state.intelligence.streak.currentStreak
+                : null,
+            weekTotal: state.hasData
+                ? state.intelligence.metrics.contributionsThisWeek
+                : null,
           ),
+          builder: (context, progress) =>
+              overview(streak: progress.streak, weekTotal: progress.weekTotal),
         ),
       if (pageCount > 1) ...[
         AppSpacing.vSpaceSm,
