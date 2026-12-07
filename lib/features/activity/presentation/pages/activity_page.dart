@@ -554,10 +554,15 @@ class _ActivityPageState extends State<ActivityPage> {
     final referencePattern = RegExp(
       r'^(?:([a-z0-9_.-]+/[a-z0-9_.-]+))?(#[0-9]+)$',
     );
+    final linkPattern = RegExp(
+      r'^https://github\.com/([a-z0-9_.-]+/[a-z0-9_.-]+)/(issues|pull)/'
+      r'([1-9][0-9]*)/?(?:[?#]\S*)?$',
+    );
     final references = <RegExpMatch>[];
     final words = <String>[];
     for (final term in terms) {
-      final reference = referencePattern.firstMatch(term);
+      final reference =
+          referencePattern.firstMatch(term) ?? linkPattern.firstMatch(term);
       if (reference == null) {
         words.add(term);
       } else {
@@ -579,8 +584,21 @@ class _ActivityPageState extends State<ActivityPage> {
           // An attached owner/repo qualifier must match the whole repository.
           if (!references.every((reference) {
             final qualifier = reference.group(1);
-            return number == reference.group(2) &&
-                (qualifier == null || repository == qualifier);
+            if (qualifier != null && repository != qualifier) return false;
+            if (reference.groupCount == 2) return number == reference.group(2);
+            if (number != '#${reference.group(3)}') return false;
+            return switch (activity.type) {
+              DeveloperActivityType.issueOpened ||
+              DeveloperActivityType.issueClosed ||
+              DeveloperActivityType.issueCommented =>
+                reference.group(2) == 'issues',
+              DeveloperActivityType.pullRequestOpened ||
+              DeveloperActivityType.pullRequestClosed ||
+              DeveloperActivityType.pullRequestMerged ||
+              DeveloperActivityType.pullRequestReviewed =>
+                reference.group(2) == 'pull',
+              _ => false,
+            };
           })) {
             return false;
           }

@@ -740,3 +740,9 @@ clipboard. It can be pasted back into Activity search. Check a saved event,
 a refreshed event, and a sheet whose account ended: the old sheet cannot
 copy. No request is made when copying; commit SHAs and missing or unrecognized
 references do not offer this action.
+
+Activity also accepts a copied `https://github.com/owner/repo/pull/42`
+or `https://github.com/owner/repo/issues/42` as a local search term.
+Check that the repository, issue/PR type and number must match a saved event.
+A copied comment anchor or tracking query does not change the match. The
+search does not open the link, fetch missing history, or change active filters.
