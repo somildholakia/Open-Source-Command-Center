@@ -208,14 +208,16 @@ device serials and unredacted screenshots in any shared report.
   live accessibility announcement, not just a spinner. If rejected, the
   pending label disappears, the error appears next to the sign-in action
   and stays visible until retry or navigation. TalkBack should announce it.
-  A deliberate retry replaces the old error with the pending label. The installed synthetic Login scenario
-  uses two taps before the first rebuild and does not use live Firebase.
+  A deliberate retry replaces the old error with the pending label. The
+  installed synthetic Login scenario uses two taps before the first rebuild and does not use live Firebase.
 - [ ] Create an account in the test Firebase project. Quickly submit the valid
   form twice. **Creating account…** stays visible and announces the pending
   state; only one provider request runs. A rejected attempt replaces the
   pending label with a persistent, announced error next to the submit button
-  and permits retry. It must not appear on Login. The installed synthetic form test covers that sequence
-  and a successful retry without contacting Firebase.
+  and permits retry. After a rejection, navigate back to Login and confirm
+  the signup message is not shown there. The installed synthetic route checks
+  that it exists only once across both forms, then retries successfully without
+  contacting Firebase.
 - [ ] On Create Account, activate the checkbox using the Terms of Service
   and Privacy Policy label. With TalkBack, the same control announces the
   label and checked state. Submission without consent or with a mismatched
