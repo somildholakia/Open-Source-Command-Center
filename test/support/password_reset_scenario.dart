@@ -19,6 +19,7 @@ const _failure =
 class _ResetFixture extends AuthService {
   final requests = <({String email, Completer<bool> result})>[];
   final signIns = <Completer<bool>>[];
+  final signUps = <Completer<bool>>[];
 
   @override
   UserModel? get currentUser => null;
@@ -42,6 +43,22 @@ class _ResetFixture extends AuthService {
       uid: 'password-reset-fixture',
       email: _address,
       displayName: 'Reset Fixture',
+    );
+  }
+
+  @override
+  Future<UserModel> signUpWithEmailAndPassword({
+    required String email,
+    required String password,
+    String? displayName,
+  }) async {
+    final result = Completer<bool>();
+    signUps.add(result);
+    if (!await result.future) throw StateError('Synthetic sign-up failure');
+    return UserModel(
+      uid: 'sign-up-fixture',
+      email: email,
+      displayName: displayName ?? 'Sign-up Fixture',
     );
   }
 }
@@ -163,6 +180,92 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.text('Email Address'), findsNothing);
     expect(find.text(_success), findsNothing);
+    expect(github.connectCalls, 0);
+    expect(tester.takeException(), isNull);
+  } finally {
+    semantics.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+  await _exerciseSignUpPending(tester);
+}
+
+Future<void> _exerciseSignUpPending(WidgetTester tester) async {
+  final auth = _ResetFixture();
+  final github = FakeDeveloperProvider();
+  final semantics = tester.ensureSemantics();
+  addTearDown(() {
+    for (final result in auth.signUps) {
+      if (!result.isCompleted) result.complete(false);
+    }
+  });
+
+  Future<void> reveal(Finder target) async {
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+  }
+
+  try {
+    await tester.pumpWidget(App(authService: auth, developerProvider: github));
+    await tester.pumpAndSettle();
+    final createAccount = find.widgetWithText(TextButton, 'Create Account');
+    await reveal(createAccount);
+    await tester.tap(createAccount);
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    expect(fields, findsNWidgets(4));
+    const values = [
+      'Synthetic Agent',
+      _address,
+      'fixture-only-pass',
+      'fixture-only-pass',
+    ];
+    for (var i = 0; i < values.length; i++) {
+      final field = fields.at(i);
+      await reveal(field);
+      await tester.enterText(field, values[i]);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+    }
+
+    final terms = find.byType(Checkbox);
+    await reveal(terms);
+    await tester.tap(terms);
+    await tester.pumpAndSettle();
+    final submit = find.text('Initialize New Agent');
+    await reveal(submit);
+    final center = tester.getCenter(submit);
+    await tester.tapAt(center);
+    await tester.tapAt(center);
+    await tester.pump();
+    expect(auth.signUps, hasLength(1));
+    final pending = find.text('Creating account…');
+    expect(pending, findsOneWidget);
+    expect(submit, findsNothing);
+    final announcement = find.ancestor(
+      of: pending,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+    expect(announcement, findsOneWidget);
+    expect(find.byType(MainShell), findsNothing);
+
+    auth.signUps.single.complete(false);
+    await tester.pumpAndSettle();
+    expect(pending, findsNothing);
+    expect(find.text('Sign-up failed. Please try again.'), findsWidgets);
+    await reveal(submit);
+    await tester.tap(submit);
+    await tester.pump();
+    expect(auth.signUps, hasLength(2));
+    expect(pending, findsOneWidget);
+
+    auth.signUps.last.complete(true);
+    await tester.pumpAndSettle();
+    expect(pending, findsNothing);
+    expect(find.byType(MainShell), findsOneWidget);
     expect(github.connectCalls, 0);
     expect(tester.takeException(), isNull);
   } finally {
