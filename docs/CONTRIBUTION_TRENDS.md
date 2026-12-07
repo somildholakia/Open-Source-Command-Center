@@ -53,6 +53,10 @@ current-week context and complete-week comparison appear in the annual view.
 Current Streak is derived from dated evidence, independently of overall
 progress, like Profile. A reported zero can appear without an XP or Level
 value, and repository metadata alone is not evidence for a zero streak.
+The annual **This Week** card requires a valid calendar observation in the
+current local week. It shows the contribution sum from those dates and labels
+how many elapsed days were reported. A recorded zero can be shown with partial
+coverage; old history alone does not imply zero for the current week.
 Week, month, or year is remembered as a device display preference, including
 when returning to the tab or reopening the app offline. It does not store any
 snapshot, account ID, date, or page number. The annual view still reopens at the
