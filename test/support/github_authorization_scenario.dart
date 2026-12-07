@@ -95,9 +95,22 @@ Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
     await tester.pumpAndSettle();
     expect(find.text('GitHub device code copied'), findsOneWidget);
     await expectClipboardText(tester, 'ABCD-1234');
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await checkAction(open, 'Open GitHub');
+    final copyLink = inCard(
+      find.widgetWithText(TextButton, 'Copy verification link'),
+    );
+    await checkAction(copyLink, 'Copy verification link');
+    await tester.tap(copyLink);
+    await tester.pumpAndSettle();
+    expect(find.text('GitHub verification link copied'), findsOneWidget);
+    await expectClipboardText(tester, 'https://github.com/login/device');
+    expect(provider.connectCalls, 1);
+    expect(provider.fetchProfileCalls, 0);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+
     await checkAction(cancel, 'Cancel');
     await tester.tap(cancel);
     await tester.pumpAndSettle();
@@ -114,6 +127,7 @@ Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
 
     expect(connect, findsOneWidget);
     expect(card, findsNothing);
+    expect(copyLink, findsNothing);
     expect(provider.fetchProfileCalls, 0);
     expect(tester.takeException(), isNull);
   } finally {
