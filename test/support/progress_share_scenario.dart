@@ -12,6 +12,7 @@ import 'package:opensource_command_center/features/auth/presentation/bloc/auth.d
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/bloc/intelligence_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_level_card.dart';
+import 'package:opensource_command_center/features/progress/presentation/widgets/progress_stat_row.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_quest_card.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -152,6 +153,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     );
     final requestsBeforeRefresh = provider.fetchContributionsCalls;
     final saved = await copyWithCount(4);
+    expect(saved, contains('Current streak: 1 day'));
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
 
     final dailyCard = find.widgetWithText(
@@ -301,6 +303,40 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     expect(progress.state.intelligence.metrics.totalContributions, 29);
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh + 2);
 
+    // An unrelated repository is enough to keep other progress shareable,
+    // but it is not a calendar or dated event and cannot prove zero streak.
+    provider
+      ..dataFailure = null
+      ..repositories = [
+        const Repository(
+          id: 'known-repository',
+          name: 'visible',
+          fullName: '$_username/visible',
+          owner: _username,
+          url: '',
+        ),
+      ]
+      ..contributions = const ContributionSummary(dailyCounts: {});
+    await tester.tap(toolbarRefresh);
+    await until(
+      () =>
+          !progress.state.busy &&
+          !progress.state.isStale &&
+          progress.state.hasData &&
+          !progress.state.intelligence.hasStreakEvidence,
+      'fresh metadata-only progress with no dated streak',
+    );
+    final streak = tester.widget<ProgressStatCard>(
+      find.byKey(const ValueKey('progress-current-streak')),
+    );
+    expect(streak.value, '—');
+    expect(streak.subtext, 'No dated data');
+    final beforeCopy = requests();
+    final noStreak = await copyWithCount(0);
+    expect(noStreak, contains('Current streak: unavailable (no dated data)'));
+    expect(noStreak, isNot(contains('Current streak: 0 days')));
+    expect(requests(), beforeCopy);
+
     auth.add(const AuthSignOutRequested());
     await until(() => auth.state is AuthSigningOut, 'sign-out pending');
     await tester.pumpAndSettle();
@@ -309,7 +345,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     await until(() => auth.state is AuthSignOutFailed, 'sign-out failed');
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
-    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, noStreak);
     // The auth snackbar is covered separately. Recheck the authenticated
     // account without depending on when a queued snackbar becomes tappable.
     auth.add(const AuthCheckRequested());
@@ -334,7 +370,7 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
     );
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
-    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, synced);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, noStreak);
     provider.disconnectFailure = null;
     integration.add(const IntegrationDisconnectRequested());
     await until(

@@ -9,7 +9,7 @@ import '../../../../core/theme/app_typography.dart';
 /// Presentation-only: every value is passed in already computed by the
 /// intelligence engine, so there is no progression logic here.
 class ProgressStatRow extends StatelessWidget {
-  final int currentStreak;
+  final int? currentStreak;
   final int totalXp;
   final int unlockedAchievements;
   final int totalAchievements;
@@ -29,9 +29,14 @@ class ProgressStatRow extends StatelessWidget {
       children: [
         Expanded(
           child: ProgressStatCard(
+            key: const ValueKey('progress-current-streak'),
             label: 'Current Streak',
-            value: '$currentStreak',
-            subtext: currentStreak == 1 ? 'day' : 'days',
+            value: currentStreak == null ? '—' : '$currentStreak',
+            subtext: currentStreak == null
+                ? 'No dated data'
+                : currentStreak == 1
+                ? 'day'
+                : 'days',
             icon: Icons.local_fire_department_rounded,
             accentColor: AppColors.streakAccent,
           ),

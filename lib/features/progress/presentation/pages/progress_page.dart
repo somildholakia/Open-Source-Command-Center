@@ -129,7 +129,9 @@ class ProgressPage extends StatelessWidget {
       Text('Your Progress', style: AppTypography.headingSmall),
       AppSpacing.vSpaceMd,
       ProgressStatRow(
-        currentStreak: intelligence.streak.currentStreak,
+        currentStreak: intelligence.hasStreakEvidence
+            ? intelligence.streak.currentStreak
+            : null,
         totalXp: intelligence.xp.totalXp,
         unlockedAchievements: unlocked,
         totalAchievements: intelligence.achievements.length,
