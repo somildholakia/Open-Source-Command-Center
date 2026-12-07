@@ -726,3 +726,10 @@ Profile's Streak value needs dated evidence independently of Level and XP.
 Repository metadata or unavailable/invalid/future calendar days alone do not
 make a streak of zero. An explicitly observed zero calendar day can show
 zero streak even when Level and XP are still unavailable.
+
+In **Progress**, the Current Streak card and the local **Copy progress
+summary** text both require dated evidence for a numeric streak. A connected
+account with repository metadata but no observed dates can still copy its
+available progress; the streak says it is unavailable and never invents
+zero. A previously observed streak remains numeric while its saved evidence
+is available. Copying does not contact GitHub.
