@@ -114,6 +114,7 @@ on:
       - improve/copy-activity-reference
       - improve/activity-search-github-links
       - fix/repository-search-missing-fields
+      - improve/repository-search-github-links
   pull_request:
     branches:
       - main
@@ -232,6 +233,7 @@ on:
       - improve/progress-share-streak-evidence
       - improve/copy-activity-reference
       - improve/activity-search-github-links
+      - fix/repository-search-missing-fields
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
