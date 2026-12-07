@@ -50,6 +50,9 @@ displayed page, clipped to the selected period and the saved snapshot end,
 rather than including padding dates from a partial week. Paging changes
 only the visible heatmap and makes no provider request. The separate streak,
 current-week context and complete-week comparison appear in the annual view.
+Current Streak is derived from dated evidence, independently of overall
+progress, like Profile. A reported zero can appear without an XP or Level
+value, and repository metadata alone is not evidence for a zero streak.
 Week, month, or year is remembered as a device display preference, including
 when returning to the tab or reopening the app offline. It does not store any
 snapshot, account ID, date, or page number. The annual view still reopens at the

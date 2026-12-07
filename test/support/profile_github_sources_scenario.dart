@@ -7,6 +7,7 @@ import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_overview.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/integrations/presentation/widgets/github_connection_card.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
@@ -217,7 +218,26 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
           'Streak, 0 days',
       'explicit zero streak announced after the calendar loads',
     );
-    expect(requests(), [for (final count in initial) count + 1]);
+    final afterCalendar = requests();
+    expect(afterCalendar, [for (final count in initial) count + 1]);
+    // This known zero is the only dated progress. The annual Contributions
+    // card should agree with Profile without inventing a weekly total.
+    await tap(find.byKey(const ValueKey('navigation-/contributions')));
+    final annual = find.widgetWithText(ChoiceChip, 'Last 12 Months');
+    if (!tester.widget<ChoiceChip>(annual).selected) await tap(annual);
+    final overview = tester.widget<ContributionsOverview>(
+      find.byType(ContributionsOverview),
+    );
+    final stats = overview.stats!;
+    expect(
+      stats.singleWhere((stat) => stat.label == 'Current Streak').value,
+      '0',
+    );
+    expect(stats.any((stat) => stat.label == 'This Week'), isFalse);
+    expect(requests(), afterCalendar);
+    await tap(find.byKey(const ValueKey('navigation-/profile')));
+    if (source('Activity').evaluate().isEmpty) await tap(opener);
+    expect(requests(), afterCalendar);
 
     // Independent failures retain profile and the known empty repository page.
     provider
