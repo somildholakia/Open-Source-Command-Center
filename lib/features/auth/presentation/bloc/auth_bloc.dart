@@ -34,7 +34,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthCheckRequested event,
     Emitter<AuthState> emit,
   ) async {
-    if (state is AuthSigningOut) return;
+    if (state is AuthSigningOut || state is AuthLoading) return;
     emit(const AuthLoading());
 
     final user = _authService.currentUser;
@@ -53,7 +53,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthDemoSessionRequested event,
     Emitter<AuthState> emit,
   ) {
-    if (state is AuthSigningOut) return;
+    if (!_canStartAuthentication) return;
     if (!kDebugMode || FirebaseService.instance.isInitialized) {
       emit(
         const AuthError(
@@ -75,12 +75,16 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     );
   }
 
+  // UI controls do not necessarily rebuild between two queued submissions.
+  bool get _canStartAuthentication =>
+      state is! AuthLoading && state is! AuthSessionState;
+
   /// Handle sign in request with email/password.
   Future<void> _onAuthSignInRequested(
     AuthSignInRequested event,
     Emitter<AuthState> emit,
   ) async {
-    if (state is AuthSigningOut) return;
+    if (!_canStartAuthentication) return;
     // 1. Client-side validations
     if (event.email.isEmpty || event.password.isEmpty) {
       emit(
@@ -138,7 +142,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthSignUpRequested event,
     Emitter<AuthState> emit,
   ) async {
-    if (state is AuthSigningOut) return;
+    if (!_canStartAuthentication) return;
     // 1. Client-side validations
     if (event.email.isEmpty || !EmailValidator.isValid(event.email)) {
       emit(
