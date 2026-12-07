@@ -116,6 +116,7 @@ on:
       - fix/repository-search-missing-fields
       - improve/repository-search-github-links
       - improve/github-verification-link-fallback
+      - fix/serialize-authentication-submissions
   pull_request:
     branches:
       - main
@@ -236,6 +237,7 @@ on:
       - improve/activity-search-github-links
       - fix/repository-search-missing-fields
       - improve/repository-search-github-links
+      - improve/github-verification-link-fallback
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

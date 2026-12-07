@@ -203,6 +203,10 @@ device serials and unredacted screenshots in any shared report.
 - [ ] If this debug APK has no Firebase configuration, choose **Preview app (local demo)** to inspect navigation, layouts, themes, and empty states. This is a temporary local preview only; it does not authenticate with Firebase or enable live GitHub sync.
 - [ ] Sign in with a valid Firebase email/password account.
 - [ ] Confirm invalid credentials and invalid form input show readable errors.
+  Quickly submit the valid form twice while sign-in is pending. Only one
+  provider request should run. If rejected, the error stays readable and a
+  deliberate retry is possible. The installed synthetic Login scenario
+  uses two taps before the first rebuild and does not use live Firebase.
 - [ ] Request a password-reset email and confirm the UI shows the pending
   state, prevents duplicate taps, and reports success only when the request
   succeeds. In the test project, verify receipt separately. The installed

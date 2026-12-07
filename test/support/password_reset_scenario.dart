@@ -18,6 +18,7 @@ const _failure =
 
 class _ResetFixture extends AuthService {
   final requests = <({String email, Completer<bool> result})>[];
+  final signIns = <Completer<bool>>[];
 
   @override
   UserModel? get currentUser => null;
@@ -33,11 +34,16 @@ class _ResetFixture extends AuthService {
   Future<UserModel> signInWithEmailAndPassword({
     required String email,
     required String password,
-  }) async => const UserModel(
-    uid: 'password-reset-fixture',
-    email: _address,
-    displayName: 'Reset Fixture',
-  );
+  }) async {
+    final result = Completer<bool>();
+    signIns.add(result);
+    if (!await result.future) throw StateError('Synthetic sign-in failure');
+    return const UserModel(
+      uid: 'password-reset-fixture',
+      email: _address,
+      displayName: 'Reset Fixture',
+    );
+  }
 }
 
 /// Runs the real Login and Home routes; only auth and provider I/O are fake.
@@ -47,6 +53,9 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
   addTearDown(() {
     for (final request in auth.requests) {
       if (!request.result.isCompleted) request.result.complete(false);
+    }
+    for (final result in auth.signIns) {
+      if (!result.isCompleted) result.complete(false);
     }
   });
 
@@ -119,7 +128,21 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     await enter(fields.last, 'fixture-only-pass');
     final signIn = find.text('Initialize Session');
     await reveal(signIn);
+    final submitCenter = tester.getCenter(signIn);
+    await tester.tapAt(submitCenter);
+    await tester.tapAt(submitCenter);
+    await tester.pump();
+    expect(auth.signIns, hasLength(1));
+    expect(find.byType(MainShell), findsNothing);
+    auth.signIns.single.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign-in failed. Please try again.'), findsOneWidget);
+
+    await reveal(signIn);
     await tester.tap(signIn);
+    await tester.pump();
+    expect(auth.signIns, hasLength(2));
+    auth.signIns.last.complete(true);
     await tester.pumpAndSettle();
     expect(find.byType(MainShell), findsOneWidget);
 
