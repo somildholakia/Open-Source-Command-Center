@@ -155,6 +155,10 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
     await tap(find.byKey(const ValueKey('navigation-/profile')));
     final levelStat = find.byKey(const ValueKey('profile-stat-Level'));
     final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
+    expect(
+      tester.widget<Semantics>(streakStat).properties.label,
+      'Streak unavailable',
+    );
     final media = MediaQuery.of(tester.element(levelStat));
     if (media.size.width <= 360 && media.textScaler.scale(14) >= 25) {
       expect(
@@ -207,9 +211,11 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Loaded',
     );
-    expect(
-      tester.widget<Semantics>(streakStat).properties.label,
-      'Streak unavailable',
+    await waitUntil(
+      () =>
+          tester.widget<Semantics>(streakStat).properties.label ==
+          'Streak, 0 days',
+      'explicit zero streak announced after the calendar loads',
     );
     expect(requests(), [for (final count in initial) count + 1]);
 
