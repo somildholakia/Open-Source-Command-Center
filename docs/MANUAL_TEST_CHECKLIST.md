@@ -214,6 +214,11 @@ device serials and unredacted screenshots in any shared report.
   state; only one provider request runs. A rejected attempt clears the label
   and permits retry. The installed synthetic form test covers that sequence
   and a successful retry without contacting Firebase.
+- [ ] With TalkBack active, check that the password button says **Show
+  password** when masked and **Hide password** when visible. Create Account
+  names confirmation separately. Toggling either field leaves the other
+  masked. The installed synthetic route checks button labels and editor
+  masking; physical TalkBack announcements still require verification.
 - [ ] Request a password-reset email and confirm the UI shows the pending
   state, prevents duplicate taps, and reports success only when the request
   succeeds. In the test project, verify receipt separately. The installed
