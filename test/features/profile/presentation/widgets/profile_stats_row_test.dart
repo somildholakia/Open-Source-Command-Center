@@ -52,6 +52,16 @@ void main() {
       expect(find.text('XP'), findsOneWidget);
       expect(find.text('Streak'), findsOneWidget);
       expect(find.text('—'), findsNWidgets(3));
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        for (final label in ['Level', 'XP', 'Streak']) {
+          final stat = find.byKey(ValueKey('profile-stat-$label'));
+          expect(tester.getSemantics(stat).label, '$label unavailable');
+        }
+      } finally {
+        semantics.dispose();
+      }
     });
 
     testWidgets('shows real progression values derived from provider data', (
@@ -87,6 +97,18 @@ void main() {
       expect(find.text('days'), findsOneWidget);
       expect(find.text('CONTRIBUTOR'), findsOneWidget);
       expect(find.text('—'), findsNothing);
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        String spoken(String key) => tester
+            .getSemantics(find.byKey(ValueKey('profile-stat-$key')))
+            .label;
+        expect(spoken('Level'), 'Level, 3 CONTRIBUTOR');
+        expect(spoken('XP'), matches(RegExp(r'^XP, [0-9]+ total earned$')));
+        expect(spoken('Streak'), 'Streak, 3 days');
+      } finally {
+        semantics.dispose();
+      }
     });
 
     testWidgets('hides subtexts instead of showing zero values', (
