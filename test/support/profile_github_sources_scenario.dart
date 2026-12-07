@@ -220,8 +220,8 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
     );
     final afterCalendar = requests();
     expect(afterCalendar, [for (final count in initial) count + 1]);
-    // This known zero is the only dated progress. The annual Contributions
-    // card should agree with Profile without inventing a weekly total.
+    // This known zero is the only reported day in the current week. Both
+    // views show the observed zero; Contributions names the partial coverage.
     await tap(find.byKey(const ValueKey('navigation-/contributions')));
     final annual = find.widgetWithText(ChoiceChip, 'Last 12 Months');
     if (!tester.widget<ChoiceChip>(annual).selected) await tap(annual);
@@ -233,7 +233,9 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       stats.singleWhere((stat) => stat.label == 'Current Streak').value,
       '0',
     );
-    expect(stats.any((stat) => stat.label == 'This Week'), isFalse);
+    final week = stats.singleWhere((stat) => stat.label == 'This Week');
+    expect(week.value, '0');
+    expect(week.subtext, '1 of ${clock.weekday} days reported');
     expect(requests(), afterCalendar);
     await tap(find.byKey(const ValueKey('navigation-/profile')));
     if (source('Activity').evaluate().isEmpty) await tap(opener);
