@@ -247,6 +247,7 @@ class _GitHubAuthorizationPromptCardState
     } on MissingPluginException {
       message = 'Clipboard is unavailable on this device.';
     }
+    if (!context.mounted) return;
     if (_isCurrent(context, prompt)) _showMessage(context, message);
   }
 
@@ -266,7 +267,8 @@ class _GitHubAuthorizationPromptCardState
         // No browser launcher is available in this environment.
       }
     }
-    if (!opened && _isCurrent(context, prompt)) {
+    if (!context.mounted || opened) return;
+    if (_isCurrent(context, prompt)) {
       _showMessage(
         context,
         'Could not open GitHub. Copy the verification link and open it in a browser.',
