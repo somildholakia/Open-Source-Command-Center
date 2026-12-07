@@ -111,40 +111,72 @@ void main() {
       }
     });
 
-    testWidgets('announces zero days for known progression without a streak', (
-      tester,
-    ) async {
-      final bloc = await pumpRow(tester);
-      bloc.add(
-        const IntelligenceSourceChanged(
-          accountId: 'github:octocat',
-          repositories: [
-            Repository(
-              id: 'known-repo',
-              name: 'known',
-              fullName: 'octocat/known',
-              owner: 'octocat',
-              url: '',
+    testWidgets(
+      'repository metadata and unusable dates do not prove a streak',
+      (tester) async {
+        final bloc = await pumpRow(tester);
+        bloc.add(
+          const IntelligenceSourceChanged(
+            accountId: 'github:octocat',
+            repositories: [
+              Repository(
+                id: 'known-repo',
+                name: 'known',
+                fullName: 'octocat/known',
+                owner: 'octocat',
+                url: '',
+              ),
+            ],
+            contributions: ContributionSummary(
+              dailyCounts: {'2026-10-07': -1, '2026-10-09': 1},
             ),
-          ],
-          contributions: ContributionSummary(dailyCounts: {'2026-10-08': 0}),
-          status: IntelligenceSourceStatus.connected,
-        ),
-      );
-      await settle(tester);
-      final semantics = tester.ensureSemantics();
-      try {
-        await tester.pump();
-        expect(
-          tester
-              .getSemantics(find.byKey(const ValueKey('profile-stat-Streak')))
-              .label,
-          'Streak, 0 days',
+            status: IntelligenceSourceStatus.connected,
+          ),
         );
-      } finally {
-        semantics.dispose();
-      }
-    });
+        await settle(tester);
+        expect(find.text('—'), findsOneWidget);
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pump();
+          expect(
+            tester
+                .getSemantics(find.byKey(const ValueKey('profile-stat-Streak')))
+                .label,
+            'Streak unavailable',
+          );
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
+
+    testWidgets(
+      'an explicit zero calendar day is independent of Level and XP',
+      (tester) async {
+        final bloc = await pumpRow(tester);
+        bloc.add(
+          const IntelligenceSourceChanged(
+            accountId: 'github:octocat',
+            contributions: ContributionSummary(dailyCounts: {'2026-10-08': 0}),
+            status: IntelligenceSourceStatus.connected,
+          ),
+        );
+        await settle(tester);
+        expect(find.text('—'), findsNWidgets(2));
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pump();
+          expect(
+            tester
+                .getSemantics(find.byKey(const ValueKey('profile-stat-Streak')))
+                .label,
+            'Streak, 0 days',
+          );
+        } finally {
+          semantics.dispose();
+        }
+      },
+    );
 
     testWidgets('stats reflow only when large text crowds the available row', (
       tester,
