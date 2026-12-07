@@ -227,7 +227,10 @@ device serials and unredacted screenshots in any shared report.
   masking; physical TalkBack announcements still require verification.
 - [ ] Request a password-reset email and confirm the UI shows the pending
   state, prevents duplicate taps, and reports success only when the request
-  succeeds. In the test project, verify receipt separately. The installed
+  succeeds. Success or failure stays beside **Forgot Password?** and is
+  announced as a live status, without a disappearing notification. Editing
+  the address clears an old result; a response for an earlier address must
+  not reappear. In the test project, verify receipt separately. The installed
   offline suite covers invalid input, duplicate taps, failure, success, and a
   late reset response after sign-in using a fake provider; it sends no email.
 - [ ] Switch Dark, Light, and System themes; navigate between screens and

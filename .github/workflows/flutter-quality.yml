@@ -122,6 +122,7 @@ on:
       - improve/accessible-password-visibility
       - improve/signup-consent-accessibility
       - improve/inline-reset-email-validation
+      - improve/persistent-password-reset-status
   pull_request:
     branches:
       - main
@@ -248,6 +249,7 @@ on:
       - improve/readable-sign-up-pending
       - improve/accessible-password-visibility
       - improve/signup-consent-accessibility
+      - improve/inline-reset-email-validation
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

@@ -150,16 +150,39 @@ Future<void> exercisePasswordReset(WidgetTester tester) async {
     await tester.pumpAndSettle();
     expect(find.text(_failure), findsOneWidget);
     expect(find.text(_success), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    final status = find.ancestor(
+      of: find.text(_failure),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Semantics && widget.properties.liveRegion == true,
+      ),
+    );
+    expect(status, findsOneWidget);
+    expect(find.text(_failure).hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 8));
+    expect(status, findsOneWidget);
 
     await startReset();
+    expect(find.text(_failure), findsNothing);
     expect(auth.requests, hasLength(2));
     auth.requests.last.result.complete(true);
     await tester.pumpAndSettle();
     expect(find.text(_success), findsOneWidget);
     expect(find.text(_failure), findsNothing);
 
+    await enter(email, 'different@example.invalid');
+    expect(find.text(_success), findsNothing);
     await startReset();
     expect(auth.requests, hasLength(3));
+    expect(auth.requests.last.email, 'different@example.invalid');
+    await enter(email, _address);
+    auth.requests.last.result.complete(true);
+    await tester.pumpAndSettle();
+    // Finishing a request for an earlier address must not imply the current one was sent.
+    expect(find.text(_success), findsNothing);
+
+    await startReset();
+    expect(auth.requests, hasLength(4));
     await enter(fields.last, 'fixture-only-pass');
     await _exercisePasswordToggle(tester, fields.last, 'password');
     final signIn = find.text('Initialize Session');
