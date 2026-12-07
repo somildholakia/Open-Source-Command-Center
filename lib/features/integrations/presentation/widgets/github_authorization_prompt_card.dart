@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../domain/providers/connection_prompt.dart';
 import '../bloc/integration_bloc.dart';
 import '../utils/failure_message.dart';
 
@@ -138,7 +139,12 @@ class _GitHubAuthorizationPromptCardState
                         ),
                         icon: const Icon(Icons.copy_rounded, size: 18),
                         label: const Text('Copy device code'),
-                        onPressed: () => _copyCode(context, code),
+                        onPressed: () => _copyPromptText(
+                          context,
+                          prompt!,
+                          code,
+                          'GitHub device code copied',
+                        ),
                       ),
                     ],
                   ),
@@ -183,13 +189,25 @@ class _GitHubAuthorizationPromptCardState
                   OutlinedButton.icon(
                     onPressed: prompt == null
                         ? null
-                        : () => _openVerification(
-                            context,
-                            prompt.verificationUrl,
-                          ),
+                        : () => _openVerification(context, prompt),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
                     label: const Text('Open GitHub'),
                   ),
+                  if (prompt != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      onPressed: () => _copyPromptText(
+                        context,
+                        prompt,
+                        prompt.verificationUrl,
+                        'GitHub verification link copied',
+                      ),
+                      icon: const Icon(Icons.link_rounded, size: 18),
+                      label: const Text('Copy verification link'),
+                    ),
                   TextButton.icon(
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
@@ -210,22 +228,57 @@ class _GitHubAuthorizationPromptCardState
     );
   }
 
-  Future<void> _copyCode(BuildContext context, String code) async {
-    await Clipboard.setData(ClipboardData(text: code));
-    if (!context.mounted) return;
+  bool _isCurrent(BuildContext context, ConnectionPrompt prompt) =>
+      context.mounted &&
+      identical(context.read<IntegrationBloc>().state.prompt, prompt);
+
+  Future<void> _copyPromptText(
+    BuildContext context,
+    ConnectionPrompt prompt,
+    String value,
+    String success,
+  ) async {
+    if (!_isCurrent(context, prompt)) return;
+    var message = success;
+    try {
+      await Clipboard.setData(ClipboardData(text: value));
+    } on PlatformException {
+      message = 'Could not copy. Check clipboard access and try again.';
+    } on MissingPluginException {
+      message = 'Clipboard is unavailable on this device.';
+    }
+    if (_isCurrent(context, prompt)) _showMessage(context, message);
+  }
+
+  Future<void> _openVerification(
+    BuildContext context,
+    ConnectionPrompt prompt,
+  ) async {
+    if (!_isCurrent(context, prompt)) return;
+    final uri = Uri.tryParse(prompt.verificationUrl);
+    var opened = false;
+    if (uri != null) {
+      try {
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } on PlatformException {
+        // The address is still available through the explicit copy action.
+      } on MissingPluginException {
+        // No browser launcher is available in this environment.
+      }
+    }
+    if (!opened && _isCurrent(context, prompt)) {
+      _showMessage(
+        context,
+        'Could not open GitHub. Copy the verification link and open it in a browser.',
+      );
+    }
+  }
+
+  void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('GitHub device code copied'),
-          duration: Duration(seconds: 2),
-        ),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
       );
-  }
-
-  Future<void> _openVerification(BuildContext context, String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 }
