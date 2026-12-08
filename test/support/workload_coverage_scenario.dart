@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -237,7 +238,21 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     expect(inCoverage('fixture-counts/unknown-6'), findsNothing);
     expect(inCoverage('Not reported'), findsNWidgets(5));
     expect(inCoverage('0 open'), findsNothing);
-    await tap(inCoverage('Show more count rows'));
+    final showMore = inCoverage('Show more count rows');
+    await reveal(showMore);
+    final showMoreFocus = Focus.of(tester.element(showMore));
+    showMoreFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(showMoreFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final firstNewAction = rowActivity('unknown-5');
+    final firstNewLabel = find.descendant(
+      of: firstNewAction,
+      matching: find.text('View activity'),
+    );
+    expect(Focus.of(tester.element(firstNewLabel)).hasPrimaryFocus, isTrue);
+    expect(firstNewAction.hitTestable(), findsOneWidget);
     expect(inCoverage('fixture-counts/unknown-6'), findsOneWidget);
     expect(inCoverage('Not reported'), findsNWidgets(7));
     await review('unknown-6', 'Saved unreported-count navigation fix');

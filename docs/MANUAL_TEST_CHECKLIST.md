@@ -464,7 +464,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Compare the reported/open, reported zero, and count unavailable groups with
   the loaded page. A missing count is never zero. All groups use the same
   saved or freshly loaded snapshot as the total, and viewing more rows never
-  fetches another page or opens GitHub. Open **View activity** on a reported
+  fetches another page or opens GitHub. With a keyboard, **Show more count
+  rows** moves focus to the first newly revealed View activity action. Open **View activity** on a reported
   zero and a second-page unreported row. Only that repository's loaded
   public events show, not similarly named repositories or assigned work.
   One Back returns to the same group, expanded rows, and scroll position,
