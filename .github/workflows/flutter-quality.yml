@@ -145,6 +145,7 @@ on:
       - improve/repository-reset-focus
       - fix/repository-touch-clear-keeps-keyboard-dismissed
       - fix/guard-activity-repository-clear-scope
+      - improve/repository-result-announcement
   pull_request:
     branches:
       - main
@@ -294,6 +295,7 @@ on:
       - improve/activity-clear-search-focus
       - improve/repository-reset-focus
       - fix/repository-touch-clear-keeps-keyboard-dismissed
+      - fix/guard-activity-repository-clear-scope
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

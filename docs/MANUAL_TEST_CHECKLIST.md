@@ -774,6 +774,8 @@ keyboard should stay dismissed and the filters and sort should not change.
 From the no-match state, use the keyboard on **Reset repository search and
 filters**. Focus returns to **Filter repositories**. The query and filters
 clear but the chosen sort and saved data scope stay the same.
+With TalkBack, active filter names remain separately readable; only the
+changing result count or no-match message is a live announcement.
 
 On Profile, screen readers should hear Level, XP and Streak as complete
 values rather than separate unlabeled numbers. When provider data is
