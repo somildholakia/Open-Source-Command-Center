@@ -45,6 +45,7 @@ class _ProfileRepositoriesCardState extends State<ProfileRepositoriesCard> {
       return (
         scope: activeRepositoryBrowserScope(session, bloc),
         caption: repositorySnapshotLabel(state),
+        hasRows: state.repositories.isNotEmpty,
       );
     });
     final scope = source.scope;
@@ -74,7 +75,11 @@ class _ProfileRepositoriesCardState extends State<ProfileRepositoriesCard> {
                 onPressed: () => _open(scope),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 icon: const Icon(Icons.folder_open_rounded),
-                label: const Text('Browse loaded repositories'),
+                label: Text(
+                  source.hasRows
+                      ? 'Browse loaded repositories'
+                      : 'View repository status',
+                ),
               ),
             ],
           ),

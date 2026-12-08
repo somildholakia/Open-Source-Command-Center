@@ -130,6 +130,7 @@ on:
       - improve/repository-clear-filter-focus
       - improve/repository-search-clear-focus
       - improve/repository-refresh-failure-reason
+      - improve/repository-page-status-labels
   pull_request:
     branches:
       - main
@@ -264,6 +265,7 @@ on:
       - improve/repository-filter-return-focus
       - improve/repository-clear-filter-focus
       - improve/repository-search-clear-focus
+      - improve/repository-refresh-failure-reason
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

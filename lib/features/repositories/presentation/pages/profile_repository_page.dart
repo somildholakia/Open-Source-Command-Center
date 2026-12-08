@@ -98,6 +98,7 @@ class ProfileRepositoryPage extends StatelessWidget {
       }
       return (
         repositories: state.repositories,
+        hasSnapshot: state.hasRepositorySnapshot,
         caption: repositorySnapshotLabel(state),
         canRetry: _canRetry(state),
         retryReason: _retryReason(state),
@@ -133,7 +134,11 @@ class ProfileRepositoryPage extends StatelessWidget {
                       Text(
                         source == null
                             ? 'This view is only available for the account that opened it.'
-                            : 'Only the available GitHub page is shown. Browsing doesn’t refresh it.',
+                            : source.repositories.isNotEmpty
+                            ? 'Only the available GitHub page is shown. Browsing doesn’t refresh it.'
+                            : source.hasSnapshot
+                            ? 'The available GitHub page is empty. Viewing its status doesn’t refresh it.'
+                            : 'No repository page is available yet. Viewing its status doesn’t refresh it.',
                       ),
                       if (source?.checkingSaved ?? false) ...[
                         AppSpacing.vSpaceSm,

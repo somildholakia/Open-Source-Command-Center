@@ -466,7 +466,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   repository search and filters** restores the loaded list in the same sort
   order without fetching. Back from Activity restores the search and
   filters; Back from Repositories goes to Profile. Reopen to confirm search
-  and filters clear. A reported empty page is not an unavailable source.
+  and filters clear. With no repository rows, **View repository status** opens
+  the same account-scoped screen without fetching; distinguish a reported
+  empty page from an unavailable source.
   While the browser is open, start a sign-out or disconnect GitHub. The
   list and search must disappear and stay unavailable on that route if sign-out
   fails or the same account reconnects. Back to Profile and a fresh open should
