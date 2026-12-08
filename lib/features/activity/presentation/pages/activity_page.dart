@@ -406,7 +406,9 @@ class _ActivityPageState extends State<ActivityPage> {
                           TextField(
                             controller: _searchController,
                             focusNode: _searchFocus,
-                            maxLength: 100,
+                            // A pasted GitHub repository path and reference
+                            // can exceed 100 characters before its fragment.
+                            maxLength: 512,
                             textInputAction: TextInputAction.search,
                             decoration: InputDecoration(
                               labelText: 'Search loaded activities',

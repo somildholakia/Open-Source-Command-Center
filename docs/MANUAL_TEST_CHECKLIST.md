@@ -437,6 +437,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   it with an owner/repository term when multiple repositories are loaded.
   For a one-token exact repository reference, enter `owner/repo#42`.
   The qualifier matches the complete loaded repository, not a name prefix.
+  Paste a long official GitHub issue/PR link with a query or comment anchor:
+  the full reference should remain intact and match loaded data only.
   With matching results visible, **Reset activity filters** clears search,
   type and dates together. On a repository feed, it keeps the repository
   selected and leaves the remembered main-feed type unchanged. The action

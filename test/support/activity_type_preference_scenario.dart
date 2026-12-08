@@ -31,7 +31,10 @@ Future<void> exerciseActivityTypePreference(
   const username = 'fixture-filter';
   const account = 'github:$username';
   const localKey = 'activity_display_type_v1';
-  const repository = '$username/telescope';
+  const repositoryName =
+      'telescope-offline-activity-for-repositories-with-long-maintainer'
+      '-and-review-workflow-names';
+  const repository = '$username/$repositoryName';
   const transientQuery = 'private-fixture-search-never-save';
   final now = DateTime.now();
   DateTime dayBack(int days) => DateTime(now.year, now.month, now.day - days);
@@ -53,7 +56,7 @@ Future<void> exerciseActivityTypePreference(
   final repositories = [
     Repository(
       id: 'fixture-repo',
-      name: 'telescope',
+      name: repositoryName,
       fullName: repository,
       owner: username,
       url: '',
@@ -288,13 +291,11 @@ Future<void> exerciseActivityTypePreference(
     expect(dateState('All loaded'), findsOneWidget);
     final before = requests();
     await typeQuery(value: '$repository#42', expectMatch: true);
-    await typeQuery(
-      value:
-          'https://github.com/${repository.toUpperCase()}/pull/42'
-          '?source=copy#issuecomment-123',
-      expectMatch: true,
-      paste: true,
-    );
+    final longReviewLink =
+        'https://github.com/${repository.toUpperCase()}/pull/42'
+        '?source=copy#issuecomment-123';
+    expect(longReviewLink.indexOf('/pull/42'), greaterThan(100));
+    await typeQuery(value: longReviewLink, expectMatch: true, paste: true);
     await typeQuery(
       value: 'https://github.com/$repository/issues/42',
       paste: true,
