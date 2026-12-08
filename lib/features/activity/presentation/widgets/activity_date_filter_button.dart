@@ -8,10 +8,12 @@ class ActivityDateFilterButton extends StatelessWidget {
     super.key,
     required this.selected,
     required this.onSelected,
+    required this.onOpened,
   });
 
   final ActivityDateFilter selected;
   final ValueChanged<ActivityDateFilter> onSelected;
+  final VoidCallback onOpened;
 
   String _label(ActivityDateFilter filter) => switch (filter) {
     ActivityDateFilter.all => 'All loaded',
@@ -28,7 +30,7 @@ class ActivityDateFilterButton extends StatelessWidget {
       child: PopupMenuButton<ActivityDateFilter>(
         tooltip: 'Filter loaded activity by date',
         initialValue: selected,
-        onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
+        onOpened: onOpened,
         onSelected: onSelected,
         itemBuilder: (_) => [
           for (final filter in ActivityDateFilter.values)
