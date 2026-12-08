@@ -65,6 +65,11 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     find.byKey(const ValueKey('daily-contributions-2026-03-16')),
   );
   final oldCount = inSheet(find.text('37 contributions'));
+  final reportedOnly = inSheet(
+    find.widgetWithText(SwitchListTile, 'Reported dates only'),
+  );
+  final missingCount = inSheet(find.text('No data for this day'));
+  final observedZero = inSheet(find.text('0 contributions'));
   final unavailable = inSheet(
     find.text('Calendar counts are no longer available.'),
   );
@@ -100,9 +105,18 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(tester.getRect(scroll).contains(tester.getCenter(value)), isTrue);
   }
 
+  Future<void> toggleReportedOnly() async {
+    final scroll = inSheet(find.byType(Scrollable));
+    final position = tester.state<ScrollableState>(scroll).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pumpAndSettle();
+    await tap(reportedOnly);
+  }
+
   Future<void> openSavedCounts() async {
     await tap(open);
     expect(inSheet(find.text('Saved calendar')), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
     await exhibitCount(oldCount);
   }
 
@@ -127,8 +141,18 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     final before = requests();
 
     await openSavedCounts();
-    await exhibitCount(inSheet(find.text('0 contributions')));
-    await exhibitCount(inSheet(find.text('No data for this day')));
+    await exhibitCount(observedZero);
+    await exhibitCount(missingCount);
+    await toggleReportedOnly();
+    expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
+    await exhibitCount(oldCount);
+    await exhibitCount(observedZero);
+    expect(missingCount, findsNothing);
+    expect(requests(), before);
+    await toggleReportedOnly();
+    await exhibitCount(missingCount);
+    await toggleReportedOnly();
+    expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
     await tap(close);
     expect(sheet, findsNothing);
     expect(open, findsOneWidget);
@@ -138,6 +162,9 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(sheet, findsNothing);
     expect(open, findsOneWidget);
     await openSavedCounts();
+
+    await toggleReportedOnly();
+    expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
 
     // Model the asynchronous account lifecycle while this root modal is
     // still open; dismissing it first would not test the privacy issue.
@@ -177,6 +204,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     }
     expect(stagesWithStaleCount, isEmpty);
     expect(oldRow, findsNothing);
+    expect(reportedOnly, findsNothing);
     expect(inSheet(find.text('Saved calendar')), findsNothing);
     expect(unavailable, findsOneWidget);
     expect(provider.disconnectCalls, 2);
@@ -203,6 +231,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     final newCount = inSheet(find.text('61 contributions'));
     expect(unavailable, findsOneWidget);
     expect(oldRow, findsNothing);
+    expect(reportedOnly, findsNothing);
     expect(oldCount, findsNothing);
     expect(newCount, findsNothing);
     final after = requests();
@@ -213,6 +242,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(find.text('Contributions'), findsWidgets);
     await tap(open);
     expect(inSheet(find.text('Synced calendar')), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
     await exhibitCount(newCount);
     expect(oldCount, findsNothing);
     expect(unavailable, findsNothing);

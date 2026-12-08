@@ -117,6 +117,28 @@ void main() {
         final label = tester.getSemantics(row).getSemanticsData().label;
         expect(label, contains(entry.$3));
       }
+      final position = tester.state<ScrollableState>(scroll).position;
+      position.jumpTo(position.minScrollExtent);
+      await tester.pumpAndSettle();
+      final reportedOnly = find.widgetWithText(
+        SwitchListTile,
+        'Reported dates only',
+      );
+      await Scrollable.ensureVisible(
+        tester.element(reportedOnly),
+        alignment: .28,
+      );
+      await tester.pumpAndSettle();
+      expect(reportedOnly.hitTestable(), findsOneWidget);
+      await tester.tap(reportedOnly);
+      await tester.pumpAndSettle();
+      final observedZero = find.text('0 contributions');
+      await tester.scrollUntilVisible(observedZero, 140, scrollable: scroll);
+      await tester.pumpAndSettle();
+      expect(observedZero, findsOneWidget);
+      for (final hidden in entries.skip(2)) {
+        expect(find.text(hidden.$3), findsNothing);
+      }
       await tester.tap(find.byTooltip('Close daily counts'));
       await tester.pumpAndSettle();
       expect(sheet, findsNothing);
