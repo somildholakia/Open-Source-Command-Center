@@ -686,15 +686,31 @@ class _AccountDailyCountsSheetState extends State<_AccountDailyCountsSheet> {
 }
 
 /// Exact values behind the current heatmap page, accessible without long press.
-class _DailyCountsSheet extends StatelessWidget {
+class _DailyCountsSheet extends StatefulWidget {
   const _DailyCountsSheet({required this.days, required this.isSaved});
 
   final List<ContributionDayData>? days;
   final bool isSaved;
 
   @override
+  State<_DailyCountsSheet> createState() => _DailyCountsSheetState();
+}
+
+class _DailyCountsSheetState extends State<_DailyCountsSheet> {
+  bool _reportedOnly = false;
+
+  @override
   Widget build(BuildContext context) {
-    final days = this.days;
+    final days = widget.days;
+    final visibleDays = days == null || !_reportedOnly
+        ? days
+        : days
+              .where(
+                (day) =>
+                    day.status == ContributionDayStatus.observed &&
+                    day.count >= 0,
+              )
+              .toList(growable: false);
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
     return FractionallySizedBox(
@@ -731,7 +747,7 @@ class _DailyCountsSheet extends StatelessWidget {
               ),
             ),
             const Divider(height: 1),
-            if (days == null)
+            if (visibleDays == null)
               Expanded(
                 child: SingleChildScrollView(
                   padding: AppSpacing.cardPaddingInsets,
@@ -747,7 +763,7 @@ class _DailyCountsSheet extends StatelessWidget {
               Expanded(
                 child: ListView.separated(
                   padding: AppSpacing.cardPaddingInsets,
-                  itemCount: days.length + 1,
+                  itemCount: visibleDays.length + 1,
                   separatorBuilder: (_, _) => const Divider(height: 1),
                   itemBuilder: (context, index) {
                     if (index == 0) {
@@ -757,20 +773,36 @@ class _DailyCountsSheet extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              isSaved ? 'Saved calendar' : 'Synced calendar',
+                              widget.isSaved
+                                  ? 'Saved calendar'
+                                  : 'Synced calendar',
                               style: theme.textTheme.titleSmall,
                             ),
                             AppSpacing.vSpaceXxs,
-                            Text(
-                              days.isEmpty
-                                  ? 'No calendar days are shown.'
-                                  : 'Dates from the heatmap page you opened.',
+                            Text('Dates from the heatmap page you opened.'),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              value: _reportedOnly,
+                              title: const Text('Reported dates only'),
+                              onChanged: (value) {
+                                if (widget.days == null) return;
+                                setState(() => _reportedOnly = value);
+                              },
                             ),
+                            if (visibleDays.isEmpty)
+                              Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  _reportedOnly
+                                      ? 'No reported dates in this page.'
+                                      : 'No calendar days are shown.',
+                                ),
+                              ),
                           ],
                         ),
                       );
                     }
-                    final day = days[index - 1];
+                    final day = visibleDays[index - 1];
                     final value = switch (day.status) {
                       ContributionDayStatus.missing => 'No data for this day',
                       ContributionDayStatus.future => 'Future date',
