@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
@@ -35,10 +37,46 @@ class _RepositoryWorkloadCoverageState
   static const _pageSize = 5;
   _CoverageGroup? _chosen;
   int _limit = _pageSize;
+  final _moreFocus = FocusNode(debugLabel: 'Show more workload rows');
+  final _newRowFocus = FocusNode(debugLabel: 'First new workload activity');
+  String? _newRowId;
+
+  @override
+  void dispose() {
+    _moreFocus.dispose();
+    _newRowFocus.dispose();
+    super.dispose();
+  }
+
+  static bool _hasActivityAction(Repository repo) =>
+      repo.id.isNotEmpty && repo.fullName.trim().isNotEmpty;
+
+  void _showMore(List<Repository> rows) {
+    final target = _moreFocus.hasPrimaryFocus
+        ? rows
+              .skip(_limit)
+              .take(_pageSize)
+              .where(_hasActivityAction)
+              .firstOrNull
+        : null;
+    setState(() {
+      _limit += _pageSize;
+      _newRowId = target?.id;
+    });
+    if (target == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _newRowId != target.id) return;
+      final targetContext = _newRowFocus.context;
+      if (targetContext == null || !targetContext.mounted) return;
+      _newRowFocus.requestFocus();
+      unawaited(Scrollable.ensureVisible(targetContext));
+    });
+  }
 
   void _reset() {
     _chosen = null;
     _limit = _pageSize;
+    _newRowId = null;
   }
 
   @override
@@ -84,6 +122,7 @@ class _RepositoryWorkloadCoverageState
                   setState(() {
                     _chosen = group;
                     _limit = _pageSize;
+                    _newRowId = null;
                   });
                 },
                 visualDensity: VisualDensity.standard,
@@ -110,9 +149,10 @@ class _RepositoryWorkloadCoverageState
                     _CoverageGroup.zero => '0 open',
                     _CoverageGroup.unavailable => 'Not reported',
                   }, style: Theme.of(context).textTheme.bodySmall),
-                  if (repo.id.isNotEmpty && repo.fullName.trim().isNotEmpty)
+                  if (_hasActivityAction(repo))
                     TextButton.icon(
                       key: ValueKey('workload-coverage-activity-${repo.id}'),
+                      focusNode: repo.id == _newRowId ? _newRowFocus : null,
                       onPressed: () => widget.onViewActivity(repo),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -130,7 +170,8 @@ class _RepositoryWorkloadCoverageState
             ),
           if (rows.length > _limit)
             TextButton(
-              onPressed: () => setState(() => _limit += _pageSize),
+              focusNode: _moreFocus,
+              onPressed: () => _showMore(rows),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               child: const Text('Show more count rows'),
             ),
