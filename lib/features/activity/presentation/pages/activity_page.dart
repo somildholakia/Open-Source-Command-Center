@@ -58,6 +58,7 @@ class _ActivityPageState extends State<ActivityPage> {
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'Activity search');
   final _clearSearchFocus = FocusNode(debugLabel: 'Clear activity search');
+  final _resetFiltersFocus = FocusNode(debugLabel: 'Reset activity filters');
   String _query = '';
   bool _scopeDismissed = false;
   bool _detailsOpen = false;
@@ -95,6 +96,7 @@ class _ActivityPageState extends State<ActivityPage> {
     _dateLifecycle.dispose();
     _searchFocus.dispose();
     _clearSearchFocus.dispose();
+    _resetFiltersFocus.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -141,6 +143,8 @@ class _ActivityPageState extends State<ActivityPage> {
       return;
     }
 
+    final restoreSearchFocus =
+        resetFilters && _resetFiltersFocus.hasPrimaryFocus;
     setState(() {
       if (resetFilters) {
         _clearSearch();
@@ -153,6 +157,7 @@ class _ActivityPageState extends State<ActivityPage> {
         _scopedFilter = filter;
       }
     });
+    if (restoreSearchFocus) _searchFocus.requestFocus();
     if (scope == null) unawaited(ActivityTypePreference.save(filter));
   }
 
@@ -664,6 +669,7 @@ class _ActivityPageState extends State<ActivityPage> {
             actionLabel: scope != null && _dateFilter == ActivityDateFilter.all
                 ? 'Reset search and type'
                 : 'Reset activity filters',
+            actionFocusNode: _resetFiltersFocus,
             onAction: resetActivityFilters,
           ),
         ],
@@ -695,6 +701,7 @@ class _ActivityPageState extends State<ActivityPage> {
                 minimumSize: const Size(48, 48),
                 tapTargetSize: MaterialTapTargetSize.padded,
               ),
+              focusNode: _resetFiltersFocus,
               onPressed: resetActivityFilters,
               child: const Text('Reset activity filters'),
             ),
