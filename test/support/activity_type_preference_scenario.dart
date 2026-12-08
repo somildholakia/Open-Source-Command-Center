@@ -463,12 +463,25 @@ Future<void> exerciseActivityTypePreference(
     expect(find.text('1 of 5 loaded activities'), findsOneWidget);
     await typeQuery();
     await expectPreference('reviews');
-    await tapVisible(find.text('Clear repository filter'));
+    final clearRepository = find.widgetWithText(
+      TextButton,
+      'Clear repository filter',
+    );
+    final oldClear = tester.widget<TextButton>(clearRepository).onPressed!;
+    await tapVisible(clearRepository);
     expect(find.text('Showing loaded activity for $repository.'), findsNothing);
     expect(selected('Reviews'), isTrue);
     expect(query(), isEmpty);
     expect(dateState('All loaded'), findsOneWidget);
     expect(find.text('4 of 6 loaded activities'), findsOneWidget);
+    await chooseDate('Today');
+    await typeQuery(value: 'later-query', paste: true);
+    // A previously queued scope action must not reset the account-wide feed.
+    oldClear();
+    await tester.pumpAndSettle();
+    expect(query(), 'later-query');
+    expect(dateState('Today'), findsOneWidget);
+    expect(selected('Reviews'), isTrue);
     expect(requests(), before);
 
     // Recreation gets the selection from preferences, not a retained route.
