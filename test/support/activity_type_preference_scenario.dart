@@ -235,6 +235,25 @@ Future<void> exerciseActivityTypePreference(
     }
   }
 
+  Future<void> resetWithKeyboard(Finder label) async {
+    await tester.ensureVisible(label);
+    await tester.pumpAndSettle();
+    final actionFocus = Focus.of(tester.element(label));
+    actionFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(actionFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final searchFocus = tester
+        .widget<EditableText>(
+          find.descendant(of: search, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+    expect(searchFocus.hasPrimaryFocus, isTrue);
+    searchFocus.unfocus();
+    await tester.pumpAndSettle();
+  }
+
   Finder dateState(String label) => find.text('Activity dates: $label');
   Future<void> chooseDate(String label) async {
     final picker = find.byTooltip('Filter loaded activity by date');
@@ -444,7 +463,7 @@ Future<void> exerciseActivityTypePreference(
       TextButton,
       'Reset activity filters',
     );
-    await tapVisible(resetMatching);
+    await resetWithKeyboard(find.text('Reset activity filters'));
     expect(selected('All'), isTrue);
     expect(find.text('5 of 5 loaded activities'), findsOneWidget);
     expect(
@@ -510,7 +529,7 @@ Future<void> exerciseActivityTypePreference(
     final resetSemantics = tester.getSemantics(emptyReset).getSemanticsData();
     expect(resetSemantics.flagsCollection.isLiveRegion, isFalse);
     expect(resetSemantics.label, contains('Reset activity filters'));
-    await tapVisible(emptyReset);
+    await resetWithKeyboard(emptyReset);
     expect(empty, findsNothing);
     final allResults = find.text('6 of 6 loaded activities');
     await tester.ensureVisible(allResults);

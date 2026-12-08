@@ -444,7 +444,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   With matching results visible, **Reset activity filters** clears search,
   type and dates together. On a repository feed, it keeps the repository
   selected and leaves the remembered main-feed type unchanged. The action
-  disappears once no activity filters remain. A change to no matching
+  disappears once no activity filters remain. On keyboard activation, focus
+  returns to Activity search; a touch reset does not open the soft keyboard. A change to no matching
   results is announced separately from the Reset action, without moving focus.
 - [ ] Open **View activity details** on a saved result with a long title in a
   searched, repository-scoped feed. The read-only sheet shows the complete

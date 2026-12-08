@@ -18,6 +18,7 @@ class StatusMessageCard extends StatelessWidget {
   final bool announceMessage;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final FocusNode? actionFocusNode;
 
   const StatusMessageCard({
     super.key,
@@ -27,6 +28,7 @@ class StatusMessageCard extends StatelessWidget {
     this.announceMessage = false,
     this.actionLabel,
     this.onAction,
+    this.actionFocusNode,
   });
 
   @override
@@ -50,7 +52,11 @@ class StatusMessageCard extends StatelessWidget {
         builder: (context, constraints) {
           final action = actionLabel == null
               ? null
-              : TextButton(onPressed: onAction, child: Text(actionLabel!));
+              : TextButton(
+                  focusNode: actionFocusNode,
+                  onPressed: onAction,
+                  child: Text(actionLabel!),
+                );
           final stackAction =
               action != null &&
               (constraints.maxWidth < 350 ||
