@@ -34,12 +34,21 @@ class ContributionDayInspector extends StatefulWidget {
 class _ContributionDayInspectorState extends State<ContributionDayInspector> {
   final _previousFocus = FocusNode(debugLabel: 'Previous contribution date');
   final _nextFocus = FocusNode(debugLabel: 'Next contribution date');
+  final _pickFocus = FocusNode(debugLabel: 'Choose contribution date');
+  final _clearFocus = FocusNode(debugLabel: 'Clear contribution date');
 
   @override
   void didUpdateWidget(covariant ContributionDayInspector oldWidget) {
     super.didUpdateWidget(oldWidget);
     final date = widget.date;
-    if (date == null || date == oldWidget.date) return;
+    if (date == null) {
+      if (oldWidget.date != null && _clearFocus.hasPrimaryFocus) {
+        // The old clear button is going away; keep the user in the inspector.
+        _pickFocus.requestFocus();
+      }
+      return;
+    }
+    if (date == oldWidget.date) return;
     final moveToPrevious =
         _nextFocus.hasPrimaryFocus &&
         widget.onNextDay == null &&
@@ -63,6 +72,8 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
   void dispose() {
     _previousFocus.dispose();
     _nextFocus.dispose();
+    _pickFocus.dispose();
+    _clearFocus.dispose();
     super.dispose();
   }
 
@@ -118,6 +129,7 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
               children: [
                 TextButton.icon(
                   onPressed: widget.onPick,
+                  focusNode: _pickFocus,
                   style: _minimum,
                   icon: const Icon(Icons.calendar_today_rounded),
                   label: Text(
@@ -148,6 +160,7 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
                 if (widget.onClear != null)
                   TextButton(
                     onPressed: widget.onClear,
+                    focusNode: _clearFocus,
                     style: _minimum,
                     child: const Text('Clear date'),
                   ),

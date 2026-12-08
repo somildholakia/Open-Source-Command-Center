@@ -332,6 +332,19 @@ class _ContributionsPageState extends State<ContributionsPage> {
     setState(() => _inspectedDay = next);
   }
 
+  void _clearInspectionDay({
+    required ContributionSummary summary,
+    required ContributionPeriod period,
+    required (String?, String?) owner,
+    required DateTime day,
+  }) {
+    if (!_calendarStillCurrent(summary, period, owner) ||
+        _inspectedDay != day) {
+      return;
+    }
+    setState(() => _inspectedDay = null);
+  }
+
   void _revealHeatmapDay({
     required ContributionSummary summary,
     required ContributionPeriod period,
@@ -617,7 +630,12 @@ class _ContributionsPageState extends State<ContributionsPage> {
                 ),
           onClear: inspectedDate == null
               ? null
-              : () => setState(() => _inspectedDay = null),
+              : () => _clearInspectionDay(
+                  summary: summary,
+                  period: period,
+                  owner: owner,
+                  day: inspectedDate,
+                ),
         ),
         AppSpacing.vSpaceMd,
       ],
