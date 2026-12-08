@@ -665,6 +665,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   zero and an unreported date and confirm they have distinct text and
   heatmap labels. The picker is bounded to the current period, works from
   saved data offline, and has no effect on provider requests or preferences.
+  In the annual history, **Oldest weeks** and **Latest weeks** jump directly
+  to either end and announce the date range clipped to the selected period.
 - [ ] Cancel or change periods and confirm the old selection does not leak
   into the new window. With a keyboard, step to either allowed boundary and
   confirm focus moves to the still-enabled opposite day control. Keyboard

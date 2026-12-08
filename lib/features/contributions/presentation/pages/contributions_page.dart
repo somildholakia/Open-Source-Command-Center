@@ -705,6 +705,14 @@ class _ContributionsPageState extends State<ContributionsPage> {
               label: const Text('Later weeks'),
             ),
             TextButton.icon(
+              onPressed: canInspect && page < pageCount - 1
+                  ? () => showHistoryPage(pageCount - 1)
+                  : null,
+              style: pageButtonStyle,
+              icon: const Icon(Icons.skip_previous_rounded),
+              label: const Text('Oldest weeks'),
+            ),
+            TextButton.icon(
               onPressed: canInspect && page > 0
                   ? () => showHistoryPage(0)
                   : null,
