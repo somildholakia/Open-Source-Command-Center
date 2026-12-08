@@ -439,6 +439,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   The qualifier matches the complete loaded repository, not a name prefix.
   Paste a long official GitHub issue/PR link with a query or comment anchor:
   the full reference should remain intact and match loaded data only.
+  The same pull request can be found from its Files changed, Commits or
+  Checks tab link; an issue URL cannot use those PR-only tabs.
   With matching results visible, **Reset activity filters** clears search,
   type and dates together. On a repository feed, it keeps the repository
   selected and leaves the remembered main-feed type unchanged. The action

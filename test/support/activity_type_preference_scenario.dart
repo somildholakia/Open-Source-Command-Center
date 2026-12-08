@@ -296,6 +296,22 @@ Future<void> exerciseActivityTypePreference(
         '?source=copy#issuecomment-123';
     expect(longReviewLink.indexOf('/pull/42'), greaterThan(100));
     await typeQuery(value: longReviewLink, expectMatch: true, paste: true);
+    for (final tab in ['files', 'commits', 'checks']) {
+      await typeQuery(
+        value:
+            'https://github.com/$repository/pull/42/$tab?source=copy#details',
+        expectMatch: true,
+        paste: true,
+      );
+    }
+    await typeQuery(
+      value: 'https://github.com/$repository/issues/42/files',
+      paste: true,
+    );
+    await typeQuery(
+      value: 'https://github.com/$repository/pull/42/files/unsupported',
+      paste: true,
+    );
     await typeQuery(
       value: 'https://github.com/$repository/issues/42',
       paste: true,
