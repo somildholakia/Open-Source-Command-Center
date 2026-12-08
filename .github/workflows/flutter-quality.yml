@@ -138,6 +138,7 @@ on:
       - improve/scoped-contribution-day-clear
       - improve/jump-to-oldest-contribution-weeks
       - improve/activity-date-menu-return-focus
+      - improve/announce-empty-activity-filter-results
   pull_request:
     branches:
       - main
@@ -280,6 +281,7 @@ on:
       - improve/contribution-day-boundary-focus
       - improve/scoped-contribution-day-clear
       - improve/jump-to-oldest-contribution-weeks
+      - improve/activity-date-menu-return-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

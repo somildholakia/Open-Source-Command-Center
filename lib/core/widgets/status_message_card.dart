@@ -13,6 +13,9 @@ class StatusMessageCard extends StatelessWidget {
   final IconData icon;
   final String message;
   final bool isError;
+
+  /// Whether changing status text should be announced without moving focus.
+  final bool announceMessage;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -21,6 +24,7 @@ class StatusMessageCard extends StatelessWidget {
     required this.icon,
     required this.message,
     this.isError = false,
+    this.announceMessage = false,
     this.actionLabel,
     this.onAction,
   });
@@ -51,15 +55,22 @@ class StatusMessageCard extends StatelessWidget {
               action != null &&
               (constraints.maxWidth < 350 ||
                   MediaQuery.textScalerOf(context).scale(14) >= 21);
+          final messageText = Text(
+            message,
+            style: AppTypography.bodySmall.copyWith(color: color),
+          );
           final content = Row(
             children: [
               Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
               AppSpacing.hSpaceXs,
               Expanded(
-                child: Text(
-                  message,
-                  style: AppTypography.bodySmall.copyWith(color: color),
-                ),
+                child: announceMessage
+                    ? Semantics(
+                        container: true,
+                        liveRegion: true,
+                        child: messageText,
+                      )
+                    : messageText,
               ),
               if (action != null && !stackAction) ...[
                 AppSpacing.hSpaceXs,

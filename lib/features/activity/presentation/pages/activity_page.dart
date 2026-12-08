@@ -632,6 +632,7 @@ class _ActivityPageState extends State<ActivityPage> {
         details: [
           StatusMessageCard(
             icon: Icons.filter_alt_off_rounded,
+            announceMessage: true,
             message: terms.isEmpty && _dateFilter == ActivityDateFilter.all
                 ? 'No ${filter.label} activity in your recent events. Try another filter.'
                 : 'No loaded activities match your search and filters.',
