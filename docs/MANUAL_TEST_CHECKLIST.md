@@ -589,7 +589,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   distinct border and accessible label, with no new provider request.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
-  or a date outside the selected period. **Reported dates only** hides missing,
+  or a date outside the selected period. The coverage line uses the opened
+  page only: explicit zeros count as reported; future, padding and other
+  pages do not count toward the denominator. **Reported dates only** hides missing,
   future or outside-period dates but leaves an observed zero visible. Reopening
   starts with all dates again. Close it, change period or history
   page, and reopen to inspect that view only. The sheet never refreshes GitHub.

@@ -702,17 +702,30 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
   @override
   Widget build(BuildContext context) {
     final days = widget.days;
-    final visibleDays = days == null || !_reportedOnly
-        ? days
-        : days
-              .where(
-                (day) =>
-                    day.status == ContributionDayStatus.observed &&
-                    day.count >= 0,
-              )
-              .toList(growable: false);
+    final reported = days
+        ?.where(
+          (day) =>
+              day.status == ContributionDayStatus.observed && day.count >= 0,
+        )
+        .toList(growable: false);
+    final eligibleCount = days
+        ?.where(
+          (day) =>
+              day.status == ContributionDayStatus.observed ||
+              day.status == ContributionDayStatus.missing,
+        )
+        .length;
+    final visibleDays = _reportedOnly ? reported : days;
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
+    final coverage = switch (eligibleCount) {
+      null => null,
+      0 => 'No eligible dates on this page.',
+      final count =>
+        '${localizations.formatDecimal(reported!.length)} of '
+            '${localizations.formatDecimal(count)} '
+            '${count == 1 ? 'date' : 'dates'} reported on this page.',
+    };
     return FractionallySizedBox(
       key: const ValueKey('daily-contribution-counts-sheet'),
       heightFactor: 0.9,
@@ -780,6 +793,10 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
                             ),
                             AppSpacing.vSpaceXxs,
                             Text('Dates from the heatmap page you opened.'),
+                            if (coverage != null) ...[
+                              AppSpacing.vSpaceXxs,
+                              Text(coverage),
+                            ],
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
                               value: _reportedOnly,
