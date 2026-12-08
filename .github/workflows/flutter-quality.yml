@@ -127,6 +127,7 @@ on:
       - fix/wrap-repository-card-metadata
       - improve/reset-empty-repository-explorer
       - improve/repository-filter-return-focus
+      - improve/repository-clear-filter-focus
   pull_request:
     branches:
       - main
@@ -258,6 +259,7 @@ on:
       - improve/persistent-sign-in-error
       - fix/wrap-repository-card-metadata
       - improve/reset-empty-repository-explorer
+      - improve/repository-filter-return-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

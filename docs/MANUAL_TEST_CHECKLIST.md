@@ -743,7 +743,8 @@ When both repository filters are active, **Clear visibility filter** and
 **Clear repository type filter** remove only the chosen filter. The current
 search and sort remain in effect and no new GitHub request occurs. Test an
 empty combination and check that clearing either filter restores the matching
-loaded page without reopening the filter dialog.
+loaded page without reopening the filter dialog. Use a keyboard to clear
+either filter or all filters; focus should return to **Filter repositories**.
 
 On Profile, screen readers should hear Level, XP and Streak as complete
 values rather than separate unlabeled numbers. When provider data is
