@@ -155,6 +155,13 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     }
   }
 
+  void _clearFilters(_RepositoryFilters next) {
+    // The clear button can disappear with its criteria. Move keyboard
+    // focus to the stable control instead of losing it to the route.
+    _filterButtonFocus.requestFocus();
+    setState(() => _filters = next);
+  }
+
   void _toggle() {
     setState(() {
       _expanded = !_expanded;
@@ -290,7 +297,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                   ),
                   if (activeFilters.isNotEmpty)
                     TextButton(
-                      onPressed: () => setState(() => _filters = _noFilters),
+                      onPressed: () => _clearFilters(_noFilters),
                       style: _buttonStyle,
                       child: const Text('Clear repository filters'),
                     ),
@@ -302,22 +309,18 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                   runSpacing: AppSpacing.xxs,
                   children: [
                     TextButton(
-                      onPressed: () => setState(
-                        () => _filters = (
-                          visibility: _Visibility.any,
-                          kind: _filters.kind,
-                        ),
-                      ),
+                      onPressed: () => _clearFilters((
+                        visibility: _Visibility.any,
+                        kind: _filters.kind,
+                      )),
                       style: _buttonStyle,
                       child: const Text('Clear visibility filter'),
                     ),
                     TextButton(
-                      onPressed: () => setState(
-                        () => _filters = (
-                          visibility: _filters.visibility,
-                          kind: _Kind.any,
-                        ),
-                      ),
+                      onPressed: () => _clearFilters((
+                        visibility: _filters.visibility,
+                        kind: _Kind.any,
+                      )),
                       style: _buttonStyle,
                       child: const Text('Clear repository type filter'),
                     ),

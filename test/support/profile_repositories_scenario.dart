@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -336,7 +337,27 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await revealOnRoute(clearType);
     expect(tester.getSize(clearType).height, greaterThanOrEqualTo(48));
-    await tap(clearType);
+    Future<void> clearWithKeyboard(Finder button, String label) async {
+      await revealOnRoute(button);
+      // Approach the clear button from sort, not filter-dialog dismissal,
+      // so implicit focus history does not select the filter opener for us.
+      final previous = Focus.of(tester.element(explorerText('Most stars')));
+      previous.requestFocus();
+      await tester.pumpAndSettle();
+      expect(previous.hasPrimaryFocus, isTrue);
+      final target = Focus.of(tester.element(explorerText(label)));
+      target.requestFocus();
+      await tester.pumpAndSettle();
+      expect(target.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<OutlinedButton>(filterButton).focusNode!.hasPrimaryFocus,
+        isTrue,
+      );
+    }
+
+    await clearWithKeyboard(clearType, 'Clear repository type filter');
     await revealOnRoute(explorerText('Filters: Public only'));
     expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
@@ -346,14 +367,20 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
     await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
-    await tap(find.widgetWithText(TextButton, 'Clear visibility filter'));
+    await clearWithKeyboard(
+      find.widgetWithText(TextButton, 'Clear visibility filter'),
+      'Clear visibility filter',
+    );
     await revealOnRoute(explorerText('Filters: Forks only'));
     expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
     expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
     expect(requests(), initial);
 
-    await tap(find.widgetWithText(TextButton, 'Clear repository filters'));
+    await clearWithKeyboard(
+      find.widgetWithText(TextButton, 'Clear repository filters'),
+      'Clear repository filters',
+    );
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
