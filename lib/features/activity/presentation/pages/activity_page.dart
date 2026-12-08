@@ -156,10 +156,15 @@ class _ActivityPageState extends State<ActivityPage> {
     if (scope == null) unawaited(ActivityTypePreference.save(filter));
   }
 
-  void _clearRepository() => setState(() {
-    _scopeDismissed = true;
-    _clearTransientFilters();
-  });
+  void _clearRepository(RepositoryActivityScope scope) {
+    if (!mounted || _scopeFor(context.read<IntegrationBloc>().state) != scope) {
+      return;
+    }
+    setState(() {
+      _scopeDismissed = true;
+      _clearTransientFilters();
+    });
+  }
 
   RepositoryActivityScope? _scopeFor(IntegrationState state) {
     final scope = widget.repositoryScope;
@@ -375,7 +380,7 @@ class _ActivityPageState extends State<ActivityPage> {
                             message:
                                 'Showing loaded activity for ${scope.repository}.',
                             actionLabel: 'Clear repository filter',
-                            onAction: _clearRepository,
+                            onAction: () => _clearRepository(scope),
                           ),
                         AppSpacing.vSpaceLg,
                         ActivityHeader(

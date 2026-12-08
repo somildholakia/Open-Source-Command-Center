@@ -512,7 +512,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   recent local feed for that exact repository. Similar names must not match.
   Check saved data while offline; the shortcut should not fetch, populate the
   repository's own full timeline, or carry over to a replacement account.
-  **Clear repository filter** returns to the account-wide feed.
+  **Clear repository filter** returns to the account-wide feed. A previously
+  queued Clear cannot reset a new account-wide search or date selection.
 - [ ] After a successful sync, enable airplane mode and tap the same refresh
   action. Confirm cached data remains visible with a saved/offline notice.
   Re-enable networking, wait for it to connect, and tap refresh again without
