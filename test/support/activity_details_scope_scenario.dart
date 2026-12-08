@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -102,7 +103,7 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     }
   }
 
-  Future<void> open(String label) async {
+  Future<FocusNode?> open(String label, {bool keyboard = false}) async {
     final target = find.text(label);
     if (target.evaluate().isEmpty) {
       await tester.scrollUntilVisible(
@@ -118,9 +119,23 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     await tester.ensureVisible(action);
     await settleFrames();
     expect(action.hitTestable(), findsOneWidget);
-    await tester.tap(action);
+    FocusNode? opener;
+    if (keyboard) {
+      final icon = find.descendant(
+        of: action,
+        matching: find.byIcon(Icons.info_outline_rounded),
+      );
+      opener = Focus.of(tester.element(icon));
+      opener.requestFocus();
+      await settleFrames();
+      expect(opener.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    } else {
+      await tester.tap(action);
+    }
     await settleFrames();
     expect(inside(find.text(label)), findsOneWidget);
+    return opener;
   }
 
   Future<void> copyReference(String expected) async {
@@ -156,7 +171,13 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('navigation-/activity')));
     await settleFrames();
     final beforeOpen = provider.fetchActivityCalls;
-    await open(title);
+    final opener = (await open(title, keyboard: true))!;
+    await close();
+    expect(opener.hasPrimaryFocus, isTrue);
+    expect(provider.fetchActivityCalls, beforeOpen);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settleFrames();
+    expect(inside(find.text(title)), findsOneWidget);
     expect(inside(find.text('Saved activity')), findsOneWidget);
     expect(inside(find.text('#101')), findsOneWidget);
     expect(inside(find.text('Date and time (local)')), findsOneWidget);
