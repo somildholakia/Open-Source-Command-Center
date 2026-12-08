@@ -804,7 +804,9 @@ is available. Copying does not contact GitHub.
 
 For loaded public issue and pull-request events, **Copy reference** in
 Activity details puts only the exact `owner/repo#number` on the local
-clipboard. It can be pasted back into Activity search. Check a saved event,
+clipboard. It can be pasted back into Activity search. While the clipboard
+write is pending, the sheet shows **Copying reference…** and disables duplicate
+copy requests; the same live status then reports the outcome. Check a saved event,
 a refreshed event, and a sheet whose account ended: the old sheet cannot
 copy. No request is made when copying; commit SHAs and missing or unrecognized
 references do not offer this action.
