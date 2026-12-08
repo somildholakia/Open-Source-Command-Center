@@ -465,7 +465,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   **View activity** on a result. When no repository matches, **Reset
   repository search and filters** restores the loaded list in the same sort
   order without fetching. Back from Activity restores the search and
-  filters; Back from Repositories goes to Profile. Reopen to confirm search
+  filters. If **View activity** was opened with a keyboard, Back restores
+  focus to the same repository action. Back from Repositories goes to Profile. Reopen to confirm search
   and filters clear. With no repository rows, **View repository status** opens
   the same account-scoped screen without fetching; distinguish a reported
   empty page from an unavailable source.

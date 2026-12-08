@@ -130,7 +130,9 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     if (open == null || _activityOpen) return;
     _activityOpen = true;
     try {
-      FocusManager.instance.primaryFocus?.unfocus();
+      // Close an active search keyboard, but keep focus history for the
+      // repository action that was activated with a keyboard.
+      if (_searchFocus.hasFocus) _searchFocus.unfocus();
       await open(repository);
     } finally {
       _activityOpen = false;
