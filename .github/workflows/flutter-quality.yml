@@ -134,6 +134,7 @@ on:
       - improve/repository-activity-return-focus
       - improve/filter-reported-contribution-dates
       - improve/daily-contribution-page-coverage
+      - improve/contribution-day-boundary-focus
   pull_request:
     branches:
       - main
@@ -272,6 +273,7 @@ on:
       - improve/repository-page-status-labels
       - improve/repository-activity-return-focus
       - improve/filter-reported-contribution-dates
+      - improve/daily-contribution-page-coverage
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

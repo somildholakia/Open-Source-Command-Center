@@ -4,7 +4,7 @@ import '../../../../core/theme/app_spacing.dart';
 
 /// An alternative to reading or navigating the small heatmap cells directly.
 /// Only reports what the current account’s selected calendar period contains.
-class ContributionDayInspector extends StatelessWidget {
+class ContributionDayInspector extends StatefulWidget {
   const ContributionDayInspector({
     super.key,
     required this.date,
@@ -27,9 +27,49 @@ class ContributionDayInspector extends StatelessWidget {
   final VoidCallback? onNextDay;
 
   @override
+  State<ContributionDayInspector> createState() =>
+      _ContributionDayInspectorState();
+}
+
+class _ContributionDayInspectorState extends State<ContributionDayInspector> {
+  final _previousFocus = FocusNode(debugLabel: 'Previous contribution date');
+  final _nextFocus = FocusNode(debugLabel: 'Next contribution date');
+
+  @override
+  void didUpdateWidget(covariant ContributionDayInspector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final date = widget.date;
+    if (date == null || date == oldWidget.date) return;
+    final moveToPrevious =
+        _nextFocus.hasPrimaryFocus &&
+        widget.onNextDay == null &&
+        widget.onPreviousDay != null;
+    final moveToNext =
+        _previousFocus.hasPrimaryFocus &&
+        widget.onPreviousDay == null &&
+        widget.onNextDay != null;
+    if (!moveToPrevious && !moveToNext) return;
+
+    // Wait until the enabled/disabled button states reflect the new date.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.date != date) return;
+      final target = moveToPrevious ? _previousFocus : _nextFocus;
+      final action = moveToPrevious ? widget.onPreviousDay : widget.onNextDay;
+      if (action != null) target.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _previousFocus.dispose();
+    _nextFocus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final calendarDate = date;
-    final observed = count;
+    final calendarDate = widget.date;
+    final observed = widget.count;
     final l10n = MaterialLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     return Card(
@@ -64,7 +104,7 @@ class ContributionDayInspector extends StatelessWidget {
                         '${l10n.formatDecimal(observed)} contributions reported.',
                     }),
                     Text(
-                      isSaved
+                      widget.isSaved
                           ? 'Based on saved calendar'
                           : 'Based on loaded calendar',
                       style: text.bodySmall,
@@ -77,7 +117,7 @@ class ContributionDayInspector extends StatelessWidget {
               spacing: AppSpacing.xs,
               children: [
                 TextButton.icon(
-                  onPressed: onPick,
+                  onPressed: widget.onPick,
                   style: _minimum,
                   icon: const Icon(Icons.calendar_today_rounded),
                   label: Text(
@@ -86,26 +126,28 @@ class ContributionDayInspector extends StatelessWidget {
                 ),
                 if (calendarDate != null) ...[
                   TextButton(
-                    onPressed: onPreviousDay,
+                    onPressed: widget.onPreviousDay,
+                    focusNode: _previousFocus,
                     style: _minimum,
                     child: const Text('Previous day'),
                   ),
                   TextButton(
-                    onPressed: onNextDay,
+                    onPressed: widget.onNextDay,
+                    focusNode: _nextFocus,
                     style: _minimum,
                     child: const Text('Next day'),
                   ),
                 ],
-                if (onReveal != null)
+                if (widget.onReveal != null)
                   TextButton.icon(
-                    onPressed: onReveal,
+                    onPressed: widget.onReveal,
                     style: _minimum,
                     icon: const Icon(Icons.grid_view_rounded),
                     label: const Text('Show date in heatmap'),
                   ),
-                if (onClear != null)
+                if (widget.onClear != null)
                   TextButton(
-                    onPressed: onClear,
+                    onPressed: widget.onClear,
                     style: _minimum,
                     child: const Text('Clear date'),
                   ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -244,21 +245,35 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     await selectDay(currentZero);
     expectDate(currentZero, '0 contributions reported.');
-    await tap(inInspector('Next day'));
+    final next = inInspector('Next day');
+    final previous = inInspector('Previous day');
+    FocusNode buttonFocus(Finder label) => Focus.of(tester.element(label));
+    final nextNode = buttonFocus(next);
+    final previousNode = buttonFocus(previous);
+    nextNode.requestFocus();
+    await tester.pumpAndSettle();
+    expect(nextNode.hasPrimaryFocus, isTrue);
+
+    Future<void> pressFocusedDay() async {
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+    }
+
+    await pressFocusedDay();
     expectDate(fetched, '2 contributions reported.');
     expect(
       tester
           .widget<TextButton>(
-            find.ancestor(
-              of: inInspector('Next day'),
-              matching: find.byType(TextButton),
-            ),
+            find.ancestor(of: next, matching: find.byType(TextButton)),
           )
           .onPressed,
       isNull,
     );
-    await tap(inInspector('Previous day'));
-    await tap(inInspector('Previous day'));
+    expect(previousNode.hasPrimaryFocus, isTrue);
+    await pressFocusedDay();
+    expectDate(currentZero, '0 contributions reported.');
+    expect(previousNode.hasPrimaryFocus, isTrue);
+    await pressFocusedDay();
     expectDate(
       DateTime(2026, 3, 16),
       'No contribution data reported for this date.',
@@ -266,15 +281,13 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     expect(
       tester
           .widget<TextButton>(
-            find.ancestor(
-              of: inInspector('Previous day'),
-              matching: find.byType(TextButton),
-            ),
+            find.ancestor(of: previous, matching: find.byType(TextButton)),
           )
           .onPressed,
       isNull,
     );
-    await tap(inInspector('Next day'));
+    expect(nextNode.hasPrimaryFocus, isTrue);
+    await pressFocusedDay();
     expectDate(currentZero, '0 contributions reported.');
     expect(requests(), before);
 
