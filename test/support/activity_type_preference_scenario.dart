@@ -281,6 +281,7 @@ Future<void> exerciseActivityTypePreference(
     );
   }
 
+  final semantics = tester.ensureSemantics();
   try {
     await startAndOpenActivity(const ValueKey('filter-first-root'));
     expect(selected('All'), isTrue);
@@ -436,12 +437,33 @@ Future<void> exerciseActivityTypePreference(
     expect(dateState('All loaded'), findsOneWidget);
     final afterRestart = requests();
     await chooseDate('Date not reported');
-    expect(
-      find.text('No loaded activities match your search and filters.'),
-      findsOneWidget,
-    );
+    const emptyMessage = 'No loaded activities match your search and filters.';
+    final empty = find.text(emptyMessage);
+    await tester.ensureVisible(empty);
+    await tester.pumpAndSettle();
+    final emptySemantics = tester.getSemantics(empty).getSemanticsData();
+    expect(emptySemantics.label, emptyMessage);
+    expect(emptySemantics.flagsCollection.isLiveRegion, isTrue);
     await typeQuery();
-    await tapVisible(find.text('Reset activity filters'));
+    final emptyReset = find.text('Reset activity filters');
+    await tester.ensureVisible(emptyReset);
+    await tester.pumpAndSettle();
+    final resetSemantics = tester.getSemantics(emptyReset).getSemanticsData();
+    expect(resetSemantics.flagsCollection.isLiveRegion, isFalse);
+    expect(resetSemantics.label, contains('Reset activity filters'));
+    await tapVisible(emptyReset);
+    expect(empty, findsNothing);
+    final allResults = find.text('6 of 6 loaded activities');
+    await tester.ensureVisible(allResults);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getSemantics(allResults)
+          .getSemanticsData()
+          .flagsCollection
+          .isLiveRegion,
+      isTrue,
+    );
     expect(selected('All'), isTrue);
     expect(query(), isEmpty);
     expect(dateState('All loaded'), findsOneWidget);
@@ -461,6 +483,7 @@ Future<void> exerciseActivityTypePreference(
     expect(requests(), afterRestart);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }
