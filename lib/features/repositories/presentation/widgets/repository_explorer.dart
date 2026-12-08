@@ -159,11 +159,14 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
     }
   }
 
-  void _clearFilters(_RepositoryFilters next) {
+  void _clearFilters(_RepositoryFilters next, {bool resetSearch = false}) {
     // The clear button can disappear with its criteria. Move keyboard
     // focus to the stable control instead of losing it to the route.
     _filterButtonFocus.requestFocus();
-    setState(() => _filters = next);
+    setState(() {
+      if (resetSearch) _search.clear();
+      _filters = next;
+    });
   }
 
   void _toggle() {
@@ -357,10 +360,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
               if (matches.isEmpty &&
                   (_search.text.trim().isNotEmpty || activeFilters.isNotEmpty))
                 TextButton(
-                  onPressed: () => setState(() {
-                    _search.clear();
-                    _filters = _noFilters;
-                  }),
+                  onPressed: () => _clearFilters(_noFilters, resetSearch: true),
                   style: _buttonStyle,
                   child: const Text('Reset repository search and filters'),
                 ),

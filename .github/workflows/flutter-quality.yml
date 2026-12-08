@@ -142,6 +142,7 @@ on:
       - fix/activity-long-pasted-reference
       - improve/activity-pr-tab-references
       - improve/activity-clear-search-focus
+      - improve/repository-reset-focus
   pull_request:
     branches:
       - main
@@ -288,6 +289,7 @@ on:
       - improve/announce-empty-activity-filter-results
       - fix/activity-long-pasted-reference
       - improve/activity-pr-tab-references
+      - improve/activity-clear-search-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
