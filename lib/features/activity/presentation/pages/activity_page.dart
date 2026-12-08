@@ -263,7 +263,9 @@ class _ActivityPageState extends State<ActivityPage> {
         bloc.connectedActionScope == reviewedConnection;
 
     _detailsOpen = true;
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Dismiss an editing keyboard without clearing the details opener.
+    // The modal can then restore the same focused result on dismissal.
+    if (_searchFocus.hasFocus) _searchFocus.unfocus();
     try {
       await showModalBottomSheet<void>(
         context: context,

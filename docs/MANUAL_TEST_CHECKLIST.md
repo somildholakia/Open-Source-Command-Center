@@ -451,7 +451,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   stored event, repository/reference, and localized date and clock time if
   reported. Legacy cached events without timestamp provenance say it was not
   recorded; refresh to obtain the original event time when available. Closing
-  returns to the same filtered feed without a provider request. While
+  returns to the same filtered feed without a provider request. Opening by
+  keyboard and closing returns focus to the same event action, if it still
+  exists, and Enter opens it again. While
   disconnecting, signing out, or after an account change, an open sheet must
   hide the title, reference, and timestamp. The same account reconnecting
   cannot revive the old sheet; close it and open the current event again.
