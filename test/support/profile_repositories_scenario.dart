@@ -120,6 +120,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     connected: true,
     profile: sampleProfile(username: username),
     dataFailure: const RateLimited(),
+    repositoryFailure: const NetworkUnavailable(),
   );
   List<int> requests() => [
     provider.fetchProfileCalls,
@@ -213,9 +214,25 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(find.text('2 saved repositories'), findsOneWidget);
     final initial = requests();
     await tap(browse);
+    final networkReason = explorerText(
+      'Could not refresh repositories. No network connection. Check your internet and try again.',
+    );
+    final rateReason = explorerText(
+      'Could not refresh repositories. GitHub rate limit reached. Try again in a little while.',
+    );
     final oldScope = tester.widget<ProfileRepositoryPage>(route).scope!;
     expect(oldScope.username, username);
     expect(explorerText('2 saved repositories'), findsOneWidget);
+    expect(networkReason, findsOneWidget);
+    expect(
+      tester
+          .widgetList<Semantics>(
+            find.ancestor(of: networkReason, matching: find.byType(Semantics)),
+          )
+          .any((widget) => widget.properties.liveRegion == true),
+      isTrue,
+    );
+    expect(rateReason, findsNothing);
     expect(retryFirstRepository, findsOneWidget);
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(explorerText('Back to recent repositories'), findsNothing);
@@ -497,6 +514,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
 
     provider
       ..dataFailure = null
+      ..repositoryFailure = null
       ..repositories = [public, private]
       ..onFetch = () => savedRepositoryGate.future;
     await revealOnRoute(retryFirstRepository);
@@ -511,11 +529,11 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       () => integration.state.isBusy,
       'explicit retry while the saved page remains visible',
     );
-    expect(
+    await revealOnRoute(
       explorerText('Checking GitHub for updates. Showing saved repositories.'),
-      findsOneWidget,
     );
     expect(explorerText('2 saved repositories'), findsOneWidget);
+    expect(networkReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
     provider.onFetch = null;
     savedRepositoryGate.complete();
@@ -523,7 +541,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       () => !integration.state.isBusy && !integration.state.isRepositorySaved,
       'fresh repositories loaded on the same route',
     );
-    expect(explorerText('2 loaded repositories'), findsOneWidget);
+    await revealOnRoute(explorerText('2 loaded repositories'));
+    expect(networkReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
     expect(requests(), [for (final value in initial) value + 1]);
     await tap(back);
@@ -541,6 +560,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await tap(browse);
     expect(explorerText('No repositories in the loaded page'), findsOneWidget);
+    expect(networkReason, findsNothing);
+    expect(rateReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
     expect(search, findsNothing);
     expect(requests(), [for (final value in initial) value + 2]);
@@ -567,6 +588,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     final replaced = requests();
     await tap(browse);
     expect(explorerText('Repository list unavailable'), findsOneWidget);
+    expect(rateReason, findsOneWidget);
+    expect(networkReason, findsNothing);
     expect(search, findsNothing);
     expect(find.byType(RepositoryCard), findsNothing);
     expect(requests(), replaced);
@@ -595,6 +618,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       'explicit repository retry from the open route',
     );
     expect(explorerText('Checking for repositories…'), findsOneWidget);
+    expect(rateReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
     expect(search, findsNothing);
     expect(find.byType(RepositoryCard), findsNothing);
@@ -633,6 +657,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     void expectRedacted() {
       expect(route, findsOneWidget);
       expect(explorerText('Open repositories from Profile'), findsOneWidget);
+      expect(rateReason, findsNothing);
+      expect(networkReason, findsNothing);
       expect(retryFirstRepository, findsNothing);
       expect(search, findsNothing);
       expect(find.byType(RepositoryCard), findsNothing);

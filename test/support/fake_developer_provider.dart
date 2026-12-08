@@ -16,6 +16,7 @@ class FakeDeveloperProvider implements DeveloperProvider {
     this.contributions,
     this.connectFailure,
     this.dataFailure,
+    this.repositoryFailure,
     this.disconnectFailure,
   }) : repositories = repositories ?? const [],
        activities = activities ?? const [];
@@ -39,6 +40,9 @@ class FakeDeveloperProvider implements DeveloperProvider {
 
   /// When set, data capabilities throw this instead of returning data.
   ProviderFailure? dataFailure;
+
+  /// Optional endpoint-specific failure, taking precedence for repositories.
+  ProviderFailure? repositoryFailure;
 
   /// When set, [disconnect] throws this to simulate cleanup failures.
   ProviderFailure? disconnectFailure;
@@ -135,7 +139,7 @@ class FakeDeveloperProvider implements DeveloperProvider {
   Future<List<Repository>> fetchRepositories() async {
     fetchRepositoriesCalls++;
     if (onFetch != null) await onFetch!();
-    final failure = dataFailure;
+    final failure = repositoryFailure ?? dataFailure;
     if (failure != null) throw failure;
     return repositories;
   }
