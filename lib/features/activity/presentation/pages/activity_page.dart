@@ -56,6 +56,7 @@ class _ActivityPageState extends State<ActivityPage> {
   ActivityDateFilter _dateFilter = ActivityDateFilter.all;
   late final AppLifecycleListener _dateLifecycle;
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'Activity search');
   String _query = '';
   bool _scopeDismissed = false;
   bool _detailsOpen = false;
@@ -91,6 +92,7 @@ class _ActivityPageState extends State<ActivityPage> {
   @override
   void dispose() {
     _dateLifecycle.dispose();
+    _searchFocus.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -390,6 +392,9 @@ class _ActivityPageState extends State<ActivityPage> {
                           AppSpacing.vSpaceSm,
                           ActivityDateFilterButton(
                             selected: _dateFilter,
+                            onOpened: () {
+                              if (_searchFocus.hasFocus) _searchFocus.unfocus();
+                            },
                             onSelected: (value) => _applyDateFilter(
                               context,
                               value,
@@ -400,6 +405,7 @@ class _ActivityPageState extends State<ActivityPage> {
                           AppSpacing.vSpaceSm,
                           TextField(
                             controller: _searchController,
+                            focusNode: _searchFocus,
                             maxLength: 100,
                             textInputAction: TextInputAction.search,
                             decoration: InputDecoration(

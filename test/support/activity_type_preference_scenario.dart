@@ -305,8 +305,32 @@ Future<void> exerciseActivityTypePreference(
     await tapVisible(find.byTooltip('Clear activity search'));
     expect(query(), isEmpty);
     expect(requests(), before);
-    await chooseDate('Last 7 days');
+    final dateOpener = dateState('All loaded');
+    await tester.ensureVisible(dateOpener);
+    await tester.pumpAndSettle();
+    final dateOpenerFocus = Focus.of(tester.element(dateOpener));
+    dateOpenerFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(dateOpenerFocus.hasPrimaryFocus, isTrue);
+    final recentDateOption = find.widgetWithText(
+      PopupMenuItem<ActivityDateFilter>,
+      'Last 7 days',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(recentDateOption, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(recentDateOption, findsNothing);
+    expect(dateOpener, findsOneWidget);
+    expect(dateOpenerFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    await tapVisible(recentDateOption);
+    expect(dateState('Last 7 days'), findsOneWidget);
+    expect(dateOpenerFocus.hasPrimaryFocus, isTrue);
     expect(find.text('3 of 6 loaded activities'), findsOneWidget);
+    expect(requests(), before);
     await tapVisible(chip('Commits'));
     expect(find.text('1 of 6 loaded activities'), findsOneWidget);
     await tapVisible(chip('Reviews'));
@@ -314,7 +338,16 @@ Future<void> exerciseActivityTypePreference(
     await chooseDate('Today');
     expect(find.text('1 of 6 loaded activities'), findsOneWidget);
     await typeQuery(value: 'elsewhere', nativeRequest: 'initial');
+    final editorFocus = tester
+        .widget<EditableText>(
+          find.descendant(of: search, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+    editorFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(editorFocus.hasPrimaryFocus, isTrue);
     await chooseDate('All loaded');
+    expect(editorFocus.hasPrimaryFocus, isFalse);
     expect(query(), 'elsewhere');
     expect(find.text('1 of 6 loaded activities'), findsOneWidget);
     await chooseDate('Today');
