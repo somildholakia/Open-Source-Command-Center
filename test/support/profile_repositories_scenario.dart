@@ -151,6 +151,10 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   final route = find.byType(ProfileRepositoryPage);
   final activity = find.byType(ActivityPage);
   final browse = find.widgetWithText(TextButton, 'Browse loaded repositories');
+  final repositoryStatus = find.widgetWithText(
+    TextButton,
+    'View repository status',
+  );
   Finder explorerText(String text) =>
       find.descendant(of: route, matching: find.text(text));
   Finder githubAction(String label) => find.descendant(
@@ -212,6 +216,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await tap(profileTab);
     expect(find.text('2 saved repositories'), findsOneWidget);
+    expect(repositoryStatus, findsNothing);
     final initial = requests();
     await tap(browse);
     final networkReason = explorerText(
@@ -558,8 +563,15 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
           integration.state.repositories.isEmpty,
       'explicitly loaded empty repository page',
     );
-    await tap(browse);
+    expect(browse, findsNothing);
+    await tap(repositoryStatus);
     expect(explorerText('No repositories in the loaded page'), findsOneWidget);
+    expect(
+      explorerText(
+        'The available GitHub page is empty. Viewing its status doesn’t refresh it.',
+      ),
+      findsOneWidget,
+    );
     expect(networkReason, findsNothing);
     expect(rateReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
@@ -574,6 +586,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       'disconnect',
     );
     expect(browse, findsNothing);
+    expect(repositoryStatus, findsNothing);
     provider
       ..profile = sampleProfile(username: replacement)
       ..dataFailure = const RateLimited();
@@ -586,8 +599,15 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       'replacement account without any repository snapshot',
     );
     final replaced = requests();
-    await tap(browse);
+    expect(browse, findsNothing);
+    await tap(repositoryStatus);
     expect(explorerText('Repository list unavailable'), findsOneWidget);
+    expect(
+      explorerText(
+        'No repository page is available yet. Viewing its status doesn’t refresh it.',
+      ),
+      findsOneWidget,
+    );
     expect(rateReason, findsOneWidget);
     expect(networkReason, findsNothing);
     expect(search, findsNothing);
