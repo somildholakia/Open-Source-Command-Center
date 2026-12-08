@@ -795,14 +795,27 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     TextButton,
     'Back to recent repositories',
   );
-  await revealOnHome(backToRecent);
-  await tester.tap(backToRecent);
+  final recentLabel = find.text('Back to recent repositories');
+  final exploreLabel = find.text('Explore 30 loaded repositories');
+  Future<void> focusHomeToggle(Finder label) async {
+    await revealOnHome(label);
+    final focus = Focus.of(tester.element(label));
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasPrimaryFocus, isTrue);
+  }
+
+  await focusHomeToggle(recentLabel);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
   await tester.pumpAndSettle();
   expect(lastRepository, findsNothing);
   expect(repositorySearch, findsNothing);
-  await revealOnHome(explore);
-  await tester.tap(explore);
+  expect(exploreLabel.hitTestable(), findsOneWidget);
+  expect(Focus.of(tester.element(exploreLabel)).hasPrimaryFocus, isTrue);
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
   await tester.pumpAndSettle();
+  expect(recentLabel.hitTestable(), findsOneWidget);
+  expect(Focus.of(tester.element(recentLabel)).hasPrimaryFocus, isTrue);
   await revealOnHome(find.text('30 of 30 loaded repositories'));
   expect(find.text('Filters: Public only, Forks only'), findsNothing);
   expect(tester.widget<TextField>(repositorySearch).controller!.text, isEmpty);

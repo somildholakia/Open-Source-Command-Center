@@ -72,6 +72,8 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   final _searchFocus = FocusNode(debugLabel: 'Repository search');
   final _clearSearchFocus = FocusNode(debugLabel: 'Clear repository search');
   final _filterButtonFocus = FocusNode(debugLabel: 'Repository filters');
+  final _exploreFocus = FocusNode(debugLabel: 'Explore repositories');
+  final _recentFocus = FocusNode(debugLabel: 'Recent repositories');
   var _expanded = false;
   var _order = _Order.recent;
   var _hasChosenOrder = false;
@@ -121,6 +123,8 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   @override
   void dispose() {
     _filterButtonFocus.dispose();
+    _exploreFocus.dispose();
+    _recentFocus.dispose();
     _searchFocus.dispose();
     _clearSearchFocus.dispose();
     _search.dispose();
@@ -172,10 +176,24 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   }
 
   void _toggle() {
+    final next = !_expanded;
+    final from = next ? _exploreFocus : _recentFocus;
+    final to = next ? _recentFocus : _exploreFocus;
+    final restoreFocus = from.hasPrimaryFocus;
     setState(() {
-      _expanded = !_expanded;
+      _expanded = next;
       _search.clear();
       _filters = _noFilters;
+    });
+    if (!restoreFocus) return;
+    // The alternate control lives in a different sliver. Move focus only
+    // after it is mounted, not to the disappearing control or to a text field.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _expanded != next) return;
+      final target = to.context;
+      if (target == null || !target.mounted) return;
+      to.requestFocus();
+      unawaited(Scrollable.ensureVisible(target));
     });
   }
 
@@ -198,6 +216,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
             if (hasExpandedView)
               TextButton.icon(
                 onPressed: _toggle,
+                focusNode: _exploreFocus,
                 style: _buttonStyle,
                 icon: const Icon(Icons.search_rounded),
                 label: Text(
@@ -253,6 +272,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
               if (!widget.standalone)
                 TextButton.icon(
                   onPressed: _toggle,
+                  focusNode: _recentFocus,
                   style: _buttonStyle,
                   icon: const Icon(Icons.arrow_back_rounded),
                   label: const Text('Back to recent repositories'),

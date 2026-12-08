@@ -492,7 +492,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the
-  search and returns to the unchanged recent preview. Reopen the explorer
+  search and returns to the unchanged recent preview. With a keyboard, the
+  opposite view toggle is visible and focused after switching in either direction. Reopen the explorer
   after an offline relaunch: the selected sort should remain, search should
   be empty, and results must still cover only the loaded page. Only the
   device's sort preference is saved, never its query or account identifiers.

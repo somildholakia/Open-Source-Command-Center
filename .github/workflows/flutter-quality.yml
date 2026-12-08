@@ -149,6 +149,7 @@ on:
       - fix/activity-detail-return-focus
       - fix/activity-reset-search-focus
       - improve/activity-copy-pending-status
+      - fix/home-repository-explorer-toggle-focus
   pull_request:
     branches:
       - main
@@ -302,6 +303,7 @@ on:
       - improve/repository-result-announcement
       - fix/activity-detail-return-focus
       - fix/activity-reset-search-focus
+      - improve/activity-copy-pending-status
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
