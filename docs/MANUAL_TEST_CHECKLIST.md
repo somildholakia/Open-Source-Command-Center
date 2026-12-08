@@ -723,7 +723,8 @@ Record the device/Android version, APK commit SHA, passed checks, failures, and 
 ### Refresh while browsing saved repositories
 When Profile’s repository browser still shows a saved page after a failed
 refresh, **Retry GitHub refresh** requests a new page without closing the
-browser. Saved rows remain visible while it runs. The action is hidden during
+browser. The message describes the repository endpoint’s error, not another
+source’s failure. Saved rows remain visible while it runs. The reason and action are hidden during
 that request, after a fresh page is loaded, and on an expired account route.
 Opening, searching, and navigating the saved list do not retry on their own.
 

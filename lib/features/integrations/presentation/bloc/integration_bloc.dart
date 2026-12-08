@@ -168,6 +168,9 @@ class IntegrationState extends Equatable {
   /// A repository snapshot exists, even if its loaded page was empty.
   final bool hasRepositorySnapshot;
 
+  /// The repository endpoint’s most recent completed request failed.
+  final ProviderFailure? repositoryFailure;
+
   /// The displayed repository list is from an older successful sync.
   final bool isRepositorySaved;
 
@@ -201,6 +204,7 @@ class IntegrationState extends Equatable {
     this.isContributionSaved = false,
     this.isProfileSaved = false,
     this.hasRepositorySnapshot = false,
+    this.repositoryFailure,
     this.isRepositorySaved = false,
     this.hasActivitySnapshot = false,
     this.activityFailure,
@@ -234,6 +238,8 @@ class IntegrationState extends Equatable {
     bool? isContributionSaved,
     bool? isProfileSaved,
     bool? hasRepositorySnapshot,
+    ProviderFailure? repositoryFailure,
+    bool clearRepositoryFailure = false,
     bool? isRepositorySaved,
     bool? hasActivitySnapshot,
     ProviderFailure? activityFailure,
@@ -263,6 +269,9 @@ class IntegrationState extends Equatable {
       isProfileSaved: isProfileSaved ?? this.isProfileSaved,
       hasRepositorySnapshot:
           hasRepositorySnapshot ?? this.hasRepositorySnapshot,
+      repositoryFailure: clearRepositoryFailure
+          ? null
+          : (repositoryFailure ?? this.repositoryFailure),
       isRepositorySaved: isRepositorySaved ?? this.isRepositorySaved,
       hasActivitySnapshot: hasActivitySnapshot ?? this.hasActivitySnapshot,
       activityFailure: clearActivityFailure
@@ -292,6 +301,7 @@ class IntegrationState extends Equatable {
     isContributionSaved,
     isProfileSaved,
     hasRepositorySnapshot,
+    repositoryFailure,
     isRepositorySaved,
     hasActivitySnapshot,
     activityFailure,
@@ -1170,6 +1180,10 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
         isProfileSaved: profile is! DeveloperProfile && state.profile != null,
         hasRepositorySnapshot:
             repositories is List<Repository> || state.hasRepositorySnapshot,
+        clearRepositoryFailure: repositories is! ProviderFailure,
+        repositoryFailure: repositories is ProviderFailure
+            ? repositories
+            : null,
         isRepositorySaved:
             repositories is! List<Repository> && state.hasRepositorySnapshot,
         contributionFailure: contributions is ProviderFailure

@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/responsive_layout.dart';
-import '../../../../domain/entities/repository.dart';
+import '../../../../domain/domain.dart';
 import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
+import '../../../integrations/presentation/utils/failure_message.dart';
 import '../repository_browser_scope.dart';
 import '../widgets/repository_explorer.dart';
 
@@ -56,6 +57,18 @@ class ProfileRepositoryPage extends StatelessWidget {
       state.failure != null &&
       (!state.hasRepositorySnapshot || state.isRepositorySaved);
 
+  String? _retryReason(IntegrationState state) {
+    final failure = state.repositoryFailure;
+    if (!_canRetry(state) || failure == null) return null;
+    // Raw provider detail is not needed to explain retryable repository state.
+    final reason = switch (failure) {
+      AuthenticationFailed() => 'Authorization failed. Please try again.',
+      NetworkUnavailable() => failureMessage(const NetworkUnavailable()),
+      _ => failureMessage(failure),
+    };
+    return 'Could not refresh repositories. $reason';
+  }
+
   void _retryRepositories(BuildContext context) {
     final expected = scope;
     final integration = context.read<IntegrationBloc>();
@@ -87,6 +100,7 @@ class ProfileRepositoryPage extends StatelessWidget {
         repositories: state.repositories,
         caption: repositorySnapshotLabel(state),
         canRetry: _canRetry(state),
+        retryReason: _retryReason(state),
         checkingSaved: state.isRepositorySaved && state.isBusy,
       );
     });
@@ -129,6 +143,10 @@ class ProfileRepositoryPage extends StatelessWidget {
                             'Checking GitHub for updates. Showing saved repositories.',
                           ),
                         ),
+                      ],
+                      if (source?.retryReason case final reason?) ...[
+                        AppSpacing.vSpaceSm,
+                        Semantics(liveRegion: true, child: Text(reason)),
                       ],
                       if (source?.canRetry ?? false) ...[
                         AppSpacing.vSpaceSm,
