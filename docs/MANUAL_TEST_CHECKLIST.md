@@ -768,6 +768,8 @@ loaded page without reopening the filter dialog. Use a keyboard to clear
 either filter or all filters; focus should return to **Filter repositories**.
 Activate **Clear search** with a keyboard, then type another query without
 tabbing: focus returns to search while filters and sort stay selected.
+On touch, dismiss the soft keyboard first, then tap **Clear search**. The
+keyboard should stay dismissed and the filters and sort should not change.
 From the no-match state, use the keyboard on **Reset repository search and
 filters**. Focus returns to **Filter repositories**. The query and filters
 clear but the chosen sort and saved data scope stay the same.

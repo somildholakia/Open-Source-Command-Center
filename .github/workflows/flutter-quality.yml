@@ -143,6 +143,7 @@ on:
       - improve/activity-pr-tab-references
       - improve/activity-clear-search-focus
       - improve/repository-reset-focus
+      - fix/repository-touch-clear-keeps-keyboard-dismissed
   pull_request:
     branches:
       - main
@@ -290,6 +291,7 @@ on:
       - fix/activity-long-pasted-reference
       - improve/activity-pr-tab-references
       - improve/activity-clear-search-focus
+      - improve/repository-reset-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

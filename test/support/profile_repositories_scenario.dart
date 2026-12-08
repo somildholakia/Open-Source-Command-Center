@@ -503,6 +503,21 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
     expect(requests(), initial);
 
+    await updateSearchQuery('LAB');
+    final searchEditor = tester.widget<EditableText>(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+    );
+    searchEditor.focusNode.unfocus();
+    await tester.pumpAndSettle();
+    expect(searchEditor.focusNode.hasPrimaryFocus, isFalse);
+    await tap(clearSearch);
+    expect(searchEditor.controller.text, isEmpty);
+    expect(searchEditor.focusNode.hasPrimaryFocus, isFalse);
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    await revealOnRoute(explorerText('Filters: Public only'));
+    expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
+    expect(requests(), initial);
+
     await updateSearchQuery('NO_MATCH');
     await revealOnRoute(
       explorerText(

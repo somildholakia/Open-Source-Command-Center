@@ -70,6 +70,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   static const _previewLimit = 3;
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'Repository search');
+  final _clearSearchFocus = FocusNode(debugLabel: 'Clear repository search');
   final _filterButtonFocus = FocusNode(debugLabel: 'Repository filters');
   var _expanded = false;
   var _order = _Order.recent;
@@ -121,6 +122,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   void dispose() {
     _filterButtonFocus.dispose();
     _searchFocus.dispose();
+    _clearSearchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -268,11 +270,14 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                       ? null
                       : IconButton(
                           tooltip: 'Clear search',
+                          focusNode: _clearSearchFocus,
                           onPressed: () {
-                            // The clear button disappears; continue editing
-                            // in the same field instead of losing focus.
-                            _searchFocus.requestFocus();
+                            final hadClearFocus =
+                                _clearSearchFocus.hasPrimaryFocus;
                             setState(_search.clear);
+                            // Return keyboard focus without reopening a
+                            // dismissed soft keyboard on a touch clear.
+                            if (hadClearFocus) _searchFocus.requestFocus();
                           },
                           icon: const Icon(Icons.clear_rounded),
                         ),
