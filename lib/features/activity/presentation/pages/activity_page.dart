@@ -564,13 +564,20 @@ class _ActivityPageState extends State<ActivityPage> {
     );
     final linkPattern = RegExp(
       r'^https://github\.com/([a-z0-9_.-]+/[a-z0-9_.-]+)/(issues|pull)/'
-      r'([1-9][0-9]*)/?(?:[?#]\S*)?$',
+      r'([1-9][0-9]*)(/(?:files|commits|checks))?/?(?:[?#]\S*)?$',
     );
     final references = <RegExpMatch>[];
     final words = <String>[];
     for (final term in terms) {
-      final reference =
-          referencePattern.firstMatch(term) ?? linkPattern.firstMatch(term);
+      var reference = referencePattern.firstMatch(term);
+      if (reference == null) {
+        final link = linkPattern.firstMatch(term);
+        // A tab is part of a pull-request URL only, never an issue URL.
+        if (link != null &&
+            (link.group(4) == null || link.group(2) == 'pull')) {
+          reference = link;
+        }
+      }
       if (reference == null) {
         words.add(term);
       } else {

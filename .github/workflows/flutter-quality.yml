@@ -140,6 +140,7 @@ on:
       - improve/activity-date-menu-return-focus
       - improve/announce-empty-activity-filter-results
       - fix/activity-long-pasted-reference
+      - improve/activity-pr-tab-references
   pull_request:
     branches:
       - main
@@ -284,6 +285,7 @@ on:
       - improve/jump-to-oldest-contribution-weeks
       - improve/activity-date-menu-return-focus
       - improve/announce-empty-activity-filter-results
+      - fix/activity-long-pasted-reference
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
