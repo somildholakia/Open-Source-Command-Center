@@ -666,7 +666,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   heatmap labels. The picker is bounded to the current period, works from
   saved data offline, and has no effect on provider requests or preferences.
 - [ ] Cancel or change periods and confirm the old selection does not leak
-  into the new window. Same-account refresh can update the inspected count;
+  into the new window. With a keyboard, step to either allowed boundary and
+  confirm focus moves to the still-enabled opposite day control. Same-account
+  refresh can update the inspected count;
   disconnect hides the result and rejects an older open date dialog.
   Installed synthetic fixtures verify the real route and calendar control
   at both Android profiles; physical-device/TalkBack checks remain manual.
