@@ -65,6 +65,10 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     find.byKey(const ValueKey('daily-contributions-2026-03-16')),
   );
   final oldCount = inSheet(find.text('37 contributions'));
+  final savedCoverage = inSheet(
+    find.text('2 of 3 dates reported on this page.'),
+  );
+  final newCoverage = inSheet(find.text('1 of 3 dates reported on this page.'));
   final reportedOnly = inSheet(
     find.widgetWithText(SwitchListTile, 'Reported dates only'),
   );
@@ -116,6 +120,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
   Future<void> openSavedCounts() async {
     await tap(open);
     expect(inSheet(find.text('Saved calendar')), findsOneWidget);
+    expect(savedCoverage, findsOneWidget);
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
     await exhibitCount(oldCount);
   }
@@ -145,6 +150,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await exhibitCount(missingCount);
     await toggleReportedOnly();
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
+    expect(savedCoverage, findsOneWidget);
     await exhibitCount(oldCount);
     await exhibitCount(observedZero);
     expect(missingCount, findsNothing);
@@ -205,6 +211,8 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(stagesWithStaleCount, isEmpty);
     expect(oldRow, findsNothing);
     expect(reportedOnly, findsNothing);
+    expect(savedCoverage, findsNothing);
+    expect(newCoverage, findsNothing);
     expect(inSheet(find.text('Saved calendar')), findsNothing);
     expect(unavailable, findsOneWidget);
     expect(provider.disconnectCalls, 2);
@@ -232,6 +240,8 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(unavailable, findsOneWidget);
     expect(oldRow, findsNothing);
     expect(reportedOnly, findsNothing);
+    expect(savedCoverage, findsNothing);
+    expect(newCoverage, findsNothing);
     expect(oldCount, findsNothing);
     expect(newCount, findsNothing);
     final after = requests();
@@ -242,6 +252,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(find.text('Contributions'), findsWidgets);
     await tap(open);
     expect(inSheet(find.text('Synced calendar')), findsOneWidget);
+    expect(newCoverage, findsOneWidget);
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
     await exhibitCount(newCount);
     expect(oldCount, findsNothing);

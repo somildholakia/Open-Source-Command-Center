@@ -105,6 +105,7 @@ void main() {
         matching: find.byType(Scrollable),
       );
       expect(find.text('Synced calendar'), findsOneWidget);
+      expect(find.text('2 of 3 dates reported on this page.'), findsOneWidget);
       for (final (index, entry) in entries.indexed) {
         final day = '2026-10-0${index + 1}';
         final row = find.byKey(ValueKey('daily-contributions-$day'));
