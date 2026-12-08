@@ -378,6 +378,28 @@ Future<void> exerciseActivityTypePreference(
     );
     await typeQuery(value: 'keyboardfixture', nativeRequest: 'replacement');
 
+    final clearSearch = find.byTooltip('Clear activity search');
+    await tester.ensureVisible(clearSearch);
+    await tester.pumpAndSettle();
+    final clearIcon = find.descendant(
+      of: clearSearch,
+      matching: find.byIcon(Icons.clear_rounded),
+    );
+    final clearFocus = Focus.of(tester.element(clearIcon));
+    clearFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(clearFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(query(), isEmpty);
+    expect(editorFocus.hasPrimaryFocus, isTrue);
+    expect(selected('Reviews'), isTrue);
+    expect(dateState('Today'), findsOneWidget);
+    expect(find.text('1 of 6 loaded activities'), findsOneWidget);
+    expect(requests(), before);
+    editorFocus.unfocus();
+    await tester.pumpAndSettle();
+
     await tapVisible(nav('/'));
     await tapVisible(nav('/activity'));
     await until(

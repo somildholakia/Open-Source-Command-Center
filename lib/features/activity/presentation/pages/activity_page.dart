@@ -419,8 +419,10 @@ class _ActivityPageState extends State<ActivityPage> {
                                   : IconButton(
                                       tooltip: 'Clear activity search',
                                       onPressed: () {
-                                        _searchController.clear();
-                                        setState(() => _query = '');
+                                        setState(_clearSearch);
+                                        // The suffix disappears after clearing.
+                                        // Keep keyboard users in the editor.
+                                        _searchFocus.requestFocus();
                                       },
                                       icon: const Icon(Icons.clear_rounded),
                                     ),
