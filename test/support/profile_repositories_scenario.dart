@@ -492,7 +492,12 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await updateSearchQuery('LAB');
     final view = find.widgetWithText(TextButton, 'View activity');
     await revealOnRoute(view);
-    await tap(view);
+    final viewFocus = Focus.of(tester.element(explorerText('View activity')));
+    viewFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(viewFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
     expect(activity, findsOneWidget);
     expect(
       find.text('Showing loaded activity for ${public.fullName}.'),
@@ -503,6 +508,8 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(loadedActivityTitles(), ['Saved handbook change']);
     await tap(back);
     expect(route, findsOneWidget);
+    expect(view, findsOneWidget);
+    expect(viewFocus.hasPrimaryFocus, isTrue);
     await revealSearch();
     expect(tester.widget<TextField>(search).controller!.text, 'LAB');
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
