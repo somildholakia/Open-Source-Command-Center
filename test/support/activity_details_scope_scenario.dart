@@ -37,7 +37,11 @@ class _ActivityDetailsAuth extends AuthService {
   final signOutGate = Completer<void>();
 }
 
-Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
+Future<void> exerciseActivityDetailsScope(
+  WidgetTester tester, {
+  VoidCallback? finishFirstClipboardWrite,
+}) async {
+  final semantics = tester.ensureSemantics();
   const username = 'fixture-activity-scope';
   const accountId = 'github:$username';
   const title = 'Original saved event for the account fixture';
@@ -138,16 +142,46 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     return opener;
   }
 
-  Future<void> copyReference(String expected) async {
+  Future<void> copyReference(
+    String expected, {
+    VoidCallback? finishWrite,
+  }) async {
     final button = inside(find.widgetWithText(TextButton, 'Copy reference'));
     await tester.ensureVisible(button);
     await settleFrames();
     expect(button.hitTestable(), findsOneWidget);
     expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
     await tester.tap(button);
+    if (finishWrite != null) {
+      try {
+        await settleFrames();
+        expect(tester.widget<TextButton>(button).onPressed, isNull);
+        const copying = 'Copying reference…';
+        final pending = inside(find.text(copying));
+        expect(pending, findsOneWidget);
+        await tester.ensureVisible(pending);
+        await settleFrames();
+        final status = tester.getSemantics(pending).getSemanticsData();
+        expect(status.label, copying);
+        expect(status.flagsCollection.isLiveRegion, isTrue);
+      } finally {
+        finishWrite();
+      }
+    }
     await expectClipboardText(tester, expected);
     await settleFrames();
-    expect(inside(find.text('Reference copied.')), findsOneWidget);
+    expect(inside(find.text('Copying reference…')), findsNothing);
+    final copied = inside(find.text('Reference copied.'));
+    await tester.ensureVisible(copied);
+    await settleFrames();
+    expect(
+      tester
+          .getSemantics(copied)
+          .getSemanticsData()
+          .flagsCollection
+          .isLiveRegion,
+      isTrue,
+    );
   }
 
   Future<void> close() async {
@@ -181,7 +215,10 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(inside(find.text('Saved activity')), findsOneWidget);
     expect(inside(find.text('#101')), findsOneWidget);
     expect(inside(find.text('Date and time (local)')), findsOneWidget);
-    await copyReference('$username/fixture-repo#101');
+    await copyReference(
+      '$username/fixture-repo#101',
+      finishWrite: finishFirstClipboardWrite,
+    );
     expect(provider.fetchActivityCalls, beforeOpen);
 
     provider.activities = [event(refreshed, '#102')];
@@ -255,6 +292,7 @@ Future<void> exerciseActivityDetailsScope(WidgetTester tester) async {
     expect(tester.takeException(), isNull);
     await close();
   } finally {
+    semantics.dispose();
     if (!disconnectGate.isCompleted) disconnectGate.complete();
     if (!refreshGate.isCompleted) refreshGate.complete();
     if (!authService.signOutGate.isCompleted) {

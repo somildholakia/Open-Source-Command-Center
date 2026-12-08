@@ -186,11 +186,16 @@ class _ReferenceCopyActionState extends State<_ReferenceCopyAction> {
               tapTargetSize: MaterialTapTargetSize.padded,
             ),
           ),
-          if (_copied case final copied?)
+          if (_busy || _copied != null)
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
-                copied ? 'Reference copied.' : 'Could not copy reference.',
+                _busy
+                    ? 'Copying reference…'
+                    : _copied == true
+                    ? 'Reference copied.'
+                    : 'Could not copy reference.',
               ),
             ),
         ],
