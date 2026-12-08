@@ -69,6 +69,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   static const _sortKey = 'repository_explorer_sort_v1';
   static const _previewLimit = 3;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'Repository search');
   final _filterButtonFocus = FocusNode(debugLabel: 'Repository filters');
   var _expanded = false;
   var _order = _Order.recent;
@@ -119,6 +120,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
   @override
   void dispose() {
     _filterButtonFocus.dispose();
+    _searchFocus.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -250,6 +252,7 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                 ),
               TextField(
                 controller: _search,
+                focusNode: _searchFocus,
                 onChanged: (_) => setState(() {}),
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
@@ -260,7 +263,12 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                       ? null
                       : IconButton(
                           tooltip: 'Clear search',
-                          onPressed: () => setState(_search.clear),
+                          onPressed: () {
+                            // The clear button disappears; continue editing
+                            // in the same field instead of losing focus.
+                            _searchFocus.requestFocus();
+                            setState(_search.clear);
+                          },
                           icon: const Icon(Icons.clear_rounded),
                         ),
                 ),

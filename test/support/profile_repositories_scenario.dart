@@ -400,27 +400,74 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     expect(resetSearch, findsNothing);
     expect(requests(), initial);
 
-    await revealSearch();
-    // Inject through the mounted field instead of racing the Android IME
-    // while focus returns from the reset button.
-    final field = tester.state<EditableTextState>(
-      find.descendant(of: search, matching: find.byType(EditableText)),
-    );
-    field.userUpdateTextEditingValue(
-      const TextEditingValue(
-        text: 'LAB',
-        selection: TextSelection.collapsed(offset: 3),
-      ),
-      SelectionChangedCause.keyboard,
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(search).controller!.text, 'LAB');
-    await tap(find.widgetWithText(OutlinedButton, 'Filter repositories'));
+    Future<void> updateSearchQuery(String query) async {
+      await revealSearch();
+      // Use the mounted field's editing path deterministically on Android.
+      final field = tester.state<EditableTextState>(
+        find.descendant(of: search, matching: find.byType(EditableText)),
+      );
+      field.userUpdateTextEditingValue(
+        TextEditingValue(
+          text: query,
+          selection: TextSelection.collapsed(offset: query.length),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, query);
+    }
+
+    await updateSearchQuery('LAB');
+    await tap(filterButton);
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
     await revealOnRoute(explorerText('1 of 2 loaded repositories'));
     expect(explorerText('Filters: Public only'), findsOneWidget);
     expect(explorerText(private.name), findsNothing);
+
+    await revealSearch();
+    final clearSearch = find.descendant(
+      of: search,
+      matching: find.byTooltip('Clear search'),
+    );
+    final clearIcon = find.descendant(
+      of: clearSearch,
+      matching: find.byIcon(Icons.clear_rounded),
+    );
+    // Approach from the sort controls, not previous search focus history.
+    final previous = Focus.of(tester.element(explorerText('Most stars')));
+    previous.requestFocus();
+    await tester.pumpAndSettle();
+    expect(previous.hasPrimaryFocus, isTrue);
+    final clearFocus = Focus.of(tester.element(clearIcon));
+    clearFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(clearFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: search, matching: find.byType(EditableText)),
+          )
+          .focusNode
+          .hasPrimaryFocus,
+      isTrue,
+    );
+    expect(clearSearch, findsNothing);
+    expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    await revealOnRoute(explorerText('Filters: Public only'));
+    expect(explorerText('1 of 2 loaded repositories'), findsOneWidget);
+    expect(requests(), initial);
+
+    await updateSearchQuery('NO_MATCH');
+    await revealOnRoute(
+      explorerText(
+        'No matching repositories. Change the search or clear filters.',
+      ),
+    );
+    await updateSearchQuery('LAB');
     final view = find.widgetWithText(TextButton, 'View activity');
     await revealOnRoute(view);
     await tap(view);
