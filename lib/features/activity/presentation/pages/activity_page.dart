@@ -57,6 +57,7 @@ class _ActivityPageState extends State<ActivityPage> {
   late final AppLifecycleListener _dateLifecycle;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'Activity search');
+  final _clearSearchFocus = FocusNode(debugLabel: 'Clear activity search');
   String _query = '';
   bool _scopeDismissed = false;
   bool _detailsOpen = false;
@@ -93,6 +94,7 @@ class _ActivityPageState extends State<ActivityPage> {
   void dispose() {
     _dateLifecycle.dispose();
     _searchFocus.dispose();
+    _clearSearchFocus.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -418,11 +420,16 @@ class _ActivityPageState extends State<ActivityPage> {
                                   ? null
                                   : IconButton(
                                       tooltip: 'Clear activity search',
+                                      focusNode: _clearSearchFocus,
                                       onPressed: () {
+                                        final hadClearFocus =
+                                            _clearSearchFocus.hasPrimaryFocus;
                                         setState(_clearSearch);
-                                        // The suffix disappears after clearing.
-                                        // Keep keyboard users in the editor.
-                                        _searchFocus.requestFocus();
+                                        // Restore keyboard focus, but don't
+                                        // reopen a dismissed touch keyboard.
+                                        if (hadClearFocus) {
+                                          _searchFocus.requestFocus();
+                                        }
                                       },
                                       icon: const Icon(Icons.clear_rounded),
                                     ),

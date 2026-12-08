@@ -320,8 +320,15 @@ Future<void> exerciseActivityTypePreference(
       value: 'https://github.com.example.org/$repository/pull/42',
       paste: true,
     );
+    final touchSearchFocus = tester
+        .widget<EditableText>(
+          find.descendant(of: search, matching: find.byType(EditableText)),
+        )
+        .focusNode;
+    expect(touchSearchFocus.hasPrimaryFocus, isFalse);
     await tapVisible(find.byTooltip('Clear activity search'));
     expect(query(), isEmpty);
+    expect(touchSearchFocus.hasPrimaryFocus, isFalse);
     expect(requests(), before);
     final dateOpener = dateState('All loaded');
     await tester.ensureVisible(dateOpener);

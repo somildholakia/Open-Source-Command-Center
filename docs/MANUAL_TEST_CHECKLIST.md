@@ -805,7 +805,8 @@ A copied comment anchor or tracking query does not change the match. The
 search does not open the link, fetch missing history, or change active filters.
 With a search entered and type/date selected, activate **Clear activity
 search** by keyboard. Focus returns to search while both filters and the
-current Activity scope stay selected. No refresh is triggered.
+current Activity scope stay selected. Tapping Clear after dismissing the
+keyboard leaves it dismissed. No refresh is triggered.
 
 In Profile → Repositories, enter `branch:main` to find only loaded
 repositories whose recorded default branch is exactly `main`. Combine this
