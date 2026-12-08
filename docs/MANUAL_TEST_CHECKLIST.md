@@ -768,6 +768,9 @@ loaded page without reopening the filter dialog. Use a keyboard to clear
 either filter or all filters; focus should return to **Filter repositories**.
 Activate **Clear search** with a keyboard, then type another query without
 tabbing: focus returns to search while filters and sort stay selected.
+From the no-match state, use the keyboard on **Reset repository search and
+filters**. Focus returns to **Filter repositories**. The query and filters
+clear but the chosen sort and saved data scope stay the same.
 
 On Profile, screen readers should hear Level, XP and Streak as complete
 values rather than separate unlabeled numbers. When provider data is

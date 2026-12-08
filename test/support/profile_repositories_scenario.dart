@@ -409,13 +409,33 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await tap(find.widgetWithText(ChoiceChip, 'Public only'));
     await tap(find.widgetWithText(ChoiceChip, 'Forks only'));
     await tap(find.widgetWithText(FilledButton, 'Apply filters'));
+    final filterOpenerFocus = tester
+        .widget<OutlinedButton>(filterButton)
+        .focusNode!;
     final resetSearch = find.widgetWithText(
       TextButton,
       'Reset repository search and filters',
     );
     await revealOnRoute(resetSearch);
     expect(tester.getSize(resetSearch).height, greaterThanOrEqualTo(48));
-    await tap(resetSearch);
+    final sortFocus = Focus.of(tester.element(explorerText('Most stars')));
+    sortFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(sortFocus.hasPrimaryFocus, isTrue);
+    final resetFocus = Focus.of(
+      tester.element(
+        find.descendant(
+          of: resetSearch,
+          matching: find.text('Reset repository search and filters'),
+        ),
+      ),
+    );
+    resetFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(resetFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(filterOpenerFocus.hasPrimaryFocus, isTrue);
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(tester.widget<TextField>(search).controller!.text, isEmpty);
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
