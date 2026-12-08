@@ -245,6 +245,12 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     await selectDay(currentZero);
     expectDate(currentZero, '0 contributions reported.');
+    final clear = inInspector('Clear date');
+    final staleClear = tester
+        .widget<TextButton>(
+          find.ancestor(of: clear, matching: find.byType(TextButton)),
+        )
+        .onPressed!;
     final next = inInspector('Next day');
     final previous = inInspector('Previous day');
     FocusNode buttonFocus(Finder label) => Focus.of(tester.element(label));
@@ -270,6 +276,10 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
       isNull,
     );
     expect(previousNode.hasPrimaryFocus, isTrue);
+    staleClear();
+    await tester.pumpAndSettle();
+    expectDate(fetched, '2 contributions reported.');
+    expect(previousNode.hasPrimaryFocus, isTrue);
     await pressFocusedDay();
     expectDate(currentZero, '0 contributions reported.');
     expect(previousNode.hasPrimaryFocus, isTrue);
@@ -289,6 +299,18 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     expect(nextNode.hasPrimaryFocus, isTrue);
     await pressFocusedDay();
     expectDate(currentZero, '0 contributions reported.');
+    final clearNode = buttonFocus(clear);
+    clearNode.requestFocus();
+    await tester.pumpAndSettle();
+    expect(clearNode.hasPrimaryFocus, isTrue);
+    await pressFocusedDay();
+    expect(clear, findsNothing);
+    final choose = inInspector('Choose date');
+    expect(buttonFocus(choose).hasPrimaryFocus, isTrue);
+    await pressFocusedDay();
+    expect(picker, findsOneWidget);
+    await selectDay(currentZero);
+    expectDate(currentZero, '0 contributions reported.');
     expect(requests(), before);
 
     provider
@@ -302,6 +324,11 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
       () => !integration.state.isBusy && !integration.state.isContributionSaved,
       'same-account refresh',
     );
+    expectDate(currentZero, '3 contributions reported.');
+    // The same date is selected, but this callback came from the old
+    // saved snapshot and must not clear a newer loaded inspection.
+    staleClear();
+    await tester.pumpAndSettle();
     expectDate(currentZero, '3 contributions reported.');
     expect(inInspector('Based on loaded calendar'), findsOneWidget);
     expect(requests(), [for (final n in before) n + 1]);

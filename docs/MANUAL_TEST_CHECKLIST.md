@@ -667,7 +667,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   saved data offline, and has no effect on provider requests or preferences.
 - [ ] Cancel or change periods and confirm the old selection does not leak
   into the new window. With a keyboard, step to either allowed boundary and
-  confirm focus moves to the still-enabled opposite day control. Same-account
+  confirm focus moves to the still-enabled opposite day control. Keyboard
+  **Clear date** returns focus to **Choose date**; a queued clear for an
+  earlier choice must not erase a newer selection. Same-account
   refresh can update the inspected count;
   disconnect hides the result and rejects an older open date dialog.
   Installed synthetic fixtures verify the real route and calendar control
