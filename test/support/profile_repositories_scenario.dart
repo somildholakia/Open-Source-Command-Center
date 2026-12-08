@@ -346,13 +346,23 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       tester.widget<OutlinedButton>(filterButton).focusNode!.hasFocus,
       isTrue,
     );
-    await revealOnRoute(explorerText('Filters: Public only, Forks only'));
-    expect(
-      explorerText(
-        'No matching repositories. Change the search or clear filters.',
-      ),
-      findsOneWidget,
-    );
+    const activeFiltersText = 'Filters: Public only, Forks only';
+    const noMatchText =
+        'No matching repositories. Change the search or clear filters.';
+    final activeFiltersLabel = explorerText(activeFiltersText);
+    final emptyResult = explorerText(noMatchText);
+    await revealOnRoute(activeFiltersLabel);
+    expect(emptyResult, findsOneWidget);
+    final activeFilterSemantics = tester
+        .getSemantics(activeFiltersLabel)
+        .getSemanticsData();
+    expect(activeFilterSemantics.label, activeFiltersText);
+    expect(activeFilterSemantics.flagsCollection.isLiveRegion, isFalse);
+    final emptyResultSemantics = tester
+        .getSemantics(emptyResult)
+        .getSemanticsData();
+    expect(emptyResultSemantics.label, noMatchText);
+    expect(emptyResultSemantics.flagsCollection.isLiveRegion, isTrue);
     final clearType = find.widgetWithText(
       TextButton,
       'Clear repository type filter',
@@ -439,6 +449,11 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await revealOnRoute(explorerText('2 of 2 loaded repositories'));
     expect(tester.widget<TextField>(search).controller!.text, isEmpty);
     expect(tester.widget<ChoiceChip>(stars).selected, isTrue);
+    final restoredCount = tester
+        .getSemantics(explorerText('2 of 2 loaded repositories'))
+        .getSemanticsData();
+    expect(restoredCount.label, '2 of 2 loaded repositories');
+    expect(restoredCount.flagsCollection.isLiveRegion, isTrue);
     expect(resetSearch, findsNothing);
     expect(requests(), initial);
 

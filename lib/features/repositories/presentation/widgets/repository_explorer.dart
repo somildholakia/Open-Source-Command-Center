@@ -345,21 +345,20 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                   ],
                 ),
               AppSpacing.vSpaceXs,
+              if (activeFilters.isNotEmpty)
+                Semantics(
+                  container: true,
+                  child: Text('Filters: ${activeFilters.join(', ')}'),
+                ),
               Semantics(
+                container: true,
                 liveRegion: true,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (activeFilters.isNotEmpty)
-                      Text('Filters: ${activeFilters.join(', ')}'),
-                    Text(
-                      matches.isEmpty
-                          ? activeFilters.isEmpty
-                                ? 'No matching repositories. Try another name, description, or language.'
-                                : 'No matching repositories. Change the search or clear filters.'
-                          : '${matches.length} of ${repositories.length} loaded repositories',
-                    ),
-                  ],
+                child: Text(
+                  matches.isEmpty
+                      ? activeFilters.isEmpty
+                            ? 'No matching repositories. Try another name, description, or language.'
+                            : 'No matching repositories. Change the search or clear filters.'
+                      : '${matches.length} of ${repositories.length} loaded repositories',
                 ),
               ),
               if (matches.isEmpty &&
