@@ -197,6 +197,26 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     final older = tester.widget<Text>(range).data;
     expect(older, isNot(newest));
     expect(older, isNot(contains(rangeL10n.formatCompactDate(fetched))));
+    final oldest = find.widgetWithText(TextButton, 'Oldest weeks');
+    final jumpToOldest = tester.widget<TextButton>(oldest).onPressed!;
+    final oldestDate = DateTime(2025, 3, 18);
+    await tap(oldest);
+    final oldestRange = tester.widget<Text>(range).data;
+    expect(
+      oldestRange,
+      'Visible dates: ${rangeL10n.formatCompactDate(oldestDate)} to '
+      '${rangeL10n.formatCompactDate(DateTime(2025, 3, 23))}',
+    );
+    expect(oldestRange, isNot(older));
+    expect(hasGridDate(oldestDate), isTrue);
+    expect(hasGridDate(peak), isFalse);
+    expect(tester.widget<TextButton>(oldest).onPressed, isNull);
+    expect(tester.getSize(oldest).height, greaterThanOrEqualTo(48));
+    expect(
+      tester.widget<Semantics>(announcement).properties.label,
+      contains(rangeL10n.formatFullDate(oldestDate)),
+    );
+    expectDate(peak, '8 contributions reported.');
     await tap(find.text('Latest weeks'));
     expect(tester.widget<Text>(range).data, newest);
     expectDate(peak, '8 contributions reported.');
@@ -236,6 +256,10 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     expect(prefs.getString(periodKey), 'lastYear');
 
     await tap(find.widgetWithText(ChoiceChip, 'This Week'));
+    expect(oldest, findsNothing);
+    jumpToOldest();
+    await tester.pumpAndSettle();
+    expect(oldest, findsNothing);
     expect(inInspector('Choose date'), findsOneWidget);
     expect(both, findsNothing);
     await openPicker(first: true);

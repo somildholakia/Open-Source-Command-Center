@@ -136,6 +136,7 @@ on:
       - improve/daily-contribution-page-coverage
       - improve/contribution-day-boundary-focus
       - improve/scoped-contribution-day-clear
+      - improve/jump-to-oldest-contribution-weeks
   pull_request:
     branches:
       - main
@@ -276,6 +277,7 @@ on:
       - improve/filter-reported-contribution-dates
       - improve/daily-contribution-page-coverage
       - improve/contribution-day-boundary-focus
+      - improve/scoped-contribution-day-clear
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
