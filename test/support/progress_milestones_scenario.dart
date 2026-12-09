@@ -130,6 +130,15 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(inCard('Saved or incomplete progress'), findsOneWidget);
     expect(inCard('Next: Level 2 · RISING DEVELOPER'), findsOneWidget);
     expect(inCard('100 XP to go · 100 XP target'), findsOneWidget);
+    final indicator = find.descendant(
+      of: card,
+      matching: find.byKey(const ValueKey('next-milestone-xp-progress')),
+    );
+    expect(indicator, findsOneWidget);
+    final initialMeter = tester.widget<LinearProgressIndicator>(indicator);
+    expect(initialMeter.value, 0);
+    expect(initialMeter.semanticsLabel, 'XP progress toward Level 2');
+    expect(initialMeter.semanticsValue, '0');
     final before = requests();
     final path = inCard('View milestone path');
     await tap(path);
@@ -156,6 +165,10 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(inCard('Loaded progress'), findsOneWidget);
+    final nextMeter = tester.widget<LinearProgressIndicator>(indicator);
+    expect(nextMeter.value, closeTo(xp / 1000, .0001));
+    expect(nextMeter.semanticsLabel, 'XP progress toward Level 5');
+    expect(nextMeter.semanticsValue, '${xp * 100 ~/ 1000}');
     expect(inCard('Reached · 100 XP'), findsOneWidget);
     expect(inCard('Next · 1,000 XP'), findsOneWidget);
     expect(requests(), [for (final count in before) count + 1]);
@@ -167,6 +180,7 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
       'all three checkpoints reached',
     );
     expect(inCard('Reached · 2,100 XP'), findsOneWidget);
+    expect(indicator, findsNothing);
     expect(inCard('Next: Level 5 · MAINTAINER'), findsNothing);
     expect(requests(), [for (final count in before) count + 2]);
 
@@ -178,6 +192,7 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
       'the next milestone after older XP leaves the activity window',
     );
     expect(inCard('All level milestones reached.'), findsNothing);
+    expect(indicator, findsOneWidget);
     expect(requests(), [for (final count in before) count + 3]);
 
     provider.disconnectFailure = const NetworkUnavailable();

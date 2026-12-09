@@ -827,6 +827,10 @@ feed, and a feed with dated events should be distinguishable without moving focu
 empty one. It opens the account-wide loaded feed without fetching or changing
 search preferences. One Back returns to the expanded evidence.
 
+In **Level milestones**, compare the next target’s meter with current tracked
+XP divided by the target XP. It identifies the target level for screen readers,
+disappears when all targets are reached, and returns if tracked XP drops.
+
 Progress retry should act only on the currently displayed failed refresh.
 A queued retry after successful refresh or while credential removal awaits
 retry must not fetch another provider snapshot.
