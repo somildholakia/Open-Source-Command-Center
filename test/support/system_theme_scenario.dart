@@ -47,8 +47,8 @@ Future<void> exerciseSystemTheme(
       final control = find.bySemanticsLabel('Change theme, current: $label');
       expect(control, findsOneWidget);
       final node = tester.getSemantics(control);
-      expect(node.hasFlag(SemanticsFlag.isButton), isTrue);
-      expect(node.hasFlag(SemanticsFlag.isFocusable), isTrue);
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.focus), isTrue);
       expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
       expect(tester.getSize(picker).height, greaterThanOrEqualTo(48.0));
     } finally {
