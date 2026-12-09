@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -184,6 +185,19 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     );
   }
 
+  void expectNoticePreferenceStatus(String status) {
+    final semantics = tester.ensureSemantics();
+    try {
+      final announcement = find.bySemanticsLabel(status);
+      expect(announcement, findsOneWidget);
+      final node = tester.getSemantics(announcement);
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    } finally {
+      semantics.dispose();
+    }
+  }
+
   void addEvent(String id, DeveloperActivityType type) {
     provider.activities = [...provider.activities, event(id, type)];
   }
@@ -202,6 +216,9 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     expect(baselineCalls, 1);
     await openSettings();
     expect(tester.widget<SwitchListTile>(settingsToggle).value, isFalse);
+    expectNoticePreferenceStatus(
+      'Achievement notices disabled on this device.',
+    );
     expect(
       find.text('GitHub alerts and push notifications aren’t available.'),
       findsOneWidget,
@@ -213,6 +230,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     );
     await prefs.reload();
     expect(prefs.getBool(AchievementNoticePreference.storageKey), isTrue);
+    expectNoticePreferenceStatus('Achievement notices enabled on this device.');
     expect(fetches(), baselineCalls);
     await tap(homeTab);
     expect(find.byType(ProgressPage), findsNothing);
@@ -325,6 +343,9 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     );
     await prefs.reload();
     expect(prefs.getBool(AchievementNoticePreference.storageKey), isFalse);
+    expectNoticePreferenceStatus(
+      'Achievement notices disabled on this device.',
+    );
     await tap(progressTab);
     addEvent('release', DeveloperActivityType.releasePublished);
     await refreshAndObserve('release_engineer');
