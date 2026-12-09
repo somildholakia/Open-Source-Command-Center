@@ -151,7 +151,11 @@ class _ProfileContributionSummaryCardState
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => _openHistory(session, source.account),
-                child: const Text('Open contribution history'),
+                child: Text(
+                  recorded > 0
+                      ? 'Open contribution history'
+                      : 'View calendar status',
+                ),
               ),
             ],
           ),
