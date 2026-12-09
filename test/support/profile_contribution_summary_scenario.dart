@@ -173,7 +173,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
         dailyCounts: fresh,
         fetchedAt: fetched,
       );
-    await tap(find.text('Retry'));
+    await tap(find.text('Retry calendar refresh'));
     await tap(find.byTooltip('Back'));
     await until(
       () => inCard('6 contributions').evaluate().isNotEmpty,
@@ -228,7 +228,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
         dailyCounts: const {},
         fetchedAt: fetched,
       );
-    await tap(find.text('Retry'));
+    await tap(find.text('Retry calendar refresh'));
     await tap(find.byTooltip('Back'));
     expect(inCard('Loaded contribution calendar'), findsOneWidget);
     expect(

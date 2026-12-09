@@ -943,7 +943,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
 
   await openTab('/contributions');
   await until(
-    () => visible('SAVED') && visible('Retry'),
+    () => visible('SAVED') && visible('Retry calendar refresh'),
     'saved calendar while offline',
   );
   expect(total(), '23');
@@ -1007,7 +1007,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   final requestsAfterRestore = github.fetchContributionsCalls;
   await openTab('/contributions');
   await until(
-    () => visible('SAVED') && visible('Retry'),
+    () => visible('SAVED') && visible('Retry calendar refresh'),
     'same snapshot after offline relaunch',
   );
   expect(
@@ -1136,7 +1136,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
 
   // Hold a retry at the transport boundary. The grid and its selected history
   // stay usable, but the old failure/no-longer-actionable button must not.
-  final retry = find.text('Retry');
+  final retry = find.text('Retry calendar refresh');
   final holdCalendarRetry = Completer<void>();
   addTearDown(() {
     if (!holdCalendarRetry.isCompleted) holdCalendarRetry.complete();
@@ -1161,7 +1161,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   );
   expect(find.textContaining('No network connection'), findsNothing);
   expect(retry, findsNothing);
-  expect(find.text('Refresh'), findsNothing);
+  expect(find.text('Refresh calendar'), findsNothing);
   expect(
     find.descendant(
       of: find.byType(ContributionsHeader),
@@ -1186,7 +1186,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   holdCalendarRetry.complete();
   await until(
     () =>
-        visible('Retry') &&
+        visible('Retry calendar refresh') &&
         !currentIntegration().isBusy &&
         github.fetchActivityCalls > activityRequests,
     'saved calendar after retry fails',
@@ -1564,7 +1564,7 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   expectReadableText(tester, calendarLimit);
   expect(mixedNetwork, findsNothing);
   expect(total(), '29');
-  expect(find.text('Retry'), findsOneWidget);
+  expect(find.text('Retry calendar refresh'), findsOneWidget);
   expect(requests(), beforeMixed);
   github
     ..failActivity = false
@@ -1855,8 +1855,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await openTab('/contributions');
   await revealControl(retryRemoval);
   expect(currentIntegration().isContributionSaved, isTrue);
-  expect(find.text('Retry'), findsNothing);
-  expect(find.text('Refresh'), findsNothing);
+  expect(find.text('Retry calendar refresh'), findsNothing);
+  expect(find.text('Refresh calendar'), findsNothing);
   expect(github.isConnectedCalls, checksBeforeNavigation);
   await openTab('/profile');
   await revealControl(retryRemoval);

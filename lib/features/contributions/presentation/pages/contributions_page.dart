@@ -254,8 +254,8 @@ class _ContributionsPageState extends State<ContributionsPage> {
         actionLabel: busy || expected == null
             ? null
             : failure == null
-            ? 'Refresh'
-            : 'Retry',
+            ? 'Refresh calendar'
+            : 'Retry calendar refresh',
         onAction: busy || expected == null
             ? null
             : () => _refreshCalendar(expected, state.contributions),
@@ -417,7 +417,7 @@ class _ContributionsPageState extends State<ContributionsPage> {
             icon: Icons.error_outline_rounded,
             message: failureMessage(failure),
             isError: true,
-            actionLabel: expected == null ? null : 'Retry',
+            actionLabel: expected == null ? null : 'Retry calendar refresh',
             onAction: expected == null
                 ? null
                 : () => _refreshCalendar(expected, null),

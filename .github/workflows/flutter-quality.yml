@@ -154,6 +154,7 @@ on:
       - improve/workload-coverage-page-status
       - fix/daily-counts-single-sheet
       - improve/daily-counts-filter-announcement
+      - improve/calendar-refresh-action-labels
   pull_request:
     branches:
       - main
@@ -312,6 +313,7 @@ on:
       - fix/workload-count-pagination-focus
       - improve/workload-coverage-page-status
       - fix/daily-counts-single-sheet
+      - improve/daily-counts-filter-announcement
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

@@ -337,7 +337,7 @@ void main() {
         find.text('No network connection. Check your internet and try again.'),
         findsOneWidget,
       );
-      expect(find.text('Retry'), findsOneWidget);
+      expect(find.text('Retry calendar refresh'), findsOneWidget);
     });
 
     testWidgets('renders scrollable body', (tester) async {
