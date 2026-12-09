@@ -85,6 +85,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
       find.descendant(of: card, matching: find.text(label));
   Finder nav(String route) => find.byKey(ValueKey('navigation-$route'));
   final action = inCard('Open contribution history');
+  final statusAction = inCard('View calendar status');
   final calendar = find.byType(ContributionsPage);
 
   Future<void> until(bool Function() condition, String label) async {
@@ -223,7 +224,8 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     expect(inCard('Saved contribution calendar'), findsNothing);
     // A completed request with no observations is separate from a missing
     // calendar and from an explicitly reported zero.
-    await tap(action);
+    expect(action, findsNothing);
+    await tap(statusAction);
     provider
       ..dataFailure = null
       ..contributions = ContributionSummary(
@@ -239,6 +241,8 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     );
     expect(inCard('0 contributions'), findsNothing);
     expect(inCard('1 reported day with zero contributions'), findsNothing);
+    expect(action, findsNothing);
+    expect(statusAction, findsOneWidget);
     expect(tester.takeException(), isNull);
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
