@@ -208,6 +208,27 @@ class _ProgressSyncNotice extends StatelessWidget {
   final IntelligenceState progress;
   final bool showInitialLoading;
 
+  void _retry(
+    BuildContext context,
+    ConnectedAccountActionScope? expectedScope,
+    ProviderFailure? expectedFailure,
+  ) {
+    if (!context.mounted || expectedScope == null || expectedFailure == null) {
+      return;
+    }
+    final integration = context.read<IntegrationBloc>();
+    final current = integration.state;
+    final intelligence = context.read<IntelligenceBloc>().state;
+    if (integration.connectedActionScope != expectedScope ||
+        current.isBusy ||
+        intelligence.busy ||
+        !identical(intelligence, progress) ||
+        (current.failure ?? intelligence.failure) != expectedFailure) {
+      return;
+    }
+    integration.add(const IntegrationDataRefreshRequested());
+  }
+
   @override
   Widget build(BuildContext context) {
     final source = context.select(
@@ -215,8 +236,7 @@ class _ProgressSyncNotice extends StatelessWidget {
         busy: integration.state.isBusy,
         saved: integration.state.isStale,
         failure: integration.state.failure,
-        canRefresh:
-            integration.state.isConnected && !integration.state.isDisconnecting,
+        scope: integration.connectedActionScope,
       ),
     );
     final busy = source.busy || progress.busy;
@@ -239,7 +259,7 @@ class _ProgressSyncNotice extends StatelessWidget {
         'Showing saved progress from your last available GitHub data.',
       _ => 'No XP-earning work appears in the available data yet.',
     };
-    final canRetry = !busy && failure != null && source.canRefresh;
+    final canRetry = !busy && failure != null && source.scope != null;
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       child: Semantics(
@@ -256,9 +276,7 @@ class _ProgressSyncNotice extends StatelessWidget {
           isError: !busy && failure != null,
           actionLabel: canRetry ? 'Retry' : null,
           onAction: canRetry
-              ? () => context.read<IntegrationBloc>().add(
-                  const IntegrationDataRefreshRequested(),
-                )
+              ? () => _retry(context, source.scope, failure)
               : null,
         ),
       ),
