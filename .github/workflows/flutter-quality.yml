@@ -162,6 +162,7 @@ on:
       - improve/progress-consistency-calendar-link
       - improve/weekly-consistency-daily-evidence
       - improve/weekly-quest-activity-drilldown
+      - improve/next-level-milestone-xp-meter
   pull_request:
     branches:
       - main
@@ -328,6 +329,7 @@ on:
       - improve/weekly-quest-evidence-announcements
       - improve/progress-consistency-calendar-link
       - improve/weekly-consistency-daily-evidence
+      - improve/weekly-quest-activity-drilldown
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
