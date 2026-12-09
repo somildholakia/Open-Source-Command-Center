@@ -75,6 +75,13 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
   final card = find.byKey(const ValueKey('progress-weekly-consistency'));
   Finder inCard(String label) =>
       find.descendant(of: card, matching: find.text(label));
+  Finder dayRow(int day) => find.byKey(
+    ValueKey(
+      'weekly-consistency-day-2026-03-${day.toString().padLeft(2, '0')}',
+    ),
+  );
+  Finder dayValue(int day, String value) =>
+      find.descendant(of: dayRow(day), matching: find.text(value));
   Finder nav(String route) => find.byKey(ValueKey('navigation-$route'));
   Future<void> waitFor(Finder target, String label) async {
     for (var i = 0; i < 60; i++) {
@@ -114,7 +121,26 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     expect(inCard('$start to $end'), findsOneWidget);
     final before = requests();
 
+    expect(dayRow(8), findsNothing);
     await tap(inCard('How this score works'));
+    expect(inCard('7 days in this window'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => switch (widget.key) {
+          ValueKey<String>(:final value) => value.startsWith(
+            'weekly-consistency-day-',
+          ),
+          _ => false,
+        },
+      ),
+      findsNWidgets(7),
+    );
+    expect(dayValue(8, '3 contributions'), findsOneWidget);
+    expect(dayValue(9, '0 contributions'), findsOneWidget);
+    expect(dayValue(11, 'Not reported'), findsOneWidget);
+    expect(dayValue(13, 'Not reported'), findsOneWidget);
+    expect(dayRow(7), findsNothing);
+    expect(dayRow(15), findsNothing);
     expect(
       inCard('One or more contributions makes a day active.'),
       findsOneWidget,
@@ -162,6 +188,9 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     expect(inCard('3 of 7 days active'), findsOneWidget);
     expect(inCard('Loaded contribution calendar'), findsOneWidget);
     expect(inCard('7 of 7 days reported'), findsOneWidget);
+    expect(dayValue(11, '0 contributions'), findsOneWidget);
+    expect(dayValue(13, '12 contributions'), findsOneWidget);
+    expect(dayRow(15), findsNothing);
     expect(incomplete, findsNothing);
     expect(requests(), [for (final count in before) count + 1]);
 
