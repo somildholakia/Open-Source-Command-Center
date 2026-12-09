@@ -101,16 +101,22 @@ class ProfileGithubSources extends StatelessWidget {
               ])
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: text.titleSmall),
-                      Text(
-                        status,
-                        key: ValueKey('github-source-$name'),
-                        style: text.bodySmall,
-                      ),
-                    ],
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    label: '$name: $status',
+                    excludeSemantics: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(name, style: text.titleSmall),
+                        Text(
+                          status,
+                          key: ValueKey('github-source-$name'),
+                          style: text.bodySmall,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               AppSpacing.vSpaceMd,

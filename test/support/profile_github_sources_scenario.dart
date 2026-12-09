@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -120,6 +121,19 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
     expect(status('Contribution calendar'), calendar);
   }
 
+  void expectAccessibleSource(String name, String state) {
+    final semantics = tester.ensureSemantics();
+    try {
+      final row = find.bySemanticsLabel('$name: $state');
+      expect(row, findsOneWidget);
+      final node = tester.getSemantics(row);
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    } finally {
+      semantics.dispose();
+    }
+  }
+
   Future<void> waitUntil(bool Function() condition, String stage) async {
     for (var i = 0; i < 60; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -184,6 +198,7 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Unavailable',
     );
+    expectAccessibleSource('Activity', 'Saved · No loaded events');
     expect(requests(), initial);
 
     // Keep the known snapshots visible while unknown endpoints are pending.
@@ -199,6 +214,7 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Checking…',
     );
+    expectAccessibleSource('Repositories', 'Checking…');
     finishRefresh.complete();
     provider.onFetch = null;
     await waitUntil(
@@ -212,6 +228,7 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Saved · No loaded events',
       'Loaded',
     );
+    expectAccessibleSource('Repositories', 'Loaded · No loaded repositories');
     await waitUntil(
       () =>
           tester.widget<Semantics>(streakStat).properties.label ==
