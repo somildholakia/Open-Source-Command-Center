@@ -214,7 +214,7 @@ def theme_button(label: str) -> tuple[int, int] | None:
     # button is to the right of the static Theme heading and value.
     if "Theme" not in labels or THEME_LABELS.intersection(labels) != {label}:
         return None
-    return control_point(xml, label, right_half=True)
+    return control_point(xml, f"Change theme, current: {label}", right_half=True)
 
 
 def theme_menu_shows(label: str) -> bool:

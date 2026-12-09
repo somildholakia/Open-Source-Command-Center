@@ -66,33 +66,43 @@ class _ThemeToggleState extends State<ThemeToggle> {
         ),
         PopupMenuButton<ThemeMode>(
           initialValue: mode,
+          tooltip: '',
           onSelected: _save,
           itemBuilder: (context) => [
             const PopupMenuItem(value: ThemeMode.dark, child: Text('Dark')),
             const PopupMenuItem(value: ThemeMode.light, child: Text('Light')),
             const PopupMenuItem(value: ThemeMode.system, child: Text('System')),
           ],
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest,
-              borderRadius: AppSpacing.borderRadiusSm,
-              border: Border.all(color: colorScheme.outline),
-            ),
-            child: Row(
-              children: [
-                Text(
-                  label,
-                  style: AppTypography.labelMedium.copyWith(
-                    color: colorScheme.onSurface,
-                  ),
+          child: Semantics(
+            button: true,
+            label: 'Change theme, current: $label',
+            child: ExcludeSemantics(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                alignment: Alignment.center,
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest,
+                  borderRadius: AppSpacing.borderRadiusSm,
+                  border: Border.all(color: colorScheme.outline),
                 ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 16,
-                  color: colorScheme.onSurfaceVariant,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTypography.labelMedium.copyWith(
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

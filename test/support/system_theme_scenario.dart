@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/core/theme/theme_preference.dart';
 import 'package:opensource_command_center/features/settings/presentation/pages/settings_page.dart';
@@ -32,6 +33,29 @@ Future<void> exerciseSystemTheme(
     await tester.pumpAndSettle();
   }
 
+  void expectPickerAccessibility() {
+    final mode = tester
+        .widget<PopupMenuButton<ThemeMode>>(picker)
+        .initialValue!;
+    final label = switch (mode) {
+      ThemeMode.dark => 'Dark',
+      ThemeMode.light => 'Light',
+      ThemeMode.system => 'System',
+    };
+    final semantics = tester.ensureSemantics();
+    try {
+      final control = find.bySemanticsLabel('Change theme, current: $label');
+      expect(control, findsOneWidget);
+      final node = tester.getSemantics(control);
+      expect(node.flagsCollection.isButton, isTrue);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.focus), isTrue);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      expect(tester.getSize(picker).height, greaterThanOrEqualTo(48.0));
+    } finally {
+      semantics.dispose();
+    }
+  }
+
   Future<void> startFromLogin() async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -42,6 +66,7 @@ Future<void> exerciseSystemTheme(
     await tapVisible(find.text('Settings'));
     expect(settingsPage, findsOneWidget);
     expect(picker, findsOneWidget);
+    expectPickerAccessibility();
   }
 
   Future<void> chooseTheme(ThemeMode mode, String label) async {
@@ -52,6 +77,7 @@ Future<void> exerciseSystemTheme(
       mode,
     );
     expect(ThemePreference.notifier.value, mode);
+    expectPickerAccessibility();
   }
 
   void expectAppearance(Brightness platform, Brightness app) {

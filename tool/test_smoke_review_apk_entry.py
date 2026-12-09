@@ -100,14 +100,14 @@ class ReviewEntryTest(unittest.TestCase):
 
     def test_open_popup_does_not_count_as_a_saved_preference(self):
         label = control("Theme", clickable="false")
-        with patch.object(entry, "ui_tree", return_value=tree(label, control("Light"))):
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("Light", clickable="false"), control("Change theme, current: Light"))):
             self.assertTrue(entry.theme_menu_shows("Light"))
             self.assertFalse(entry.theme_menu_shows("Dark"))
         with patch.object(entry, "ui_tree", return_value=tree(label, control("Light"), control("System"))):
             self.assertFalse(entry.theme_menu_shows("Light"))
-        with patch.object(entry, "ui_tree", return_value=tree(control("Light"))):
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("Light"))):
             self.assertFalse(entry.theme_menu_shows("Light"))
-        with patch.object(entry, "ui_tree", return_value=tree(label, control("System"))):
+        with patch.object(entry, "ui_tree", return_value=tree(label, control("System", clickable="false"), control("Change theme, current: System"))):
             self.assertTrue(entry.theme_menu_shows("System"))
         with patch.object(entry, "ui_tree", return_value=tree(label, control("System"), control("Light"))):
             self.assertFalse(entry.theme_menu_shows("System"))
