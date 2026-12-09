@@ -310,30 +310,49 @@ class _ProgressShareAction extends StatelessWidget {
   }
 
   Future<void> _copyCurrentSummary(BuildContext context) async {
-    if (!_canUseClipboard(context.read<AuthBloc>().state)) return;
-    final integration = context.read<IntegrationBloc>().state;
+    if (!context.mounted) return;
+    final user = context.read<AuthBloc>().state;
+    if (!_canUseClipboard(user)) return;
+    final bloc = context.read<IntegrationBloc>();
+    final scope = bloc.connectedActionScope;
+    final integration = bloc.state;
     final progress = context.read<IntelligenceBloc>().state;
     final account = _activeAccount(integration);
     if (account == null || progress.accountId != account || !progress.hasData) {
       return;
     }
 
-    await Clipboard.setData(
-      ClipboardData(
-        text: buildProgressShareText(
-          progress.intelligence,
-          refreshIncomplete:
-              integration.isStale ||
-              integration.isBusy ||
-              progress.isStale ||
-              progress.busy,
-          lastCompleteSync: progress.lastSyncedAt,
+    final text = buildProgressShareText(
+      progress.intelligence,
+      refreshIncomplete:
+          integration.isStale ||
+          integration.isBusy ||
+          progress.isStale ||
+          progress.busy,
+      lastCompleteSync: progress.lastSyncedAt,
+    );
+    var copied = false;
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      copied = true;
+    } on PlatformException {
+      // An unavailable clipboard can be retried without rebuilding Progress.
+    } on MissingPluginException {
+      // The platform may not provide a clipboard.
+    }
+    if (!context.mounted ||
+        context.read<AuthBloc>().state != user ||
+        bloc.connectedActionScope != scope) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          copied
+              ? 'Progress summary copied to clipboard.'
+              : 'Could not copy the progress summary. Try again.',
         ),
       ),
-    );
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Progress summary copied to clipboard.')),
     );
   }
 }

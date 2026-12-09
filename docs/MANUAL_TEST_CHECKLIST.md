@@ -813,6 +813,8 @@ account with repository metadata but no observed dates can still copy its
 available progress; the streak says it is unavailable and never invents
 zero. A previously observed streak remains numeric while its saved evidence
 is available. Copying does not contact GitHub.
+If the clipboard rejects a write, copy reports the failure without claiming
+success, and the same action can be retried without fetching or losing navigation.
 
 For loaded public issue and pull-request events, **Copy reference** in
 Activity details puts only the exact `owner/repo#number` on the local
