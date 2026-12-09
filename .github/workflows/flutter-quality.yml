@@ -164,6 +164,7 @@ on:
       - improve/weekly-quest-activity-drilldown
       - improve/next-level-milestone-xp-meter
       - fix/settings-single-reset-confirmation
+      - improve/settings-theme-control-accessibility
   pull_request:
     branches:
       - main
@@ -332,6 +333,7 @@ on:
       - improve/weekly-consistency-daily-evidence
       - improve/weekly-quest-activity-drilldown
       - improve/next-level-milestone-xp-meter
+      - fix/settings-single-reset-confirmation
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
