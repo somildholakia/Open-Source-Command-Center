@@ -269,8 +269,15 @@ class _ProgressSyncNotice extends StatelessWidget {
 /// Copy is local and uses the state at tap time, not the state that last
 /// enabled the toolbar. Share only if the displayed snapshot still belongs
 /// to the account whose connection is active.
-class _ProgressShareAction extends StatelessWidget {
+class _ProgressShareAction extends StatefulWidget {
   const _ProgressShareAction();
+
+  @override
+  State<_ProgressShareAction> createState() => _ProgressShareActionState();
+}
+
+class _ProgressShareActionState extends State<_ProgressShareAction> {
+  bool _copyInFlight = false;
 
   static String? _activeAccount(IntegrationState state) {
     if (!state.isConnected ||
@@ -310,7 +317,7 @@ class _ProgressShareAction extends StatelessWidget {
   }
 
   Future<void> _copyCurrentSummary(BuildContext context) async {
-    if (!context.mounted) return;
+    if (!context.mounted || _copyInFlight) return;
     final user = context.read<AuthBloc>().state;
     if (!_canUseClipboard(user)) return;
     final bloc = context.read<IntegrationBloc>();
@@ -332,6 +339,9 @@ class _ProgressShareAction extends StatelessWidget {
       lastCompleteSync: progress.lastSyncedAt,
     );
     var copied = false;
+    // Keep the toolbar control focused while one platform write is pending;
+    // repeated keyboard or touch activations cannot launch another write.
+    _copyInFlight = true;
     try {
       await Clipboard.setData(ClipboardData(text: text));
       copied = true;
@@ -339,6 +349,8 @@ class _ProgressShareAction extends StatelessWidget {
       // An unavailable clipboard can be retried without rebuilding Progress.
     } on MissingPluginException {
       // The platform may not provide a clipboard.
+    } finally {
+      _copyInFlight = false;
     }
     if (!context.mounted ||
         context.read<AuthBloc>().state != user ||

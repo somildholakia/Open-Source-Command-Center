@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -15,14 +17,18 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       String? clipboard;
       var failWrite = false;
+      var writeCount = 0;
+      final firstSuccess = Completer<void>();
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
+          writeCount++;
           if (failWrite) {
             failWrite = false;
             throw PlatformException(code: 'clipboard-unavailable');
           }
+          await firstSuccess.future;
           clipboard = (call.arguments as Map)['text'] as String;
         } else if (call.method == 'Clipboard.getData') {
           return clipboard == null ? null : {'text': clipboard};
@@ -35,6 +41,7 @@ void main() {
       await exerciseProgressShare(
         tester,
         rejectNextCopy: () => failWrite = true,
+        gatedCopy: (release: firstSuccess.complete, writes: () => writeCount),
       );
     },
   );
