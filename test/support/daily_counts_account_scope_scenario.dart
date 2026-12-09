@@ -117,6 +117,16 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await tap(reportedOnly);
   }
 
+  Future<void> expectLiveMode(String label) async {
+    final result = inSheet(find.text(label));
+    expect(result, findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(result));
+    await tester.pumpAndSettle();
+    final data = tester.getSemantics(result).getSemanticsData();
+    expect(data.label, label);
+    expect(data.flagsCollection.isLiveRegion, isTrue);
+  }
+
   Future<void> openSavedCounts({bool queueTwoOpens = false}) async {
     if (queueTwoOpens) {
       await Scrollable.ensureVisible(tester.element(open));
@@ -142,6 +152,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await exhibitCount(oldCount);
   }
 
+  final semantics = tester.ensureSemantics();
   try {
     await tester.pumpWidget(
       App(
@@ -168,11 +179,13 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await toggleReportedOnly();
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
     expect(savedCoverage, findsOneWidget);
+    await expectLiveMode('Showing 2 reported dates.');
     await exhibitCount(oldCount);
     await exhibitCount(observedZero);
     expect(missingCount, findsNothing);
     expect(requests(), before);
     await toggleReportedOnly();
+    await expectLiveMode('Showing all dates on this page.');
     await exhibitCount(missingCount);
     await toggleReportedOnly();
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);
@@ -278,6 +291,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(requests(), after);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }

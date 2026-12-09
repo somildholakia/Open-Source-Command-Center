@@ -750,6 +750,17 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
     final visibleDays = _reportedOnly ? reported : days;
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
+    final filterStatus = switch (visibleDays?.length) {
+      null => null,
+      0 =>
+        _reportedOnly
+            ? 'No reported dates in this page.'
+            : 'No calendar days are shown.',
+      final count when _reportedOnly =>
+        'Showing ${localizations.formatDecimal(count)} reported '
+            '${count == 1 ? 'date' : 'dates'}.',
+      _ => 'Showing all dates on this page.',
+    };
     final coverage = switch (eligibleCount) {
       null => null,
       0 => 'No eligible dates on this page.',
@@ -838,14 +849,11 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
                                 setState(() => _reportedOnly = value);
                               },
                             ),
-                            if (visibleDays.isEmpty)
+                            if (filterStatus != null)
                               Semantics(
+                                container: true,
                                 liveRegion: true,
-                                child: Text(
-                                  _reportedOnly
-                                      ? 'No reported dates in this page.'
-                                      : 'No calendar days are shown.',
-                                ),
+                                child: Text(filterStatus),
                               ),
                           ],
                         ),
