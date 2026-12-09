@@ -618,6 +618,13 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     TextButton,
     'Explore 30 loaded repositories',
   );
+  await revealOnHome(find.text('REPOSITORIES'));
+  final homeSavedRepositoryWarning = find.text(
+    'Repository refresh failed. Showing saved repositories.',
+  );
+  expect(currentIntegration().repositoryFailure, isNotNull);
+  expect(homeSavedRepositoryWarning, findsOneWidget);
+  expect(currentIntegration().isRepositorySaved, isTrue);
   await revealOnHome(explore);
   expect(
     find.descendant(
@@ -1319,6 +1326,8 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   // reached through the repository scope. Two taps before the first frame
   // must not multiply any provider request.
   await openTab('/');
+  await revealOnHome(find.text('REPOSITORIES'));
+  expect(homeSavedRepositoryWarning, findsNothing);
   await revealOnHome(shortcut);
   await tester.tap(shortcut);
   await until(

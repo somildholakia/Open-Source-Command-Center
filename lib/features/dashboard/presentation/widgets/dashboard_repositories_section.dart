@@ -33,7 +33,11 @@ class DashboardRepositoriesSection extends StatelessWidget {
               current.connection?.account?.providerId ||
           previous.isLoadingData != current.isLoadingData ||
           previous.isDisconnecting != current.isDisconnecting ||
-          previous.failure != current.failure,
+          previous.needsDisconnectRetry != current.needsDisconnectRetry ||
+          previous.failure != current.failure ||
+          previous.repositoryFailure != current.repositoryFailure ||
+          previous.isRepositorySaved != current.isRepositorySaved ||
+          previous.isBusy != current.isBusy,
       builder: (context, state) {
         // Nothing to show until a provider is connected.
         if (state.phase == IntegrationPhase.preview ||
@@ -77,6 +81,28 @@ class DashboardRepositoriesSection extends StatelessWidget {
                       ],
                     ),
                     AppSpacing.vSpaceSm,
+                    if (state.isConnected &&
+                        !state.isDisconnecting &&
+                        !state.needsDisconnectRetry &&
+                        !state.isBusy &&
+                        state.isRepositorySaved &&
+                        state.repositories.isNotEmpty &&
+                        state.repositoryFailure != null) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            'Repository refresh failed. Showing saved repositories.',
+                            style: AppTypography.bodySmall.copyWith(
+                              color: colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ),
+                      AppSpacing.vSpaceSm,
+                    ],
                   ],
                 ),
               ),
