@@ -182,6 +182,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(find.text('DAILY QUEST #1'), findsNothing);
+    expect(inCard('1 of 3 daily quests confirmed complete'), findsOneWidget);
     final before = requests();
     await tapVisible(inCard('Today’s quest details'));
     expect(inCard('Make 1 contribution today.'), findsOneWidget);
@@ -197,6 +198,8 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     await tester.pumpAndSettle();
     await awaitCard('Quest progress hasn’t loaded for today.');
     expect(inCard('More quests need activity data.'), findsNothing);
+    expect(inCard('1 of 3 daily quests confirmed complete'), findsNothing);
+    expect(inCard('0 of 3 daily quests confirmed complete'), findsNothing);
     expect(inCard('Make 1 contribution today.'), findsOneWidget);
     expect(requests(), before);
 
@@ -286,6 +289,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     await tester.pumpAndSettle();
     await awaitCard('All daily quests complete.');
     expect(inCard('Completed'), findsNWidgets(3));
+    expect(inCard('3 of 3 daily quests confirmed complete'), findsOneWidget);
     expect(requests(), [for (final count in before) count + 2]);
 
     await tester.tap(find.byKey(const ValueKey('navigation-/profile')));
@@ -297,6 +301,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     await awaitCard('Connect GitHub to track today’s quests.');
     expect(inCard('Today’s quest details'), findsNothing);
     expect(inCard('All daily quests complete.'), findsNothing);
+    expect(inCard('3 of 3 daily quests confirmed complete'), findsNothing);
     expect(provider.disconnectCalls, 1);
     expect(requests(), [for (final count in before) count + 2]);
     expect(tester.takeException(), isNull, reason: 'Home and Profile reflow');

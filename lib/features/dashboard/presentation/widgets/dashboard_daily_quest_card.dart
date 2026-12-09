@@ -96,9 +96,11 @@ class DashboardDailyQuestCard extends StatelessWidget {
     final next = quests
         .where((item) => item.evidence != null && !item.quest.isCompleted)
         .firstOrNull;
-    final complete =
-        quests.isNotEmpty && quests.every((item) => item.quest.isCompleted);
-    final someDone = quests.any((item) => item.quest.isCompleted);
+    final completedCount = quests
+        .where((item) => item.quest.isCompleted)
+        .length;
+    final complete = quests.isNotEmpty && completedCount == quests.length;
+    final someDone = completedCount > 0;
     final knownEvidence = quests.where((item) => item.evidence != null);
     final firstEvidence = knownEvidence.firstOrNull?.evidence;
     final evidence =
@@ -153,6 +155,13 @@ class DashboardDailyQuestCard extends StatelessWidget {
           if (evidence != null) ...[
             AppSpacing.vSpaceXs,
             Text(evidence.label, style: theme.textTheme.bodySmall),
+          ],
+          if (knownEvidence.isNotEmpty) ...[
+            AppSpacing.vSpaceXs,
+            Text(
+              '$completedCount of ${quests.length} daily quests confirmed complete',
+              style: theme.textTheme.bodySmall,
+            ),
           ],
           if (quests.isNotEmpty) ...[
             AppSpacing.vSpaceXs,
