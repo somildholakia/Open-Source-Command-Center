@@ -813,6 +813,10 @@ account with repository metadata but no observed dates can still copy its
 available progress; the streak says it is unavailable and never invents
 zero. A previously observed streak remains numeric while its saved evidence
 is available. Copying does not contact GitHub.
+In **Weekly quest evidence**, verify a refresh announces calendar coverage
+and public activity as separate updates. An unavailable feed, a loaded empty
+feed, and a feed with dated events should be distinguishable without moving focus.
+
 Progress retry should act only on the currently displayed failed refresh.
 A queued retry after successful refresh or while credential removal awaits
 retry must not fetch another provider snapshot.
