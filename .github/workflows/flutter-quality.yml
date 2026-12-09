@@ -168,6 +168,7 @@ on:
       - improve/achievement-notice-feedback
       - improve/home-daily-quest-completion-count
       - improve/home-stale-calendar-context
+      - improve/home-activity-sample-coverage
   pull_request:
     branches:
       - main
@@ -340,6 +341,7 @@ on:
       - improve/settings-theme-control-accessibility
       - improve/achievement-notice-feedback
       - improve/home-daily-quest-completion-count
+      - improve/home-stale-calendar-context
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

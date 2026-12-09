@@ -577,6 +577,14 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     findsOneWidget,
   );
   expect(withinHomeActivity(find.text('Synced activity')), findsNothing);
+  expect(
+    withinHomeActivity(find.text('Counts use 4 loaded public events.')),
+    findsOneWidget,
+  );
+  expect(
+    withinHomeActivity(find.text('Showing 3 of 4 loaded public events.')),
+    findsOneWidget,
+  );
   List<int> homeActivityRequests() => [
     github.fetchActivityCalls,
     github.fetchProfileCalls,
