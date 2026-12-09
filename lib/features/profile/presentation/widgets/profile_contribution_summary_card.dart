@@ -90,6 +90,8 @@ class _ProfileContributionSummaryCardState
     final date = MaterialLocalizations.of(context).formatCompactDate;
     final recorded = known?.dailyCounts.length ?? 0;
     final active = known?.dailyCounts.values.where((count) => count > 0).length;
+    final observedZeroes =
+        known?.dailyCounts.values.where((count) => count == 0).length ?? 0;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -132,6 +134,13 @@ class _ProfileContributionSummaryCardState
                       Text(_withCount(recorded, 'reported calendar day')),
                     ],
                   ),
+                if (observedZeroes > 0) ...[
+                  AppSpacing.vSpaceXs,
+                  Text(
+                    "${_withCount(observedZeroes, 'reported day')} with zero contributions",
+                    style: text.bodySmall,
+                  ),
+                ],
               ] else
                 Text(
                   source.waiting
