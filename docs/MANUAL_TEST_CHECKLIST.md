@@ -823,6 +823,9 @@ snapshot date or days outside the window must not appear.
 In **Weekly quest evidence**, verify a refresh announces calendar coverage
 and public activity as separate updates. An unavailable feed, a loaded empty
 feed, and a feed with dated events should be distinguishable without moving focus.
+**View loaded public activity** appears when a feed exists, including a known
+empty one. It opens the account-wide loaded feed without fetching or changing
+search preferences. One Back returns to the expanded evidence.
 
 Progress retry should act only on the currently displayed failed refresh.
 A queued retry after successful refresh or while credential removal awaits
