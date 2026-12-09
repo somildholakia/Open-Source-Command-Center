@@ -33,7 +33,11 @@ class DashboardRepositoriesSection extends StatelessWidget {
               current.connection?.account?.providerId ||
           previous.isLoadingData != current.isLoadingData ||
           previous.isDisconnecting != current.isDisconnecting ||
-          previous.failure != current.failure,
+          previous.needsDisconnectRetry != current.needsDisconnectRetry ||
+          previous.failure != current.failure ||
+          previous.repositoryFailure != current.repositoryFailure ||
+          previous.isRepositorySaved != current.isRepositorySaved ||
+          previous.isBusy != current.isBusy,
       builder: (context, state) {
         // Nothing to show until a provider is connected.
         if (state.phase == IntegrationPhase.preview ||
@@ -43,6 +47,22 @@ class DashboardRepositoriesSection extends StatelessWidget {
             state.phase == IntegrationPhase.expired) {
           return const SliverToBoxAdapter();
         }
+
+        final showingSavedAfterFailure =
+            state.isConnected &&
+            !state.isDisconnecting &&
+            !state.needsDisconnectRetry &&
+            !state.isBusy &&
+            state.isRepositorySaved &&
+            state.repositories.isNotEmpty &&
+            state.repositoryFailure != null;
+        final caption = Text(
+          showingSavedAfterFailure ? 'SAVED' : jobLabel(state),
+          style: AppTypography.captionSmall.copyWith(
+            color: colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        );
 
         // Self-spacing: the section disappears entirely while disconnected,
         // so the dashboard must not leave a doubled gap behind it.
@@ -67,13 +87,13 @@ class DashboardRepositoriesSection extends StatelessWidget {
                           ),
                         ),
                         AppSpacing.hSpaceXs,
-                        Text(
-                          jobLabel(state),
-                          style: AppTypography.captionSmall.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        if (showingSavedAfterFailure)
+                          Tooltip(
+                            message: 'Repository refresh failed. Showing saved repositories.',
+                            child: caption,
+                          )
+                        else
+                          caption,
                       ],
                     ),
                     AppSpacing.vSpaceSm,
