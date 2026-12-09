@@ -128,6 +128,10 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await awaitText('No contribution calendar count for today.');
     expect(inToday('0 contributions reported today'), findsNothing);
     expect(inToday('99 contributions reported today'), findsNothing);
+    final oldCalendarNote = inToday(
+      'The calendar was last checked before today. Refresh for today’s count.',
+    );
+    expect(oldCalendarNote, findsOneWidget);
     expect(inToday('0 loaded public events dated today'), findsOneWidget);
     expect(requests(), beforeResume);
 
@@ -146,6 +150,7 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await tester.tap(refresh);
     await awaitText('3 contributions reported today');
     expect(inToday('Loaded contribution calendar'), findsOneWidget);
+    expect(oldCalendarNote, findsNothing);
     expect(inToday('1 loaded public event dated today'), findsOneWidget);
     expect(inToday('Loaded public activity'), findsOneWidget);
     expect(inToday('4 contributions reported today'), findsNothing);
@@ -168,6 +173,7 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await tester.tap(refresh);
     await awaitText('No contribution calendar count for today.');
     expect(inToday('77 contributions reported today'), findsNothing);
+    expect(oldCalendarNote, findsNothing);
     expect(requests(), [for (final count in beforeResume) count + 2]);
 
     provider.contributions = ContributionSummary(
@@ -180,6 +186,7 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(inToday('55 contributions reported today'), findsNothing);
+    expect(oldCalendarNote, findsNothing);
     expect(requests(), [for (final count in beforeResume) count + 3]);
 
     await tester.tap(find.byKey(const ValueKey('navigation-/profile')));
