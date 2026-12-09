@@ -69,7 +69,11 @@ class _ProfileRepositoriesCardState extends State<ProfileRepositoriesCard> {
                 ),
               ),
               AppSpacing.vSpaceXs,
-              Text(source.caption),
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(source.caption),
+              ),
               AppSpacing.vSpaceSm,
               TextButton.icon(
                 onPressed: () => _open(scope),
