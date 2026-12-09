@@ -133,6 +133,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     expect(inCard('0 contributions'), findsOneWidget);
     expect(inCard('0 active days'), findsOneWidget);
     expect(inCard('1 reported calendar day'), findsOneWidget);
+    expect(inCard('1 reported day with zero contributions'), findsOneWidget);
     expect(
       inCard('No observations in the available calendar range.'),
       findsNothing,
@@ -218,6 +219,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
     expect(connection.load()?.account?.username, 'fixture-profile-next');
     expect(inCard('6 contributions'), findsNothing);
     expect(inCard('0 contributions'), findsNothing);
+    expect(inCard('1 reported day with zero contributions'), findsNothing);
     expect(inCard('Saved contribution calendar'), findsNothing);
     // A completed request with no observations is separate from a missing
     // calendar and from an explicitly reported zero.
@@ -236,6 +238,7 @@ Future<void> exerciseProfileContributionSummary(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(inCard('0 contributions'), findsNothing);
+    expect(inCard('1 reported day with zero contributions'), findsNothing);
     expect(tester.takeException(), isNull);
   } finally {
     await tester.pumpWidget(const SizedBox.shrink());
