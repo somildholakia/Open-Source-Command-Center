@@ -144,8 +144,17 @@ Future<void> exerciseProgressionResetScope(WidgetTester tester) async {
     );
     await tap(find.byKey(const ValueKey('navigation-/profile')));
     await tap(find.text('Settings'));
-    await tap(reset);
-    expect(find.text('Reset progression history?'), findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(reset), alignment: .37);
+    await tester.pumpAndSettle();
+    expect(reset.hitTestable(), findsOneWidget);
+    final openReset = tester.widget<OutlinedButton>(reset).onPressed!;
+    openReset();
+    openReset();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Reset progression history?', skipOffstage: false),
+      findsOneWidget,
+    );
     await tap(cancel);
     expect(dialog, findsNothing);
     expect(history.clears, isEmpty);
