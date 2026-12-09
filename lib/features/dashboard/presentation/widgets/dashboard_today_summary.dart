@@ -56,6 +56,10 @@ class DashboardTodaySummary extends StatelessWidget {
             fetchedAt != null &&
             !fetchedAt.isAfter(now) &&
             contributionDateKey(fetchedAt) == key;
+        final checkedBeforeToday =
+            fetchedAt != null &&
+            fetchedAt.isBefore(now) &&
+            contributionDateKey(fetchedAt) != key;
         final observed = currentSnapshot ? calendar?.dailyCounts[key] : null;
         final calendarCount = observed != null && observed >= 0
             ? observed
@@ -106,6 +110,9 @@ class DashboardTodaySummary extends StatelessWidget {
                           1 => '1 contribution reported today',
                           final count => '$count contributions reported today',
                         },
+                        note: checkedBeforeToday
+                            ? 'The calendar was last checked before today. Refresh for today’s count.'
+                            : null,
                       ),
                       _TodayFact(
                         label: source.savedEvents
