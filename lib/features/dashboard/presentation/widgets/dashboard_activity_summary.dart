@@ -83,6 +83,11 @@ class DashboardActivitySummary extends StatelessWidget {
         final recent = state.hasActivitySnapshot
             ? state.activities.take(5).toList(growable: false)
             : const <DeveloperActivity>[];
+        final preview = recent.take(3).toList(growable: false);
+        final loadedEvents = state.activities.length;
+        final metricCoverage = recent.length == loadedEvents
+            ? 'Counts use ${recent.length} loaded public ${recent.length == 1 ? 'event' : 'events'}.'
+            : 'Counts use ${recent.length} of $loadedEvents loaded public events.';
         final pullRequests = recent
             .where(
               (event) =>
@@ -182,6 +187,13 @@ class DashboardActivitySummary extends StatelessWidget {
                   ),
                 )
               else if (recent.isNotEmpty) ...[
+                Text(
+                  metricCoverage,
+                  style: AppTypography.bodySmall.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                AppSpacing.vSpaceXs,
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
@@ -218,7 +230,16 @@ class DashboardActivitySummary extends StatelessWidget {
                       ),
                     ),
                     AppSpacing.vSpaceXs,
-                    for (final event in recent.take(3))
+                    if (preview.length < loadedEvents) ...[
+                      Text(
+                        'Showing ${preview.length} of $loadedEvents loaded public events.',
+                        style: AppTypography.bodySmall.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      AppSpacing.vSpaceXs,
+                    ],
+                    for (final event in preview)
                       _RecentActivityRow(event: event),
                   ],
                 ),
