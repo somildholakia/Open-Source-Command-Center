@@ -151,6 +151,7 @@ on:
       - improve/activity-copy-pending-status
       - fix/home-repository-explorer-toggle-focus
       - fix/workload-count-pagination-focus
+      - improve/workload-coverage-page-status
   pull_request:
     branches:
       - main
@@ -306,6 +307,7 @@ on:
       - fix/activity-reset-search-focus
       - improve/activity-copy-pending-status
       - fix/home-repository-explorer-toggle-focus
+      - fix/workload-count-pagination-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

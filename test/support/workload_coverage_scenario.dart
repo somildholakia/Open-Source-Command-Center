@@ -190,6 +190,17 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     );
   }
 
+  final semantics = tester.ensureSemantics();
+
+  Future<void> expectLiveCoverage(String label) async {
+    final message = inCoverage(label);
+    expect(message, findsOneWidget);
+    await reveal(message);
+    final data = tester.getSemantics(message).getSemanticsData();
+    expect(data.label, label);
+    expect(data.flagsCollection.isLiveRegion, isTrue);
+  }
+
   try {
     await tester.pumpWidget(
       App(authService: _CoverageAuth(), developerProvider: provider),
@@ -237,6 +248,9 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     expect(inCoverage('fixture-counts/missing-negative'), findsOneWidget);
     expect(inCoverage('fixture-counts/unknown-6'), findsNothing);
     expect(inCoverage('Not reported'), findsNWidgets(5));
+    await expectLiveCoverage(
+      'Showing 5 of 7 loaded repositories in this group.',
+    );
     expect(inCoverage('0 open'), findsNothing);
     final showMore = inCoverage('Show more count rows');
     await reveal(showMore);
@@ -255,6 +269,9 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     expect(firstNewAction.hitTestable(), findsOneWidget);
     expect(inCoverage('fixture-counts/unknown-6'), findsOneWidget);
     expect(inCoverage('Not reported'), findsNWidgets(7));
+    await expectLiveCoverage(
+      'Showing 7 of 7 loaded repositories in this group.',
+    );
     await review('unknown-6', 'Saved unreported-count navigation fix');
     expect(
       tester.widget<ChoiceChip>(chip('Count unavailable (7)')).selected,
@@ -278,7 +295,7 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
       inCard('2 of 2 loaded repositories reported counts.'),
       findsOneWidget,
     );
-    expect(inCoverage('No loaded repositories in this group.'), findsOneWidget);
+    await expectLiveCoverage('No loaded repositories in this group.');
     expect(inCoverage('fixture-counts/missing-negative'), findsNothing);
     await tap(inCoverage('Reported open (1)'));
     expect(inCoverage('fixture-counts/unknown-6'), findsOneWidget);
@@ -316,6 +333,7 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     expect(requests(), [for (final count in before) count + 1]);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     if (!remove.isCompleted) remove.complete();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
