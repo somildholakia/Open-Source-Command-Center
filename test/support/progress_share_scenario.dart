@@ -49,6 +49,7 @@ class _ProgressAuth extends AuthService {
 Future<void> exerciseProgressShare(
   WidgetTester tester, {
   VoidCallback? rejectNextCopy,
+  ({VoidCallback release, int Function() writes})? gatedCopy,
 }) async {
   final prefs = await SharedPreferences.getInstance();
   // Cross a local Sunday/Monday boundary without touching the device clock.
@@ -168,7 +169,25 @@ Future<void> exerciseProgressShare(
       expect(tester.widget<IconButton>(copy).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     }
+    if (gatedCopy != null) {
+      try {
+        await tester.ensureVisible(copy);
+        final press = tester.widget<IconButton>(copy).onPressed!;
+        final before = gatedCopy.writes();
+        press();
+        press();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(gatedCopy.writes(), before + 1);
+      } finally {
+        gatedCopy.release();
+      }
+      await tester.pumpAndSettle();
+    }
+    final writesBeforeNextCopy = gatedCopy?.writes();
     final saved = await copyWithCount(4);
+    if (writesBeforeNextCopy != null) {
+      expect(gatedCopy!.writes(), writesBeforeNextCopy + 1);
+    }
     expect(saved, contains('Current streak: 1 day'));
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
 

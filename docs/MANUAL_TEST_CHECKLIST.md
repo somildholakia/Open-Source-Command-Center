@@ -815,6 +815,8 @@ zero. A previously observed streak remains numeric while its saved evidence
 is available. Copying does not contact GitHub.
 If the clipboard rejects a write, copy reports the failure without claiming
 success, and the same action can be retried without fetching or losing navigation.
+Rapid repeated activation while a write is pending should make only one
+clipboard request; a later deliberate copy should still work.
 
 For loaded public issue and pull-request events, **Copy reference** in
 Activity details puts only the exact `owner/repo#number` on the local

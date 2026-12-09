@@ -156,6 +156,7 @@ on:
       - improve/daily-counts-filter-announcement
       - improve/calendar-refresh-action-labels
       - fix/progress-clipboard-recovery
+      - fix/progress-single-clipboard-write
   pull_request:
     branches:
       - main
@@ -316,6 +317,7 @@ on:
       - fix/daily-counts-single-sheet
       - improve/daily-counts-filter-announcement
       - improve/calendar-refresh-action-labels
+      - fix/progress-clipboard-recovery
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
