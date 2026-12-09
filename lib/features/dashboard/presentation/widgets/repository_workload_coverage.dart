@@ -91,6 +91,7 @@ class _RepositoryWorkloadCoverageState
     final selected =
         _chosen ?? groups.keys.firstWhere((group) => groups[group]!.isNotEmpty);
     final rows = groups[selected]!;
+    final shown = rows.take(_limit).toList(growable: false);
     final format = MaterialLocalizations.of(context).formatDecimal;
     return ExpansionTile(
       title: const Text('View count coverage'),
@@ -134,10 +135,20 @@ class _RepositoryWorkloadCoverageState
           ],
         ),
         AppSpacing.vSpaceXs,
-        if (rows.isEmpty)
-          const Text('No loaded repositories in this group.')
-        else ...[
-          for (final repo in rows.take(_limit))
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(
+            rows.isEmpty
+                ? 'No loaded repositories in this group.'
+                : 'Showing ${format(shown.length)} of ${format(rows.length)} '
+                      'loaded ${rows.length == 1 ? 'repository' : 'repositories'} '
+                      'in this group.',
+          ),
+        ),
+        if (rows.isNotEmpty) ...[
+          AppSpacing.vSpaceXs,
+          for (final repo in shown)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: Column(
