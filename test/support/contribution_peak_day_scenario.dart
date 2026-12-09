@@ -168,7 +168,7 @@ Future<void> exerciseContributionPeakDay(WidgetTester tester) async {
         fetchedAt: fetched,
         dailyCounts: const {'2026-02-15': 8, '2026-03-18': 0},
       );
-    await tap(find.text('Retry'));
+    await tap(find.text('Retry calendar refresh'));
     await until(
       () => inCard('Based on loaded calendar').evaluate().isNotEmpty,
       'loaded calendar with a known zero in this week',

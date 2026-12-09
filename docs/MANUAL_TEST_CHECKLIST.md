@@ -602,6 +602,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   and coverage distinguishes known zero from missing. **Show peak in
   heatmap** jumps to the right week and highlights the exact cell with a
   distinct border and accessible label, with no new provider request.
+- [ ] On a saved Contributions calendar, **Refresh calendar** checks GitHub;
+  after a failure, **Retry calendar refresh** identifies the action without
+  relying on surrounding text. The retry status is announced separately.
 - [ ] Toggle **Reported dates only** in **View daily counts**. The sheet
   announces the number of reported dates shown (or that none were reported)
   and announces when all dates are shown. The original page coverage is unchanged.

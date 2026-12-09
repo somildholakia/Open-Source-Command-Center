@@ -97,6 +97,16 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     await tester.pumpAndSettle();
   }
 
+  final semantics = tester.ensureSemantics();
+  Future<void> expectLiveStatus(String label) async {
+    final status = find.text(label);
+    await tester.ensureVisible(status);
+    await tester.pump(const Duration(milliseconds: 300));
+    final node = tester.getSemantics(status).getSemanticsData();
+    expect(node.label, label);
+    expect(node.flagsCollection.isLiveRegion, isTrue);
+  }
+
   try {
     await tester.pumpWidget(
       App(
@@ -112,6 +122,18 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     if (!tester.widget<ChoiceChip>(annual).selected) await tap(annual);
     final partial = inCard('13 of 14 complete calendar days are recorded.');
     await awaitVisible(partial, 'the saved calendar coverage');
+    await expectLiveStatus(
+      'GitHub rate limit reached. Try again in a little while. '
+      'Showing saved data where available.',
+    );
+    final retryLabel = find.text('Retry calendar refresh');
+    expect(retryLabel, findsOneWidget);
+    await tester.ensureVisible(retryLabel);
+    await tester.pumpAndSettle();
+    final retryData = tester.getSemantics(retryLabel).getSemanticsData();
+    expect(retryData.label, 'Retry calendar refresh');
+    expect(retryData.flagsCollection.isLiveRegion, isFalse);
+
     expect(inCard('Saved contribution calendar'), findsOneWidget);
     expect(inCard('6 of 7 days recorded'), findsOneWidget);
     expect(inCard('7 of 7 days recorded'), findsOneWidget);
@@ -159,7 +181,7 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
         dailyCounts: {...counts, '2026-03-03': 2},
       )
       ..onFetch = () => refreshGate.future;
-    final retry = find.widgetWithText(TextButton, 'Retry');
+    final retry = find.widgetWithText(TextButton, 'Retry calendar refresh');
     final staleRetry = tester.widget<TextButton>(retry).onPressed!;
     await tester.ensureVisible(retry);
     await tester.pumpAndSettle();
@@ -173,6 +195,9 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     expect(partial, findsOneWidget);
     expect(inDay(7, '0 contributions'), findsOneWidget);
     expect(retry, findsNothing);
+    await expectLiveStatus(
+      'Checking GitHub for updates. Showing saved calendar.',
+    );
     provider.onFetch = null;
     refreshGate.complete();
     await awaitVisible(
@@ -212,6 +237,7 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
       reason: '320/800dp Contributions and Profile reflow',
     );
   } finally {
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }

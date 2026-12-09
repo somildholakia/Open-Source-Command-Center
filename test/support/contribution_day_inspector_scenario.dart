@@ -343,7 +343,7 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
         fetchedAt: fetched,
         dailyCounts: const {'2026-03-17': 3, '2026-03-18': 2},
       );
-    await tap(find.text('Retry'));
+    await tap(find.text('Retry calendar refresh'));
     await waitUntil(
       () => !integration.state.isBusy && !integration.state.isContributionSaved,
       'same-account refresh',
