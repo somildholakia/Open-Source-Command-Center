@@ -619,11 +619,18 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
     'Explore 30 loaded repositories',
   );
   await revealOnHome(find.text('REPOSITORIES'));
-  final homeSavedRepositoryWarning = find.text(
+  final homeSavedRepositoryWarning = find.byTooltip(
     'Repository refresh failed. Showing saved repositories.',
   );
   expect(currentIntegration().repositoryFailure, isNotNull);
   expect(homeSavedRepositoryWarning, findsOneWidget);
+  expect(
+    find.descendant(
+      of: homeSavedRepositoryWarning,
+      matching: find.text('SAVED'),
+    ),
+    findsOneWidget,
+  );
   expect(currentIntegration().isRepositorySaved, isTrue);
   await revealOnHome(explore);
   expect(

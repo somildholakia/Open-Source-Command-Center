@@ -48,6 +48,22 @@ class DashboardRepositoriesSection extends StatelessWidget {
           return const SliverToBoxAdapter();
         }
 
+        final showingSavedAfterFailure =
+            state.isConnected &&
+            !state.isDisconnecting &&
+            !state.needsDisconnectRetry &&
+            !state.isBusy &&
+            state.isRepositorySaved &&
+            state.repositories.isNotEmpty &&
+            state.repositoryFailure != null;
+        final caption = Text(
+          showingSavedAfterFailure ? 'SAVED' : jobLabel(state),
+          style: AppTypography.captionSmall.copyWith(
+            color: colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        );
+
         // Self-spacing: the section disappears entirely while disconnected,
         // so the dashboard must not leave a doubled gap behind it.
         return SliverPadding(
@@ -71,38 +87,16 @@ class DashboardRepositoriesSection extends StatelessWidget {
                           ),
                         ),
                         AppSpacing.hSpaceXs,
-                        Text(
-                          jobLabel(state),
-                          style: AppTypography.captionSmall.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        if (showingSavedAfterFailure)
+                          Tooltip(
+                            message: 'Repository refresh failed. Showing saved repositories.',
+                            child: caption,
+                          )
+                        else
+                          caption,
                       ],
                     ),
                     AppSpacing.vSpaceSm,
-                    if (state.isConnected &&
-                        !state.isDisconnecting &&
-                        !state.needsDisconnectRetry &&
-                        !state.isBusy &&
-                        state.isRepositorySaved &&
-                        state.repositories.isNotEmpty &&
-                        state.repositoryFailure != null) ...[
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Semantics(
-                          container: true,
-                          liveRegion: true,
-                          child: Text(
-                            'Repository refresh failed. Showing saved repositories.',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ),
-                      AppSpacing.vSpaceSm,
-                    ],
                   ],
                 ),
               ),
