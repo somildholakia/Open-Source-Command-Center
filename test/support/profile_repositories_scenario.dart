@@ -155,6 +155,16 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     TextButton,
     'View repository status',
   );
+  void expectProfileRepositoryStatus(String caption) {
+    final captionFinder = find.descendant(
+      of: find.byKey(const ValueKey('profile-repositories')),
+      matching: find.text(caption),
+    );
+    final data = tester.getSemantics(captionFinder).getSemanticsData();
+    expect(data.flagsCollection.isLiveRegion, isTrue);
+    expect(data.label, caption);
+  }
+
   Finder explorerText(String text) =>
       find.descendant(of: route, matching: find.text(text));
   Finder githubAction(String label) => find.descendant(
@@ -216,6 +226,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     await tap(profileTab);
     expect(find.text('2 saved repositories'), findsOneWidget);
+    expectProfileRepositoryStatus('2 saved repositories');
     expect(repositoryStatus, findsNothing);
     final initial = requests();
     await tap(browse);
@@ -620,6 +631,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
           integration.state.repositories.isEmpty,
       'explicitly loaded empty repository page',
     );
+    expectProfileRepositoryStatus('No repositories in the loaded page');
     expect(browse, findsNothing);
     await tap(repositoryStatus);
     expect(explorerText('No repositories in the loaded page'), findsOneWidget);
@@ -655,6 +667,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
           !integration.state.isBusy,
       'replacement account without any repository snapshot',
     );
+    expectProfileRepositoryStatus('Repository list unavailable');
     final replaced = requests();
     expect(browse, findsNothing);
     await tap(repositoryStatus);
