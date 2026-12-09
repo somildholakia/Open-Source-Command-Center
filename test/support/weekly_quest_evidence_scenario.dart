@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/progress_quest_card.dart';
@@ -14,6 +15,7 @@ import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'activity_feed_test_helpers.dart';
 import 'fake_developer_provider.dart';
 
 class _QuestEvidenceAuth extends AuthService {
@@ -108,6 +110,10 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     ExpansionTile,
     'Weekly quest evidence',
   );
+  final openFeed = find.widgetWithText(
+    TextButton,
+    'View loaded public activity',
+  );
   final week = find.textContaining('Local week:');
   const coverage =
       ' calendar days reported. Missing dates are not zero contributions.';
@@ -190,6 +196,7 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       detail: '2 of 3 calendar days reported.',
     );
     await expectEvidenceAnnouncement('Public activity unavailable');
+    expect(openFeed, findsNothing);
     await visible(quest('Week Contributions', '0 / 5'));
     await visible(quest('Week Pull Requests', 'No dated activity to count'));
     expect(quest('Week Pull Requests', '0 / 2'), findsNothing);
@@ -218,6 +225,7 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       'Loaded contribution calendar',
       detail: '0 of 3 calendar days reported.',
     );
+    expect(openFeed, findsOneWidget);
     await visible(quest('Week Pull Requests', '0 / 2'));
     await visible(quest('Week Contributions', '0 / 5'));
     expect(requests(), [for (final count in initial) count + 1]);
@@ -225,6 +233,7 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     provider.activities = [
       sampleActivity(
         id: 'weekly-evidence-pr',
+        title: 'Weekly fixture public review',
         type: DeveloperActivityType.pullRequestOpened,
         timestamp: DateTime(2026, 7, 7, 14),
       ),
@@ -248,6 +257,24 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     await visible(quest('Weekly Consistency', '1 / 3'));
     await visible(quest('Week Pull Requests', '1 / 2'));
     expect(requests(), [for (final count in initial) count + 2]);
+    await visible(openFeed);
+    expect(tester.getSize(openFeed).height, greaterThanOrEqualTo(48));
+    final openSavedFeed = tester.widget<TextButton>(openFeed).onPressed!;
+    final beforeDrillDown = requests();
+    openSavedFeed();
+    openSavedFeed();
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityPage), findsOneWidget);
+    await revealActivityText(tester, 'Weekly fixture public review');
+    expect(find.text('Weekly fixture public review'), findsOneWidget);
+    expect(requests(), beforeDrillDown);
+    await tap(find.byTooltip('Back'));
+    expect(find.byType(ActivityPage), findsNothing);
+    await expectEvidenceAnnouncement(
+      'Loaded public activity',
+      detail: 'Dated events in this week’s loaded feed: 2.',
+    );
+    expect(requests(), beforeDrillDown);
 
     provider.contributions = ContributionSummary(
       dailyCounts: const {'2026-07-05': 4},
@@ -273,6 +300,9 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     );
     await tap(progressTab);
     expect(disclosure, findsNothing);
+    openSavedFeed();
+    await tester.pumpAndSettle();
+    expect(find.byType(ActivityPage), findsNothing);
     expect(quest('Bug Sweeper', 'COMPLETED'), findsNothing);
     expect(requests(), [for (final count in initial) count + 3]);
     expect(provider.disconnectCalls, 1);

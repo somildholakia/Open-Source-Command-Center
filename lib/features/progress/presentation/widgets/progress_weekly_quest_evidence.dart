@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../domain/domain.dart';
 import '../../../auth/presentation/bloc/auth.dart';
@@ -10,7 +12,7 @@ import 'progress_quest_card.dart';
 
 /// Renders the app's existing weekly quest results with the observations that
 /// support them. Opening this panel does not load data or change progression.
-class ProgressWeeklyQuestEvidence extends StatelessWidget {
+class ProgressWeeklyQuestEvidence extends StatefulWidget {
   const ProgressWeeklyQuestEvidence({
     super.key,
     required this.progress,
@@ -21,13 +23,48 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
   final List<QuestProgress> quests;
 
   @override
-  Widget build(BuildContext context) {
-    final session = context.select((AuthBloc bloc) {
-      final auth = bloc.state;
-      return auth is AuthSessionState &&
+  State<ProgressWeeklyQuestEvidence> createState() =>
+      _ProgressWeeklyQuestEvidenceState();
+}
+
+class _ProgressWeeklyQuestEvidenceState
+    extends State<ProgressWeeklyQuestEvidence> {
+  bool _openingFeed = false;
+
+  static String? _sessionOf(AuthState auth) =>
+      auth is AuthSessionState &&
           auth is! AuthSigningOut &&
-          auth.user.uid != 'local-demo';
-    });
+          auth.user.uid != 'local-demo'
+      ? auth.user.uid
+      : null;
+
+  Future<void> _openFeed(
+    String session,
+    ConnectedAccountActionScope expectedScope,
+  ) async {
+    if (!mounted ||
+        _openingFeed ||
+        _sessionOf(context.read<AuthBloc>().state) != session) {
+      return;
+    }
+    final integration = context.read<IntegrationBloc>();
+    if (integration.connectedActionScope != expectedScope ||
+        !integration.state.hasActivitySnapshot) {
+      return;
+    }
+    _openingFeed = true;
+    try {
+      // Account-wide loaded feed; leave user's saved Activity filters intact.
+      await context.push<void>(AppRouter.activity);
+    } finally {
+      _openingFeed = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = widget.progress;
+    final session = context.select((AuthBloc bloc) => _sessionOf(bloc.state));
     final source = context.select((IntegrationBloc bloc) {
       final state = bloc.state;
       final account = state.connection?.account;
@@ -41,6 +78,7 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
 
       return (
         account: '${account.providerId}:${account.username}',
+        scope: bloc.connectedActionScope,
         calendar: state.contributions != null,
         calendarSaved: state.isContributionSaved,
         feed: state.hasActivitySnapshot,
@@ -49,7 +87,9 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
         busy: state.isBusy,
       );
     });
-    if (!session || source == null || progress.accountId != source.account) {
+    if (session == null ||
+        source == null ||
+        progress.accountId != source.account) {
       return const SizedBox.shrink();
     }
 
@@ -121,6 +161,16 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
                     : 'Dated events in this week’s loaded feed: ${evidence.datedActivityEvents}.',
               ),
               const Text('This feed does not include all GitHub activity.'),
+              if (source.feed && source.scope != null)
+                TextButton.icon(
+                  onPressed: () => _openFeed(session, source.scope!),
+                  icon: const Icon(Icons.history_rounded),
+                  label: const Text('View loaded public activity'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                  ),
+                ),
               AppSpacing.vSpaceSm,
               Text(
                 evidence.usesCalendarForContributions
@@ -137,7 +187,7 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
           ),
         ),
         AppSpacing.vSpaceSm,
-        for (final quest in quests) ...[
+        for (final quest in widget.quests) ...[
           ProgressQuestCard(
             quest: quest,
             waitingForEvidence: noticeFor(quest),
