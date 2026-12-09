@@ -12,6 +12,16 @@ class SettingsNotificationPreferences extends StatelessWidget {
     final preferences = AchievementNoticePreferenceScope.maybeOf(context);
     final ready = preferences?.ready ?? false;
     final saving = preferences?.saving ?? false;
+    final failed = preferences?.failed ?? false;
+    final status = saving
+        ? 'Saving preference…'
+        : failed
+        ? 'Could not confirm this preference. Change the switch to retry.'
+        : !ready
+        ? 'Checking this device’s preference…'
+        : preferences!.enabled
+        ? 'Achievement notices enabled on this device.'
+        : 'Achievement notices disabled on this device.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -23,13 +33,15 @@ class SettingsNotificationPreferences extends StatelessWidget {
           value: preferences?.enabled ?? false,
           onChanged: ready && !saving ? preferences!.setEnabled : null,
         ),
-        if (saving) const Text('Saving preference…'),
-        if (preferences?.failed == true)
+        if (preferences != null)
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
-              'Could not confirm this preference. Change the switch to retry.',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+              status,
+              style: failed
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
             ),
           ),
         AppSpacing.vSpaceSm,
