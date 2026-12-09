@@ -117,8 +117,25 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await tap(reportedOnly);
   }
 
-  Future<void> openSavedCounts() async {
-    await tap(open);
+  Future<void> openSavedCounts({bool queueTwoOpens = false}) async {
+    if (queueTwoOpens) {
+      await Scrollable.ensureVisible(tester.element(open));
+      await tester.pumpAndSettle();
+      expect(open.hitTestable(), findsOneWidget);
+      final openPressed = tester.widget<TextButton>(open).onPressed!;
+      openPressed();
+      openPressed();
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(
+          const ValueKey('daily-contribution-counts-sheet'),
+          skipOffstage: false,
+        ),
+        findsOneWidget,
+      );
+    } else {
+      await tap(open);
+    }
     expect(inSheet(find.text('Saved calendar')), findsOneWidget);
     expect(savedCoverage, findsOneWidget);
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
@@ -145,7 +162,7 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await tap(find.widgetWithText(ChoiceChip, 'This Week'));
     final before = requests();
 
-    await openSavedCounts();
+    await openSavedCounts(queueTwoOpens: true);
     await exhibitCount(observedZero);
     await exhibitCount(missingCount);
     await toggleReportedOnly();

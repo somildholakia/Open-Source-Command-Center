@@ -602,6 +602,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   and coverage distinguishes known zero from missing. **Show peak in
   heatmap** jumps to the right week and highlights the exact cell with a
   distinct border and accessible label, with no new provider request.
+- [ ] In **Contributions**, rapidly activate **View daily counts**: only one
+  sheet should open, one Back should close it, and it should reopen normally.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. The coverage line uses the opened

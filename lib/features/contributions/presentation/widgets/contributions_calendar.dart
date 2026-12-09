@@ -258,17 +258,10 @@ class ContributionsCalendar extends StatelessWidget {
           ],
         ),
         if (weeks != null)
-          TextButton.icon(
-            key: const ValueKey('view-daily-counts'),
-            onPressed: dailyCountsScope?._canRead == false
+          _DailyCountsButton(
+            open: dailyCountsScope?._canRead == false
                 ? null
                 : () => _showDailyCounts(context),
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              tapTargetSize: MaterialTapTargetSize.padded,
-            ),
-            icon: const Icon(Icons.list_alt_rounded),
-            label: const Text('View daily counts'),
           ),
         AppSpacing.vSpaceSm,
 
@@ -420,16 +413,18 @@ class ContributionsCalendar extends StatelessWidget {
     );
   }
 
-  void _showDailyCounts(BuildContext context) {
+  Future<void> _showDailyCounts(BuildContext context) async {
     final visibleWeeks = weeks;
     final scope = dailyCountsScope;
-    if (visibleWeeks == null || scope?._canRead == false) return;
+    if (!context.mounted || visibleWeeks == null || scope?._canRead == false) {
+      return;
+    }
     // Keep the original heatmap page while its account is readable. Do not
     // fetch or swap in data from a refresh, another period, or another owner.
     final days = List<ContributionDayData>.unmodifiable(
       visibleWeeks.expand((week) => week),
     );
-    showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -645,6 +640,43 @@ class _HeatmapSwatch extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DailyCountsButton extends StatefulWidget {
+  const _DailyCountsButton({required this.open});
+
+  final Future<void> Function()? open;
+
+  @override
+  State<_DailyCountsButton> createState() => _DailyCountsButtonState();
+}
+
+class _DailyCountsButtonState extends State<_DailyCountsButton> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (!mounted || _opening || widget.open == null) return;
+    // Claim the launch before awaiting so even queued invocations of the
+    // existing callback cannot stack a second sheet.
+    _opening = true;
+    try {
+      await widget.open!();
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    key: const ValueKey('view-daily-counts'),
+    onPressed: widget.open == null ? null : _open,
+    style: TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+    ),
+    icon: const Icon(Icons.list_alt_rounded),
+    label: const Text('View daily counts'),
+  );
 }
 
 class _AccountDailyCountsSheet extends StatefulWidget {
