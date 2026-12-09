@@ -183,8 +183,15 @@ class SettingsPage extends StatelessWidget {
 /// (recorded unlocks and past quest completions); achievements the live data
 /// still satisfies legitimately stay unlocked, which the confirmation says
 /// plainly.
-class _ProgressionRow extends StatelessWidget {
+class _ProgressionRow extends StatefulWidget {
   const _ProgressionRow();
+
+  @override
+  State<_ProgressionRow> createState() => _ProgressionRowState();
+}
+
+class _ProgressionRowState extends State<_ProgressionRow> {
+  bool _confirmationOpen = false;
 
   static bool _mayReset(AuthState state) =>
       state is AuthSessionState &&
@@ -286,7 +293,7 @@ class _ProgressionRow extends StatelessWidget {
     AuthState reviewedAuth,
     ConnectedAccountActionScope reviewedProvider,
   ) async {
-    if (!context.mounted) return;
+    if (!context.mounted || _confirmationOpen) return;
     final auth = context.read<AuthBloc>();
     final integration = context.read<IntegrationBloc?>();
     if (integration == null) return;
@@ -303,62 +310,70 @@ class _ProgressionRow extends StatelessWidget {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => BlocBuilder<AuthBloc, AuthState>(
-        bloc: auth,
-        builder: (_, _) => BlocBuilder<IntegrationBloc, IntegrationState>(
-          bloc: integration,
-          builder: (_, _) {
-            final allowed = stillAuthorized();
-            void finish(bool confirm) {
-              if (!dialogContext.mounted ||
-                  ModalRoute.of(dialogContext)?.isCurrent != true ||
-                  (confirm && !stillAuthorized())) {
-                return;
+    bool? confirmed;
+    _confirmationOpen = true;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => BlocBuilder<AuthBloc, AuthState>(
+          bloc: auth,
+          builder: (_, _) => BlocBuilder<IntegrationBloc, IntegrationState>(
+            bloc: integration,
+            builder: (_, _) {
+              final allowed = stillAuthorized();
+              void finish(bool confirm) {
+                if (!dialogContext.mounted ||
+                    ModalRoute.of(dialogContext)?.isCurrent != true ||
+                    (confirm && !stillAuthorized())) {
+                  return;
+                }
+                Navigator.of(dialogContext).pop(confirm);
               }
-              Navigator.of(dialogContext).pop(confirm);
-            }
 
-            return AlertDialog(
-              scrollable: true,
-              insetPadding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 16,
-              ),
-              title: const Text('Reset progression history?'),
-              content: allowed
-                  ? const Text(
-                      'This forgets recorded achievement unlocks and completed '
-                      'quests. Current GitHub activity stays and still earns '
-                      'progress. XP from older unlocks or quests may change.',
-                    )
-                  : Semantics(
-                      liveRegion: true,
-                      child: const Text(
-                        'This progression reset confirmation is no longer valid.',
-                      ),
-                    ),
-              actions: [
-                TextButton(
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => finish(false),
-                  child: Text(allowed ? 'Cancel' : 'Close'),
+              return AlertDialog(
+                scrollable: true,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 16,
                 ),
-                if (allowed)
-                  FilledButton(
-                    style: FilledButton.styleFrom(
+                title: const Text('Reset progression history?'),
+                content: allowed
+                    ? const Text(
+                        'This forgets recorded achievement unlocks and completed '
+                        'quests. Current GitHub activity stays and still earns '
+                        'progress. XP from older unlocks or quests may change.',
+                      )
+                    : Semantics(
+                        liveRegion: true,
+                        child: const Text(
+                          'This progression reset confirmation is no longer valid.',
+                        ),
+                      ),
+                actions: [
+                  TextButton(
+                    style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
-                    onPressed: () => finish(true),
-                    child: const Text('Reset'),
+                    onPressed: () => finish(false),
+                    child: Text(allowed ? 'Cancel' : 'Close'),
                   ),
-              ],
-            );
-          },
+                  if (allowed)
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: () => finish(true),
+                      child: const Text('Reset'),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      _confirmationOpen = false;
+    }
 
     if (confirmed != true ||
         !context.mounted ||
