@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
+import 'package:opensource_command_center/features/contributions/presentation/pages/contributions_page.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
@@ -125,6 +126,29 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(requests(), before);
+    final openHistory = find.widgetWithText(
+      TextButton,
+      'View contribution calendar',
+    );
+    expect(openHistory, findsOneWidget);
+    await tester.ensureVisible(openHistory);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(openHistory).height, greaterThanOrEqualTo(48));
+    final openCounts = tester.widget<TextButton>(openHistory).onPressed!;
+    openCounts();
+    openCounts();
+    await tester.pumpAndSettle();
+    expect(find.byType(ContributionsPage), findsOneWidget);
+    expect(card, findsNothing);
+    expect(requests(), before);
+    await tap(find.byTooltip('Back'));
+    expect(find.byType(ContributionsPage), findsNothing);
+    expect(
+      inCard('One or more contributions makes a day active.'),
+      findsOneWidget,
+    );
+    expect(incomplete, findsOneWidget);
+    expect(requests(), before);
 
     provider
       ..dataFailure = null
@@ -163,6 +187,9 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     await tap(find.widgetWithText(FilledButton, 'Disconnect'));
     await tap(nav('/progress'));
     expect(card, findsNothing);
+    openCounts();
+    await tester.pumpAndSettle();
+    expect(find.byType(ContributionsPage), findsNothing);
     expect(provider.disconnectCalls, 1);
     expect(tester.takeException(), isNull);
   } finally {
