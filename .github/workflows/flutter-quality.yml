@@ -166,6 +166,7 @@ on:
       - fix/settings-single-reset-confirmation
       - improve/settings-theme-control-accessibility
       - improve/achievement-notice-feedback
+      - improve/home-daily-quest-completion-count
   pull_request:
     branches:
       - main
@@ -336,6 +337,7 @@ on:
       - improve/next-level-milestone-xp-meter
       - fix/settings-single-reset-confirmation
       - improve/settings-theme-control-accessibility
+      - improve/achievement-notice-feedback
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
