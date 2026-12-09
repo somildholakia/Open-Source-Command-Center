@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/responsive_layout.dart';
+import '../../../../domain/entities/contribution_summary.dart';
 import '../../../../domain/intelligence/contribution_trend.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
@@ -78,7 +79,8 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
     final recent = summary == null
         ? null
         : ContributionTrendBreakdown.from(summary).recent;
-    final date = MaterialLocalizations.of(context).formatCompactDate;
+    final localizations = MaterialLocalizations.of(context);
+    final date = localizations.formatCompactDate;
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -151,13 +153,40 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
                 expandedCrossAxisAlignment: CrossAxisAlignment.start,
                 shape: const Border(),
                 collapsedShape: const Border(),
-                children: const [
-                  Text('One or more contributions makes a day active.'),
-                  Text('Active days ÷ 7, rounded to a whole percent.'),
-                  Text('The calendar’s snapshot day is excluded.'),
-                  Text(
+                children: [
+                  const Text('One or more contributions makes a day active.'),
+                  const Text('Active days ÷ 7, rounded to a whole percent.'),
+                  const Text('The calendar’s snapshot day is excluded.'),
+                  const Text(
                     'This measures consistency, not the quality or value of your work.',
                   ),
+                  if (recent != null) ...[
+                    AppSpacing.vSpaceSm,
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        '7 days in this window',
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                    for (final observation in recent.days) ...[
+                      const Divider(),
+                      ResponsiveSummaryLine(
+                        key: ValueKey(
+                          'weekly-consistency-day-${contributionDateKey(observation.date)}',
+                        ),
+                        children: [
+                          Text(localizations.formatFullDate(observation.date)),
+                          Text(switch (observation.count) {
+                            null => 'Not reported',
+                            1 => '1 contribution',
+                            final count =>
+                              '${localizations.formatDecimal(count)} contributions',
+                          }, style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ],
+                  ],
                 ],
               ),
             ],

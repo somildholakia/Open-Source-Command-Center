@@ -816,6 +816,9 @@ is available. Copying does not contact GitHub.
 From **Weekly consistency**, **View contribution calendar** opens the
 existing saved or loaded calendar without refreshing. One Back returns to
 the same score and expanded explanation; duplicate taps do not stack routes.
+Expand **How this score works** to audit the exact seven dates. Missing
+observations say **Not reported**, real zero stays zero, and the partial
+snapshot date or days outside the window must not appear.
 
 In **Weekly quest evidence**, verify a refresh announces calendar coverage
 and public activity as separate updates. An unavailable feed, a loaded empty
