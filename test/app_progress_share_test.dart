@@ -14,20 +14,28 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       SharedPreferences.setMockInitialValues({});
       String? clipboard;
+      var failWrite = false;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
         if (call.method == 'Clipboard.setData') {
+          if (failWrite) {
+            failWrite = false;
+            throw PlatformException(code: 'clipboard-unavailable');
+          }
           clipboard = (call.arguments as Map)['text'] as String;
         } else if (call.method == 'Clipboard.getData') {
-          return {'text': clipboard};
+          return clipboard == null ? null : {'text': clipboard};
         }
         return null;
       });
       addTearDown(
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
-      await exerciseProgressShare(tester);
+      await exerciseProgressShare(
+        tester,
+        rejectNextCopy: () => failWrite = true,
+      );
     },
   );
 }

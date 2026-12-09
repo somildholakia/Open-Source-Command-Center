@@ -46,7 +46,10 @@ class _ProgressAuth extends AuthService {
 
 /// Drives the real Progress route. Only identity and provider transport are
 /// synthetic; installed Android uses its usual clipboard and preference plugin.
-Future<void> exerciseProgressShare(WidgetTester tester) async {
+Future<void> exerciseProgressShare(
+  WidgetTester tester, {
+  VoidCallback? rejectNextCopy,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   // Cross a local Sunday/Monday boundary without touching the device clock.
   final clock = DateTime(2026, 11, 29, 23, 59);
@@ -152,6 +155,19 @@ Future<void> exerciseProgressShare(WidgetTester tester) async {
       reason: 'Show the actual provider failure',
     );
     final requestsBeforeRefresh = provider.fetchContributionsCalls;
+    if (rejectNextCopy != null) {
+      rejectNextCopy();
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not copy the progress summary. Try again.'),
+        findsOneWidget,
+      );
+      expect(await Clipboard.getData(Clipboard.kTextPlain), isNull);
+      expect(tester.widget<IconButton>(copy).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    }
     final saved = await copyWithCount(4);
     expect(saved, contains('Current streak: 1 day'));
     expect(provider.fetchContributionsCalls, requestsBeforeRefresh);
