@@ -127,7 +127,7 @@ class _PublicProfileDialogState extends State<_PublicProfileDialog> {
     if (!_current || _copying) return;
     setState(() {
       _copying = true;
-      _status = null;
+      _status = 'Copying public link…';
     });
     var status = 'Public GitHub link copied.';
     try {
@@ -176,7 +176,11 @@ class _PublicProfileDialogState extends State<_PublicProfileDialog> {
                   SelectableText(widget.profile.toString()),
                   if (_status case final status?) ...[
                     AppSpacing.vSpaceSm,
-                    Semantics(liveRegion: true, child: Text(status)),
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Text(status),
+                    ),
                   ],
                 ],
               )

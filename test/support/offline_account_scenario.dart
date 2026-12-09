@@ -96,7 +96,10 @@ class _FixtureGitHub extends FakeDeveloperProvider {
 /// Runs against the real routed app. Only Firebase identity and the GitHub
 /// transport are replaced; Android exercises the real preference plugin.
 /// Callers own preference isolation (in-memory or disposable clean emulator).
-Future<void> exerciseOfflineAccount(WidgetTester tester) async {
+Future<void> exerciseOfflineAccount(
+  WidgetTester tester, {
+  VoidCallback Function()? holdNextClipboardCopy,
+}) async {
   final prefs = await SharedPreferences.getInstance();
   final connection = SharedPrefsConnectionStore(prefs);
   final cache = LocalSnapshotStore(prefs);
@@ -538,7 +541,18 @@ Future<void> exerciseOfflineAccount(WidgetTester tester) async {
   await closePublicProfile();
   await expectClipboardText(tester, preserved);
   await showPublicProfile('fixture-alice');
-  await tester.tap(copyProfile);
+  final releaseProfileCopy = holdNextClipboardCopy?.call();
+  try {
+    await tester.tap(copyProfile);
+    if (releaseProfileCopy != null) {
+      await tester.pumpAndSettle();
+      expect(find.text('Copying public link…'), findsOneWidget);
+      expect(tester.widget<FilledButton>(copyProfile).onPressed, isNull);
+      expect(find.text('Public GitHub link copied.'), findsNothing);
+    }
+  } finally {
+    releaseProfileCopy?.call();
+  }
   await tester.pumpAndSettle();
   expect(find.text('Public GitHub link copied.'), findsOneWidget);
   await expectClipboardText(tester, 'https://github.com/fixture-alice');
