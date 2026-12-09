@@ -172,6 +172,7 @@ on:
       - improve/home-repository-refresh-context
       - improve/profile-observed-zero-days
       - improve/profile-copy-pending
+      - improve/profile-source-status-accessibility
   pull_request:
     branches:
       - main
@@ -348,6 +349,7 @@ on:
       - improve/home-activity-sample-coverage
       - improve/home-repository-refresh-context
       - improve/profile-observed-zero-days
+      - improve/profile-copy-pending
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
