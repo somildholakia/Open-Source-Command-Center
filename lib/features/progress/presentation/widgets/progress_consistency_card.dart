@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../../domain/intelligence/contribution_trend.dart';
@@ -9,17 +11,49 @@ import '../../../integrations/presentation/bloc/integration_bloc.dart';
 
 /// A calendar-only score. It measures frequency, not quality, and never
 /// assumes missing calendar observations represent inactivity.
-class ProgressConsistencyCard extends StatelessWidget {
+class ProgressConsistencyCard extends StatefulWidget {
   const ProgressConsistencyCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final session = context.select((AuthBloc bloc) {
-      final auth = bloc.state;
-      return auth is AuthSessionState &&
+  State<ProgressConsistencyCard> createState() =>
+      _ProgressConsistencyCardState();
+}
+
+class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
+  bool _opening = false;
+
+  static String? _sessionOf(AuthState auth) =>
+      auth is AuthSessionState &&
           auth is! AuthSigningOut &&
-          auth.user.uid != 'local-demo';
-    });
+          auth.user.uid != 'local-demo'
+      ? auth.user.uid
+      : null;
+
+  Future<void> _openCalendar(
+    String session,
+    ConnectedAccountActionScope expectedScope,
+  ) async {
+    if (!mounted ||
+        _opening ||
+        _sessionOf(context.read<AuthBloc>().state) != session) {
+      return;
+    }
+    final integration = context.read<IntegrationBloc>();
+    if (integration.connectedActionScope != expectedScope ||
+        integration.state.contributions == null) {
+      return;
+    }
+    _opening = true;
+    try {
+      await context.push<void>(AppRouter.contributions);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = context.select((AuthBloc bloc) => _sessionOf(bloc.state));
     final source = context.select((IntegrationBloc bloc) {
       final state = bloc.state;
       final account = state.connection?.account;
@@ -32,12 +66,13 @@ class ProgressConsistencyCard extends StatelessWidget {
       }
       return (
         account: (account.providerId, account.username),
+        scope: bloc.connectedActionScope,
         calendar: state.contributions,
         saved: state.isContributionSaved,
         waiting: state.contributions == null && state.isBusy,
       );
     });
-    if (!session || source == null) return const SizedBox.shrink();
+    if (session == null || source == null) return const SizedBox.shrink();
 
     final summary = source.calendar;
     final recent = summary == null
@@ -97,6 +132,16 @@ class ProgressConsistencyCard extends StatelessWidget {
                   '${recent.recordedDays} of 7 days reported',
                   style: theme.textTheme.bodySmall,
                 ),
+                if (source.scope case final scope?)
+                  TextButton.icon(
+                    onPressed: () => _openCalendar(session, scope),
+                    icon: const Icon(Icons.calendar_month_rounded),
+                    label: const Text('View contribution calendar'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      tapTargetSize: MaterialTapTargetSize.padded,
+                    ),
+                  ),
               ],
               ExpansionTile(
                 key: ValueKey(source.account),
