@@ -113,6 +113,21 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       ' calendar days reported. Missing dates are not zero contributions.';
   final progressTab = find.byKey(const ValueKey('navigation-/progress'));
   final profileTab = find.byKey(const ValueKey('navigation-/profile'));
+  Finder evidenceText(String label) =>
+      find.descendant(of: disclosure, matching: find.text(label));
+  Future<void> expectEvidenceAnnouncement(
+    String label, {
+    String? detail,
+  }) async {
+    final target = evidenceText(label);
+    await visible(target);
+    final data = tester.getSemantics(target).getSemanticsData();
+    expect(data.flagsCollection.isLiveRegion, isTrue);
+    expect(data.label, contains(label));
+    if (detail != null) expect(data.label, contains(detail));
+  }
+
+  final semantics = tester.ensureSemantics();
   try {
     // Saved zero calendar days are real coverage. Add a saved repository so
     // the full Progress view exists independently of weekly quest counts.
@@ -170,7 +185,11 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       findsOneWidget,
     );
     await visible(find.text('2 of 3$coverage'));
-    await visible(find.text('Public activity unavailable'));
+    await expectEvidenceAnnouncement(
+      'Saved contribution calendar',
+      detail: '2 of 3 calendar days reported.',
+    );
+    await expectEvidenceAnnouncement('Public activity unavailable');
     await visible(quest('Week Contributions', '0 / 5'));
     await visible(quest('Week Pull Requests', 'No dated activity to count'));
     expect(quest('Week Pull Requests', '0 / 2'), findsNothing);
@@ -191,8 +210,14 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       () => !integration.state.isBusy && integration.state.hasActivitySnapshot,
       'loaded empty activity and empty calendar',
     );
-    await visible(find.text('Loaded public activity'));
-    await visible(find.text('This public activity snapshot is empty.'));
+    await expectEvidenceAnnouncement(
+      'Loaded public activity',
+      detail: 'This public activity snapshot is empty.',
+    );
+    await expectEvidenceAnnouncement(
+      'Loaded contribution calendar',
+      detail: '0 of 3 calendar days reported.',
+    );
     await visible(quest('Week Pull Requests', '0 / 2'));
     await visible(quest('Week Contributions', '0 / 5'));
     expect(requests(), [for (final count in initial) count + 1]);
@@ -215,7 +240,10 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       ),
     ];
     await tap(refresh);
-    await visible(find.text('Dated events in this week’s loaded feed: 2.'));
+    await expectEvidenceAnnouncement(
+      'Loaded public activity',
+      detail: 'Dated events in this week’s loaded feed: 2.',
+    );
     await visible(quest('Week Contributions', '1 / 5'));
     await visible(quest('Weekly Consistency', '1 / 3'));
     await visible(quest('Week Pull Requests', '1 / 2'));
@@ -250,6 +278,7 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     expect(provider.disconnectCalls, 1);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   }

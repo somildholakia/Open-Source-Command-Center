@@ -158,6 +158,7 @@ on:
       - fix/progress-clipboard-recovery
       - fix/progress-single-clipboard-write
       - fix/progress-stale-retry-guard
+      - improve/weekly-quest-evidence-announcements
   pull_request:
     branches:
       - main
@@ -320,6 +321,7 @@ on:
       - improve/calendar-refresh-action-labels
       - fix/progress-clipboard-recovery
       - fix/progress-single-clipboard-write
+      - fix/progress-stale-retry-guard
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

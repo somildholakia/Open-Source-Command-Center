@@ -58,7 +58,6 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
     final hasFeedEvidence =
         source.feed && (source.feedEmpty || evidence.datedActivityEvents > 0);
     final date = MaterialLocalizations.of(context).formatCompactDate;
-    final accent = Theme.of(context).colorScheme;
     final calendarStatus = switch ((source.calendar, source.calendarSaved)) {
       (true, true) => 'Saved contribution calendar',
       (true, false) => 'Loaded contribution calendar',
@@ -104,33 +103,23 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
             children: [
               Text('Counts through ${date(evidence.through)}.'),
               AppSpacing.vSpaceSm,
-              Text(
-                calendarStatus,
-                style: TextStyle(
-                  color: accent.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                '${evidence.reportedCalendarDays} of ${evidence.elapsedDays} calendar days reported. '
-                'Missing dates are not zero contributions.',
+              _EvidenceSourceStatus(
+                title: calendarStatus,
+                detail:
+                    '${evidence.reportedCalendarDays} of ${evidence.elapsedDays} calendar days reported. '
+                    'Missing dates are not zero contributions.',
               ),
               AppSpacing.vSpaceSm,
-              Text(
-                feedStatus,
-                style: TextStyle(
-                  color: accent.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
+              _EvidenceSourceStatus(
+                title: feedStatus,
+                detail: !source.feed
+                    ? null
+                    : source.feedEmpty
+                    ? 'This public activity snapshot is empty.'
+                    : evidence.datedActivityEvents == 0
+                    ? 'No dated events were found in this week’s loaded feed.'
+                    : 'Dated events in this week’s loaded feed: ${evidence.datedActivityEvents}.',
               ),
-              if (source.feed)
-                Text(
-                  source.feedEmpty
-                      ? 'This public activity snapshot is empty.'
-                      : evidence.datedActivityEvents == 0
-                      ? 'No dated events were found in this week’s loaded feed.'
-                      : 'Dated events in this week’s loaded feed: ${evidence.datedActivityEvents}.',
-                ),
               const Text('This feed does not include all GitHub activity.'),
               AppSpacing.vSpaceSm,
               Text(
@@ -157,6 +146,38 @@ class ProgressWeeklyQuestEvidence extends StatelessWidget {
           AppSpacing.vSpaceSm,
         ],
       ],
+    );
+  }
+}
+
+class _EvidenceSourceStatus extends StatelessWidget {
+  const _EvidenceSourceStatus({required this.title, this.detail});
+
+  final String title;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme;
+    final detail = this.detail;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: detail == null ? title : '$title. $detail',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              color: accent.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (detail != null) Text(detail),
+        ],
+      ),
     );
   }
 }
