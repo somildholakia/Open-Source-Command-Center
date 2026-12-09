@@ -813,6 +813,10 @@ account with repository metadata but no observed dates can still copy its
 available progress; the streak says it is unavailable and never invents
 zero. A previously observed streak remains numeric while its saved evidence
 is available. Copying does not contact GitHub.
+Progress retry should act only on the currently displayed failed refresh.
+A queued retry after successful refresh or while credential removal awaits
+retry must not fetch another provider snapshot.
+
 If the clipboard rejects a write, copy reports the failure without claiming
 success, and the same action can be retried without fetching or losing navigation.
 Rapid repeated activation while a write is pending should make only one

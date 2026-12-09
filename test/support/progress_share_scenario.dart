@@ -257,6 +257,8 @@ Future<void> exerciseProgressShare(
     expect(requests(), beforeRollover);
 
     final retry = find.text('Retry');
+    final retryButton = find.widgetWithText(TextButton, 'Retry');
+    final savedRetry = tester.widget<TextButton>(retryButton).onPressed!;
     await tester.ensureVisible(retry);
     await tester.pumpAndSettle();
     provider
@@ -314,6 +316,11 @@ Future<void> exerciseProgressShare(
     expect(synced, isNot(contains(_username)));
     expect(pending, findsNothing);
     expect(rateLimited, findsNothing);
+    final afterSuccessfulRefresh = requests();
+    savedRetry();
+    await tester.pumpAndSettle();
+    expect(requests(), afterSuccessfulRefresh);
+    expect(progress.state.intelligence.metrics.totalContributions, 29);
 
     // A fresh Progress screen can also refresh directly. A real network
     // failure is distinct from the first rate limit and keeps the new data.
@@ -406,6 +413,11 @@ Future<void> exerciseProgressShare(
     await tester.pumpAndSettle();
     expect(tester.widget<IconButton>(copy).onPressed, isNull);
     expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, noStreak);
+    expect(retry, findsNothing);
+    final whileRemoving = requests();
+    savedRetry();
+    await tester.pumpAndSettle();
+    expect(requests(), whileRemoving);
     provider.disconnectFailure = null;
     integration.add(const IntegrationDisconnectRequested());
     await until(
