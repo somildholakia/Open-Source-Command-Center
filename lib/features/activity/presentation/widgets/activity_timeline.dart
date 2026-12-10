@@ -23,7 +23,12 @@ class ActivityTimeline extends StatelessWidget {
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
-          if (index == items.length) return _TimelineEnd(isSample: isSample);
+          if (index == items.length) {
+            return _TimelineEnd(
+              isSample: isSample,
+              showLimitNote: !isSample && items.length >= 30,
+            );
+          }
           final item = items[index];
           final open = onDetails;
           return ActivityItem(
@@ -47,9 +52,10 @@ class ActivityTimeline extends StatelessWidget {
 }
 
 class _TimelineEnd extends StatelessWidget {
-  const _TimelineEnd({required this.isSample});
+  const _TimelineEnd({required this.isSample, required this.showLimitNote});
 
   final bool isSample;
+  final bool showLimitNote;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +75,7 @@ class _TimelineEnd extends StatelessWidget {
               isSample ? 'End of sample feed' : 'End of loaded activities',
               style: AppTypography.labelSmall.copyWith(color: color),
             ),
-            if (!isSample) ...[
+            if (showLimitNote) ...[
               AppSpacing.vSpaceXxs,
               Text(
                 'Scrolling does not load more events from GitHub.',
