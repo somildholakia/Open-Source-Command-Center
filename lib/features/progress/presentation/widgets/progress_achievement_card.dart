@@ -100,18 +100,16 @@ class ProgressAchievementCard extends StatelessWidget {
                   ),
                 ),
                 AppSpacing.vSpaceXs,
-                Semantics(
-                  label:
-                      '${definition.title} progress '
-                      '${status.cappedProgress} of ${status.target}',
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
-                    child: LinearProgressIndicator(
-                      value: status.progressRatio,
-                      minHeight: 5,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      valueColor: AlwaysStoppedAnimation<Color>(accent),
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusXs),
+                  child: LinearProgressIndicator(
+                    semanticsLabel:
+                        '${definition.title} progress '
+                        '${status.cappedProgress} of ${status.target}',
+                    value: status.progressRatio,
+                    minHeight: 5,
+                    backgroundColor: colorScheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
                   ),
                 ),
                 AppSpacing.vSpaceXs,

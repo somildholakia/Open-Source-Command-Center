@@ -414,6 +414,18 @@ Future<void> exerciseOfflineAccount(
       matching: find.byType(ProgressAchievementCard),
     );
     expect(cards, findsNWidgets(count));
+    for (final card in tester.widgetList<ProgressAchievementCard>(cards)) {
+      final meter = find.descendant(
+        of: earnedDialog,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is LinearProgressIndicator &&
+              widget.semanticsLabel ==
+                  '${card.status.definition.title} progress ${card.status.cappedProgress} of ${card.status.target}',
+        ),
+      );
+      expect(meter, findsOneWidget);
+    }
     expect(
       tester
           .widgetList<ProgressAchievementCard>(cards)
