@@ -286,6 +286,10 @@ Future<void> exerciseActivityTypePreference(
           chip('All').evaluate().isNotEmpty,
       'saved activity and type controls',
     );
+    expect(
+      find.text('Search and filters use loaded public events only.'),
+      findsOneWidget,
+    );
   }
 
   Future<void> expectPreference(String? expected) async {

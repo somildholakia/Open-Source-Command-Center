@@ -42,7 +42,10 @@ class ActivityHeader extends StatelessWidget {
         ),
         AppSpacing.vSpaceXs,
         Text(
-          'Chronological feed of your open-source contributions',
+          source == ActivityFeedSource.saved ||
+                  source == ActivityFeedSource.synced
+              ? 'Search and filters use loaded public events only.'
+              : 'Chronological feed of your open-source contributions',
           style: AppTypography.bodySmall.copyWith(
             color: colors.onSurfaceVariant,
           ),
