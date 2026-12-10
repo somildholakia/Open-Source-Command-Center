@@ -351,6 +351,7 @@ class _ProgressionRowState extends State<_ProgressionRow> {
                       ),
                 actions: [
                   TextButton(
+                    autofocus: true,
                     style: TextButton.styleFrom(
                       minimumSize: const Size(48, 48),
                     ),
