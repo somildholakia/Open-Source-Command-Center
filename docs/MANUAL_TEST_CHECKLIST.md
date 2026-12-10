@@ -251,6 +251,7 @@ device serials and unredacted screenshots in any shared report.
 - [ ] From Profile or Settings, sign out. **Signing out…** stays visible
   with the current account while the request runs, and rapid taps start only
   one request. A failure keeps the session and offers **Retry sign-out**.
+  A queued dismissal from an earlier failure must not hide a newer retry.
   On success, Login opens even if you switch tabs. Both Android emulator
   profiles exercise these transitions with a synthetic auth adapter. Live
   Firebase sign-out still needs a configured-device check.
