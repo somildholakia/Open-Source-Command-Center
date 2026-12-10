@@ -556,7 +556,16 @@ Future<void> exerciseOfflineAccount(
   await Clipboard.setData(const ClipboardData(text: preserved));
   await showPublicProfile('fixture-alice');
   await expectClipboardText(tester, preserved);
-  await closePublicProfile();
+  final closePublicLink = find.widgetWithText(TextButton, 'Close');
+  expect(
+    FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<TextButton>(),
+    same(tester.widget<TextButton>(closePublicLink)),
+    reason: 'The non-copying action has initial keyboard focus.',
+  );
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await tester.pumpAndSettle();
+  expect(find.text('Share public GitHub profile'), findsNothing);
   await expectClipboardText(tester, preserved);
   await showPublicProfile('fixture-alice');
   final releaseProfileCopy = holdNextClipboardCopy?.call();

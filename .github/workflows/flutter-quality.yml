@@ -198,6 +198,7 @@ on:
       - improve/milestone-path-spoken-rows
       - improve/weekly-consistency-cutoff
       - improve/repository-no-match-scope
+      - improve/profile-public-link-safe-focus
   pull_request:
     branches:
       - main
@@ -400,6 +401,7 @@ on:
       - improve/scope-sign-out-dismissal
       - improve/milestone-path-spoken-rows
       - improve/weekly-consistency-cutoff
+      - improve/repository-no-match-scope
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

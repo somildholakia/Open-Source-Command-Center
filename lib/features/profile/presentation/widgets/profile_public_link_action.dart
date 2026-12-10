@@ -192,6 +192,7 @@ class _PublicProfileDialogState extends State<_PublicProfileDialog> {
               ),
         actions: [
           TextButton(
+            autofocus: true,
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Close'),
