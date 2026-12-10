@@ -2287,6 +2287,9 @@ Future<void> exerciseOfflineAccount(
   expect(tester.widget<ActivityItem>(lastCard).isLast, isTrue);
   await revealActivityText(tester, footer);
   expectReadableActivityText(tester, footer);
+  const limitNote = 'Scrolling does not load more events from GitHub.';
+  await revealActivityText(tester, limitNote);
+  expectReadableActivityText(tester, limitNote);
   expect(find.text('End of sample feed'), findsNothing);
   expect(requests(), requestsBeforeScroll);
   expect(tester.takeException(), isNull);
