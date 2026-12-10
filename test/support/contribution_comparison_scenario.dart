@@ -135,6 +135,12 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     expect(retryData.flagsCollection.isLiveRegion, isFalse);
 
     expect(inCard('Saved contribution calendar'), findsOneWidget);
+    final snapshotDay = MaterialLocalizations.of(tester.element(card))
+        .formatMediumDate(fetched);
+    final cutoff = inCard(
+      'Only complete days before $snapshotDay are compared.',
+    );
+    expect(cutoff, findsOneWidget);
     expect(inCard('6 of 7 days recorded'), findsOneWidget);
     expect(inCard('7 of 7 days recorded'), findsOneWidget);
     expect(breakdown, findsNothing);
@@ -156,6 +162,7 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     final initialPosition = tester.widget<Text>(position).data;
     expect(tester.widget<TextButton>(latest).onPressed, isNull);
     await tap(find.text('Earlier weeks'));
+    expect(cutoff, findsOneWidget);
     expect(inDay(3, 'Not reported'), findsOneWidget);
     expect(inDay(14, '2 contributions'), findsOneWidget);
     expect(partial, findsOneWidget);

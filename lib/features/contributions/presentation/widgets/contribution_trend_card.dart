@@ -21,6 +21,14 @@ class ContributionTrendCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final breakdown = ContributionTrendBreakdown.from(summary);
     final trend = breakdown.comparison;
+    final lastComplete = breakdown.recent.end;
+    final cutoff = DateTime(
+      lastComplete.year,
+      lastComplete.month,
+      lastComplete.day + 1,
+    );
+    final cutoffLabel = MaterialLocalizations.of(context)
+        .formatMediumDate(cutoff);
     final theme = Theme.of(context).textTheme;
     return Card(
       margin: EdgeInsets.zero,
@@ -56,7 +64,7 @@ class ContributionTrendCard extends StatelessWidget {
                 style: theme.titleSmall,
               ),
             AppSpacing.vSpaceSm,
-            const Text('The calendar’s snapshot day is excluded.'),
+            Text('Only complete days before $cutoffLabel are compared.'),
             AppSpacing.vSpaceSm,
             ResponsiveRowColumn(
               rowCrossAxisAlignment: CrossAxisAlignment.start,
