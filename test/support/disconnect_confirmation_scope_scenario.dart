@@ -102,8 +102,17 @@ Future<void> exerciseDisconnectConfirmationScope(WidgetTester tester) async {
     );
     await tap(find.byKey(const ValueKey('navigation-/profile')));
     expect(find.text('@$first'), findsOneWidget);
-    await tap(open);
-    expect(find.text('Disconnect GitHub?'), findsOneWidget);
+    await Scrollable.ensureVisible(tester.element(open), alignment: .38);
+    await tester.pumpAndSettle();
+    final queuedOpen = tester.widget<TextButton>(open).onPressed!;
+    await tester.tap(open);
+    queuedOpen();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Disconnect GitHub?', skipOffstage: false),
+      findsOneWidget,
+      reason: 'Rapid activations must not stack destructive confirmations.',
+    );
     await tap(cancel);
     expect(dialog, findsNothing);
     expect(provider.disconnectCalls, 0);
