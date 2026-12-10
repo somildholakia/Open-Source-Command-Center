@@ -187,6 +187,7 @@ on:
       - improve/home-daily-quest-evidence
       - improve/home-today-fact-announcements
       - improve/activity-search-scope-caption
+      - improve/activity-date-filter-help
   pull_request:
     branches:
       - main
@@ -378,6 +379,7 @@ on:
       - improve/home-streak-announcement
       - improve/home-daily-quest-evidence
       - improve/home-today-fact-announcements
+      - improve/activity-search-scope-caption
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

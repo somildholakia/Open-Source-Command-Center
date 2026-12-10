@@ -417,6 +417,15 @@ class _ActivityPageState extends State<ActivityPage> {
                             ),
                           ),
                           AppSpacing.vSpaceSm,
+                          if (_dateFilter != ActivityDateFilter.all) ...[
+                            Text(
+                              _dateFilter == ActivityDateFilter.unreported
+                                  ? 'Only events without a reported date.'
+                                  : 'Uses local calendar dates. Undated events are excluded.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            AppSpacing.vSpaceXs,
+                          ],
                           TextField(
                             controller: _searchController,
                             focusNode: _searchFocus,
