@@ -22,6 +22,12 @@ class ContributionPeakDayCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final localizations = MaterialLocalizations.of(context);
     final number = localizations.formatDecimal;
+    final result = date == null || count == null
+        ? (peak.reportedDays == 0
+              ? 'No reported days to compare.'
+              : 'No contributions on the reported days.')
+        : '${localizations.formatMediumDate(date)} · '
+              '${number(count)} contribution${count == 1 ? '' : 's'}';
     return Card(
       key: const ValueKey('contribution-peak-day'),
       margin: EdgeInsets.zero,
@@ -44,18 +50,14 @@ class ContributionPeakDayCard extends StatelessWidget {
               style: text.bodySmall,
             ),
             AppSpacing.vSpaceXs,
-            if (date == null || count == null)
-              Text(
-                peak.reportedDays == 0
-                    ? 'No reported days to compare.'
-                    : 'No contributions on the reported days.',
-              )
-            else ...[
-              Text(
-                '${localizations.formatMediumDate(date)} · '
-                '${number(count)} contribution${count == 1 ? '' : 's'}',
-                style: text.titleSmall,
-              ),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              excludeSemantics: true,
+              label: 'Peak reported day: $result',
+              child: Text(result, style: date == null ? null : text.titleSmall),
+            ),
+            if (date != null && count != null) ...[
               if (peak.tiedDays > 1)
                 Text(
                   'Tied across ${number(peak.tiedDays)} dates. '

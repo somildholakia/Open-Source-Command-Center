@@ -98,10 +98,20 @@ Future<void> exerciseContributionPeakDay(WidgetTester tester) async {
 
   void expectPeak(DateTime date, int count) {
     final localization = MaterialLocalizations.of(tester.element(card));
-    expect(
-      inCard('${localization.formatMediumDate(date)} · $count contributions'),
-      findsOneWidget,
-    );
+    final label =
+        '${localization.formatMediumDate(date)} · $count contributions';
+    expect(inCard(label), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    try {
+      final announcement = find.bySemanticsLabel('Peak reported day: $label');
+      expect(announcement, findsOneWidget);
+      expect(
+        tester.getSemantics(announcement).flagsCollection.isLiveRegion,
+        isTrue,
+      );
+    } finally {
+      semantics.dispose();
+    }
   }
 
   try {
