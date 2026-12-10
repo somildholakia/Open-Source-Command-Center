@@ -81,6 +81,16 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
         : ContributionTrendBreakdown.from(summary).recent;
     final localizations = MaterialLocalizations.of(context);
     final date = localizations.formatCompactDate;
+    final lastComplete = recent?.end;
+    final cutoffLabel = lastComplete == null
+        ? null
+        : localizations.formatMediumDate(
+            DateTime(
+              lastComplete.year,
+              lastComplete.month,
+              lastComplete.day + 1,
+            ),
+          );
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -156,7 +166,11 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
                 children: [
                   const Text('One or more contributions makes a day active.'),
                   const Text('Active days ÷ 7, rounded to a whole percent.'),
-                  const Text('The calendar’s snapshot day is excluded.'),
+                  Text(
+                    cutoffLabel == null
+                        ? 'Only complete days count.'
+                        : 'Only complete days before $cutoffLabel count.',
+                  ),
                   const Text(
                     'This measures consistency, not the quality or value of your work.',
                   ),

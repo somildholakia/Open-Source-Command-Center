@@ -119,11 +119,15 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     final start = localization.formatCompactDate(DateTime(2026, 3, 8));
     final end = localization.formatCompactDate(DateTime(2026, 3, 14));
     expect(inCard('$start to $end'), findsOneWidget);
+    final cutoff = localization.formatMediumDate(fetched);
+    final nextSnapshot = DateTime(2026, 3, 16, 12);
+    final nextCutoff = localization.formatMediumDate(nextSnapshot);
     final before = requests();
 
     expect(dayRow(8), findsNothing);
     await tap(inCard('How this score works'));
     expect(inCard('7 days in this window'), findsOneWidget);
+    expect(inCard('Only complete days before $cutoff count.'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (widget) => switch (widget.key) {
@@ -195,15 +199,23 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     expect(requests(), [for (final count in before) count + 1]);
 
     provider.contributions = ContributionSummary(
-      fetchedAt: fetched,
+      fetchedAt: nextSnapshot,
       dailyCounts: {
-        for (var day = 8; day <= 14; day++)
+        for (var day = 9; day <= 15; day++)
           contributionDateKey(DateTime(2026, 3, day)): 0,
       },
     );
     await tap(refresh);
     await waitFor(inCard('0%'), 'the fully observed zero score');
     expect(inCard('0 of 7 days active'), findsOneWidget);
+    expect(
+      inCard('Only complete days before $nextCutoff count.'),
+      findsOneWidget,
+    );
+    expect(inCard('Only complete days before $cutoff count.'), findsNothing);
+    expect(dayRow(8), findsNothing);
+    expect(dayValue(15, '0 contributions'), findsOneWidget);
+    expect(dayRow(16), findsNothing);
     expect(
       find.text('No XP-earning work appears in the available data yet.'),
       findsOneWidget,

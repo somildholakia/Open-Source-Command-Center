@@ -824,7 +824,9 @@ existing saved or loaded calendar without refreshing. One Back returns to
 the same score and expanded explanation; duplicate taps do not stack routes.
 Expand **How this score works** to audit the exact seven dates. Missing
 observations say **Not reported**, real zero stays zero, and the partial
-snapshot date or days outside the window must not appear.
+snapshot date or days outside the window must not appear in the list. The
+explanation names the first excluded date and advances it when a later
+calendar refresh moves the scoring window.
 
 In **Weekly quest evidence**, verify a refresh announces calendar coverage
 and public activity as separate updates. An unavailable feed, a loaded empty
