@@ -83,6 +83,15 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
     final observed = widget.count;
     final l10n = MaterialLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    final fullDate = calendarDate == null
+        ? null
+        : l10n.formatFullDate(calendarDate);
+    final result = switch (observed) {
+      null => 'No contribution data reported for this date.',
+      0 => '0 contributions reported.',
+      1 => '1 contribution reported.',
+      _ => '${l10n.formatDecimal(observed)} contributions reported.',
+    };
     return Card(
       key: const ValueKey('contribution-day-inspector'),
       margin: EdgeInsets.zero,
@@ -95,34 +104,29 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
               header: true,
               child: Text('Inspect a date', style: text.titleMedium),
             ),
-            if (calendarDate == null)
+            if (fullDate == null)
               const Text('Choose any date in this period.')
-            else
+            else ...[
               Semantics(
+                container: true,
                 liveRegion: true,
+                excludeSemantics: true,
+                label: '$fullDate. $result',
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l10n.formatFullDate(calendarDate),
-                      style: text.titleSmall,
-                    ),
-                    Text(switch (observed) {
-                      null => 'No contribution data reported for this date.',
-                      0 => '0 contributions reported.',
-                      1 => '1 contribution reported.',
-                      _ =>
-                        '${l10n.formatDecimal(observed)} contributions reported.',
-                    }),
-                    Text(
-                      widget.isSaved
-                          ? 'Based on saved calendar'
-                          : 'Based on loaded calendar',
-                      style: text.bodySmall,
-                    ),
+                    Text(fullDate, style: text.titleSmall),
+                    Text(result),
                   ],
                 ),
               ),
+              Text(
+                widget.isSaved
+                    ? 'Based on saved calendar'
+                    : 'Based on loaded calendar',
+                style: text.bodySmall,
+              ),
+            ],
             AppSpacing.vSpaceXs,
             Wrap(
               spacing: AppSpacing.xs,

@@ -137,6 +137,16 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     final l10n = MaterialLocalizations.of(tester.element(inspector));
     expect(inInspector(l10n.formatFullDate(day)), findsOneWidget);
     expect(inInspector(value), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    try {
+      final result = find.bySemanticsLabel(
+        '${l10n.formatFullDate(day)}. $value',
+      );
+      expect(result, findsOneWidget);
+      expect(tester.getSemantics(result).flagsCollection.isLiveRegion, isTrue);
+    } finally {
+      semantics.dispose();
+    }
   }
 
   try {
