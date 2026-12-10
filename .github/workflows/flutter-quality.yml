@@ -189,6 +189,7 @@ on:
       - improve/activity-search-scope-caption
       - improve/activity-date-filter-help
       - improve/activity-missing-time-guidance
+      - improve/activity-feed-end-guidance
   pull_request:
     branches:
       - main
@@ -382,6 +383,7 @@ on:
       - improve/home-today-fact-announcements
       - improve/activity-search-scope-caption
       - improve/activity-date-filter-help
+      - improve/activity-missing-time-guidance
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

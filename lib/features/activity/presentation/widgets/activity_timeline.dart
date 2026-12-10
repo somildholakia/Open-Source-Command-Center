@@ -69,6 +69,14 @@ class _TimelineEnd extends StatelessWidget {
               isSample ? 'End of sample feed' : 'End of loaded activities',
               style: AppTypography.labelSmall.copyWith(color: color),
             ),
+            if (!isSample) ...[
+              AppSpacing.vSpaceXxs,
+              Text(
+                'Scrolling does not load more events from GitHub.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodySmall.copyWith(color: color),
+              ),
+            ],
           ],
         ),
       ),
