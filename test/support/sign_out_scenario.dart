@@ -20,7 +20,8 @@ class _SignOutFixture extends AuthService {
     displayName: 'Sign-out Fixture',
   );
   final failFirst = Completer<void>();
-  final releaseSecond = Completer<void>();
+  final failSecond = Completer<void>();
+  final releaseThird = Completer<void>();
   var signOutCalls = 0;
 
   @override
@@ -32,7 +33,11 @@ class _SignOutFixture extends AuthService {
       await failFirst.future;
       throw StateError('Synthetic sign-out provider detail');
     }
-    await releaseSecond.future;
+    if (signOutCalls == 2) {
+      await failSecond.future;
+      throw StateError('Second synthetic sign-out provider detail');
+    }
+    await releaseThird.future;
     _user = null;
   }
 }
@@ -42,7 +47,8 @@ Future<void> exerciseSignOut(WidgetTester tester) async {
   final auth = _SignOutFixture();
   addTearDown(() {
     if (!auth.failFirst.isCompleted) auth.failFirst.complete();
-    if (!auth.releaseSecond.isCompleted) auth.releaseSecond.complete();
+    if (!auth.failSecond.isCompleted) auth.failSecond.complete();
+    if (!auth.releaseThird.isCompleted) auth.releaseThird.complete();
   });
 
   Future<void> tap(Finder target) async {
@@ -107,17 +113,32 @@ Future<void> exerciseSignOut(WidgetTester tester) async {
   );
 
   expect(tester.widget<OutlinedButton>(signOut).onPressed, isNotNull);
+  final dismiss = find.widgetWithText(TextButton, 'Dismiss');
+  final originalDismiss = tester.widget<TextButton>(dismiss).onPressed!;
   await tap(find.text('Retry sign-out'));
   expect(pending, findsOneWidget);
   expect(auth.signOutCalls, 2);
+  auth.failSecond.complete();
+  await tester.pumpAndSettle();
+  expect(failure, findsOneWidget);
+  originalDismiss();
+  await tester.pumpAndSettle();
+  expect(
+    failure,
+    findsOneWidget,
+    reason: 'A queued Dismiss only belongs to the earlier failure.',
+  );
+  await tap(find.text('Retry sign-out'));
+  expect(pending, findsOneWidget);
+  expect(auth.signOutCalls, 3);
   await tap(find.byKey(const ValueKey('navigation-/')));
   expect(login, findsNothing);
-  auth.releaseSecond.complete();
+  auth.releaseThird.complete();
   await tester.pumpAndSettle();
   expect(login, findsOneWidget);
   expect(find.byType(MainShell), findsNothing);
   expect(failure, findsNothing);
-  expect(auth.signOutCalls, 2);
+  expect(auth.signOutCalls, 3);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox.shrink());
 }

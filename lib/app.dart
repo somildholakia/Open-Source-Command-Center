@@ -326,7 +326,13 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                               foregroundColor: colors.onError,
                               minimumSize: const Size(48, 48),
                             ),
-                            onPressed: messenger.hideCurrentSnackBar,
+                            onPressed: () {
+                              if (messenger.mounted &&
+                                  !auth.isClosed &&
+                                  identical(auth.state, state)) {
+                                messenger.hideCurrentSnackBar();
+                              }
+                            },
                             child: const Text('Dismiss'),
                           ),
                           TextButton(
