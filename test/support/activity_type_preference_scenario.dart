@@ -376,6 +376,10 @@ Future<void> exerciseActivityTypePreference(
     await tester.pumpAndSettle();
     await tapVisible(recentDateOption);
     expect(dateState('Last 7 days'), findsOneWidget);
+    expect(
+      find.text('Uses local calendar dates. Undated events are excluded.'),
+      findsOneWidget,
+    );
     expect(dateOpenerFocus.hasPrimaryFocus, isTrue);
     expect(find.text('3 of 6 loaded activities'), findsOneWidget);
     expect(requests(), before);
@@ -483,6 +487,11 @@ Future<void> exerciseActivityTypePreference(
       findsOneWidget,
     );
     await chooseDate('Date not reported');
+    expect(find.text('Only events without a reported date.'), findsOneWidget);
+    expect(
+      find.text('Uses local calendar dates. Undated events are excluded.'),
+      findsNothing,
+    );
     expect(find.text('1 of 5 loaded activities'), findsOneWidget);
     await typeQuery();
     await expectPreference('reviews');
