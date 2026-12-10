@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -92,6 +94,53 @@ void main() {
     expect(find.text('Build fingerprint copied.'), findsOneWidget);
     await tester.tap(find.text('Leave settings'));
     expect(navigated, isTrue);
+  });
+
+  testWidgets('one copy waits for clipboard acknowledgement before success', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    final semantics = tester.ensureSemantics();
+    final writes = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        writes.add((call.arguments as Map<Object?, Object?>)['text'] as String);
+        await pending.future;
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+
+    try {
+      await tester.pumpWidget(screen);
+      final queuedPress = tester.widget<OutlinedButton>(copy).onPressed!;
+      await tester.tap(copy);
+      queuedPress();
+      await tester.pump();
+      expect(writes, [identity.fingerprint]);
+      expect(tester.widget<OutlinedButton>(copy).onPressed, isNull);
+      expect(
+        tester
+            .getSemantics(find.text('Copying build fingerprint…'))
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      expect(find.text('Build fingerprint copied.'), findsNothing);
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Build fingerprint copied.'), findsOneWidget);
+      expect(find.text('Copying build fingerprint…'), findsNothing);
+      expect(tester.widget<OutlinedButton>(copy).onPressed, isNotNull);
+    } finally {
+      if (!pending.isCompleted) pending.complete();
+      semantics.dispose();
+    }
   });
 
   testWidgets('clipboard failure does not report a successful copy', (

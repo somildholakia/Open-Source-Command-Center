@@ -17,8 +17,14 @@ class BuildIdentitySection extends StatefulWidget {
 
 class _BuildIdentitySectionState extends State<BuildIdentitySection> {
   String? _message;
+  bool _copying = false;
 
   Future<void> _copy(String fingerprint) async {
+    if (!mounted || _copying) return;
+    setState(() {
+      _copying = true;
+      _message = 'Copying build fingerprint…';
+    });
     var message = 'Build fingerprint copied.';
     try {
       await Clipboard.setData(ClipboardData(text: fingerprint));
@@ -28,7 +34,10 @@ class _BuildIdentitySectionState extends State<BuildIdentitySection> {
       message = 'Could not copy. Select the source revision to copy it.';
     }
     if (!mounted) return;
-    setState(() => _message = message);
+    setState(() {
+      _copying = false;
+      _message = message;
+    });
   }
 
   @override
@@ -58,7 +67,7 @@ class _BuildIdentitySectionState extends State<BuildIdentitySection> {
         ),
         AppSpacing.vSpaceXs,
         OutlinedButton.icon(
-          onPressed: () => _copy(fingerprint),
+          onPressed: _copying ? null : () => _copy(fingerprint),
           icon: const Icon(Icons.copy_rounded),
           label: const Text('Copy build fingerprint'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
