@@ -184,6 +184,7 @@ on:
       - improve/daily-counts-date-range
       - improve/home-xp-availability
       - improve/home-streak-announcement
+      - improve/home-daily-quest-evidence
   pull_request:
     branches:
       - main
@@ -372,6 +373,7 @@ on:
       - improve/contribution-date-announcement
       - improve/daily-counts-date-range
       - improve/home-xp-availability
+      - improve/home-streak-announcement
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

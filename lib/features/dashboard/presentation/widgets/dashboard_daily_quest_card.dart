@@ -191,6 +191,11 @@ class DashboardDailyQuestCard extends StatelessWidget {
                       'Waiting for today’s contribution data.',
                     (false, null) => 'Waiting for a public activity snapshot.',
                   }, style: theme.textTheme.bodySmall),
+                  if (item.evidence case final source?)
+                    Text(
+                      'Evidence: ${source.shortLabel}',
+                      style: theme.textTheme.bodySmall,
+                    ),
                 ],
               ],
             ),
@@ -202,12 +207,25 @@ class DashboardDailyQuestCard extends StatelessWidget {
 }
 
 enum _Evidence {
-  savedActivity('Based on your saved public activity.'),
-  loadedActivity('Based on your loaded public activity.'),
-  savedCalendar('Based on your saved contribution calendar.'),
-  loadedCalendar('Based on your loaded contribution calendar.'),
-  recorded('Based on your saved quest history.');
+  savedActivity(
+    'Based on your saved public activity.',
+    'saved public activity',
+  ),
+  loadedActivity(
+    'Based on your loaded public activity.',
+    'loaded public activity',
+  ),
+  savedCalendar(
+    'Based on your saved contribution calendar.',
+    'saved contribution calendar',
+  ),
+  loadedCalendar(
+    'Based on your loaded contribution calendar.',
+    'loaded contribution calendar',
+  ),
+  recorded('Based on your saved quest history.', 'saved quest history');
 
-  const _Evidence(this.label);
+  const _Evidence(this.label, this.shortLabel);
   final String label;
+  final String shortLabel;
 }
