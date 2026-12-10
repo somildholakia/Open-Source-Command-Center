@@ -129,6 +129,18 @@ Future<void> exerciseHomeStreak(WidgetTester tester) async {
     final saved = inCard('Includes saved GitHub data.');
     await waitFor(saved, 'the saved data label');
     expect(inCard('2 days'), findsOneWidget);
+    void expectStreakAnnouncement(String duration) {
+      final semantics = tester.ensureSemantics();
+      try {
+        final node = find.bySemanticsLabel('Current streak: $duration');
+        expect(node, findsOneWidget);
+        expect(tester.getSemantics(node).flagsCollection.isLiveRegion, isTrue);
+      } finally {
+        semantics.dispose();
+      }
+    }
+
+    expectStreakAnnouncement('2 days');
     expect(
       inCard('No activity recorded today. Contribute to keep this run going.'),
       findsOneWidget,
@@ -148,6 +160,7 @@ Future<void> exerciseHomeStreak(WidgetTester tester) async {
     clock = tomorrow;
     await simulateForegroundReturn(tester);
     await waitFor(inCard('0 days'), 'rollover after an unobserved day');
+    expectStreakAnnouncement('0 days');
     expect(inCard('No active streak in the available data.'), findsOneWidget);
     expect(inCard('Longest observed run: 2 days'), findsOneWidget);
     expect(requests(), before);
