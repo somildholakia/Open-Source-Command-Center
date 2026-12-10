@@ -37,56 +37,50 @@ class ContributionsHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Title row with Phase 2 badge
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.xxs,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Contribution Analytics',
-                  style: AppTypography.headingLarge,
-                ),
+            Semantics(
+              header: true,
+              child: Text(
+                'Contribution Analytics',
+                style: AppTypography.headingLarge,
               ),
             ),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
+            Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm,
+                vertical: AppSpacing.xxs,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.secondaryAccent.withValues(alpha: 0.12),
+                borderRadius: AppSpacing.borderRadiusFull,
+                border: Border.all(
+                  color: AppColors.secondaryAccent.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.analytics_rounded,
+                    size: 12,
+                    color: AppColors.secondaryAccent,
                   ),
-                  decoration: BoxDecoration(
-                    color: AppColors.secondaryAccent.withValues(alpha: 0.12),
-                    borderRadius: AppSpacing.borderRadiusFull,
-                    border: Border.all(
-                      color: AppColors.secondaryAccent.withValues(alpha: 0.3),
+                  AppSpacing.hSpaceXxs,
+                  Flexible(
+                    child: Text(
+                      'ANALYTICS',
+                      style: AppTypography.captionSmall.copyWith(
+                        color: AppColors.secondaryAccent,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.analytics_rounded,
-                        size: 12,
-                        color: AppColors.secondaryAccent,
-                      ),
-                      AppSpacing.hSpaceXxs,
-                      Text(
-                        'ANALYTICS',
-                        style: AppTypography.captionSmall.copyWith(
-                          color: AppColors.secondaryAccent,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ),
             ),
           ],
