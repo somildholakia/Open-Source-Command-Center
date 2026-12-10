@@ -112,9 +112,15 @@ class _StreakCard extends StatelessWidget {
                   : 'No activity data is available for a streak yet.',
             )
           else ...[
-            Text(
-              _days(streak.currentStreak),
-              style: AppTypography.streakCounter.copyWith(fontSize: 24),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              label: 'Current streak: ${_days(streak.currentStreak)}',
+              excludeSemantics: true,
+              child: Text(
+                _days(streak.currentStreak),
+                style: AppTypography.streakCounter.copyWith(fontSize: 24),
+              ),
             ),
             AppSpacing.vSpaceXs,
             Text(
