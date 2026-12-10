@@ -53,15 +53,20 @@ Future<void> exerciseActivityDetailsScope(
   final prefs = await SharedPreferences.getInstance();
   final stored = SharedPrefsConnectionStore(prefs);
   final cache = LocalSnapshotStore(prefs);
-  DeveloperActivity event(String label, String reference) => sampleActivity(
+  DeveloperActivity event(
+    String label,
+    String reference, {
+    bool reported = true,
+  }) => DeveloperActivity(
     id: 'synthetic-reused-id',
     type: DeveloperActivityType.pullRequestReviewed,
     repository: '$username/fixture-repo',
     title: label,
     identifier: reference,
     timestamp: DateTime(2026, 3, 18, 12),
+    timestampReported: reported,
   );
-  final first = event(title, '#101');
+  final first = event(title, '#101', reported: false);
   await stored.save(
     ProviderConnectionRecord.connected(
       providerId: 'github',
@@ -215,6 +220,12 @@ Future<void> exerciseActivityDetailsScope(
     expect(inside(find.text('Saved activity')), findsOneWidget);
     expect(inside(find.text('#101')), findsOneWidget);
     expect(inside(find.text('Date and time (local)')), findsOneWidget);
+    final missingTimeHelp = inside(
+      find.text(
+        'Refresh Activity to check whether GitHub reports the original time.',
+      ),
+    );
+    expect(missingTimeHelp, findsOneWidget);
     await copyReference(
       '$username/fixture-repo#101',
       finishWrite: finishFirstClipboardWrite,
@@ -229,6 +240,7 @@ Future<void> exerciseActivityDetailsScope(
     );
     expect(inside(find.text(refreshed)), findsOneWidget);
     expect(inside(find.text('Synced activity')), findsOneWidget);
+    expect(missingTimeHelp, findsNothing);
     expect(inside(find.text(title)), findsNothing);
     expect(inside(find.text('Reference copied.')), findsNothing);
     await copyReference('$username/fixture-repo#102');

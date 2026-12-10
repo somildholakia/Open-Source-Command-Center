@@ -137,6 +137,11 @@ class _EventDetails extends StatelessWidget {
                 ? '$date • $time'
                 : 'Exact event time was not recorded.',
           ),
+          if (!event.timestampReported)
+            Text(
+              'Refresh Activity to check whether GitHub reports the original time.',
+              style: theme.textTheme.bodySmall,
+            ),
         ],
       ),
     );
