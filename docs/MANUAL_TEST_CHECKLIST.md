@@ -542,7 +542,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   removing GitHub, and after a removal failure until resolved. The installed
   offline test uses Android's clipboard and synthetic data only.
 - [ ] In **Profile → Settings → Progression**, rapidly activate Reset twice.
-  Only one confirmation should open; Cancel closes it and history stays. Confirm a reset and check that **Clearing history…** cannot
+  Only one confirmation should open; Cancel has initial keyboard focus. Press
+  Enter without moving focus: the dialog closes and history stays. Confirm a reset and check that **Clearing history…** cannot
   be repeated while storage is pending. A failure leaves the history usable
   and offers another attempt, without a success message. Retrying clears
   only the current account after storage acknowledges it; current activity

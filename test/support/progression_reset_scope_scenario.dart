@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -155,7 +156,14 @@ Future<void> exerciseProgressionResetScope(WidgetTester tester) async {
       find.text('Reset progression history?', skipOffstage: false),
       findsOneWidget,
     );
-    await tap(cancel);
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<TextButton>(),
+      same(tester.widget<TextButton>(cancel)),
+      reason: 'The safe action receives initial keyboard focus.',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
     expect(dialog, findsNothing);
     expect(history.clears, isEmpty);
 
