@@ -195,6 +195,7 @@ on:
       - improve/build-fingerprint-copy-state
       - improve/disconnect-single-confirmation
       - improve/scope-sign-out-dismissal
+      - improve/milestone-path-spoken-rows
   pull_request:
     branches:
       - main
@@ -394,6 +395,7 @@ on:
       - improve/progression-reset-safe-focus
       - improve/build-fingerprint-copy-state
       - improve/disconnect-single-confirmation
+      - improve/scope-sign-out-dismissal
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

@@ -639,7 +639,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In **Progress**, compare **Level milestones** with current tracked XP.
   The nearest unmet checkpoint states how much XP remains and its total target.
   **View milestone path** lists Levels 2, 5 and 7 with reached, next, and
-  upcoming text. It uses saved progress offline, makes no request when
+  upcoming text. A screen reader reads the level, title, status, and XP target
+  together for each checkpoint. It uses saved progress offline, makes no request when
   expanded, and disappears while disconnecting or when progress is
   unavailable. After refresh, use the new current XP, not an unlock history.
 - [ ] Weekly quests keep one completion through the local Monday–Sunday

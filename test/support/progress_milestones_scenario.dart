@@ -109,6 +109,7 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
       ),
   ];
 
+  final semantics = tester.ensureSemantics();
   try {
     await tester.pumpWidget(
       App(
@@ -148,6 +149,18 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(inCard('Next · 100 XP'), findsOneWidget);
     expect(inCard('Upcoming · 1,000 XP'), findsOneWidget);
     expect(inCard('Upcoming · 2,100 XP'), findsOneWidget);
+    await tester.ensureVisible(inCard('Next · 100 XP'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel('Level 2, RISING DEVELOPER. Next. 100 XP target.'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(inCard('Upcoming · 1,000 XP'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel('Level 5, MAINTAINER. Upcoming. 1,000 XP target.'),
+      findsOneWidget,
+    );
     expect(requests(), before);
 
     provider
@@ -173,6 +186,16 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(nextMeter.semanticsValue, '${xp * 100 ~/ 1000}');
     expect(inCard('Reached · 100 XP'), findsOneWidget);
     expect(inCard('Next · 1,000 XP'), findsOneWidget);
+    await tester.ensureVisible(inCard('Next · 1,000 XP'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel('Level 5, MAINTAINER. Next. 1,000 XP target.'),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Level 5, MAINTAINER. Upcoming. 1,000 XP target.'),
+      findsNothing,
+    );
     expect(requests(), [for (final count in before) count + 1]);
 
     provider.activities = history(50);
@@ -225,6 +248,7 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(requests(), [for (final count in before) count + 3]);
     expect(tester.takeException(), isNull);
   } finally {
+    semantics.dispose();
     if (!remove.isCompleted) remove.complete();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
