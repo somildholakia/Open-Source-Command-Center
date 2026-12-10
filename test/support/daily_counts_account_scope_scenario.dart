@@ -148,6 +148,16 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     }
     expect(inSheet(find.text('Saved calendar')), findsOneWidget);
     expect(savedCoverage, findsOneWidget);
+    final date = MaterialLocalizations.of(tester.element(sheet))
+        .formatMediumDate;
+    expect(
+      inSheet(
+        find.text(
+          'Eligible dates: ${date(DateTime(2026, 3, 16))} to ${date(fetched)}',
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isFalse);
     await exhibitCount(oldCount);
   }
