@@ -131,6 +131,14 @@ Future<void> exerciseContributionPeakDay(WidgetTester tester) async {
     );
     await tap(nav('/contributions'));
     expect(inCard('Based on saved calendar'), findsOneWidget);
+    final analyticsTitle = find.text('Contribution Analytics');
+    expect(analyticsTitle, findsOneWidget);
+    expect(
+      find.ancestor(of: analyticsTitle, matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    expect(tester.getSize(analyticsTitle).width, lessThanOrEqualTo(800));
+
     expectPeak(DateTime(2026, 2, 4), 20);
     expect(inCard('5 of 366 selected dates reported'), findsOneWidget);
     expect(inCard('Tied across 2 dates. Showing the latest.'), findsOneWidget);
