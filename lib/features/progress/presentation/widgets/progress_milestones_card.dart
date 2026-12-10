@@ -108,25 +108,15 @@ class ProgressMilestonesCard extends StatelessWidget {
                   Text('Current tracked XP: ${number(progress.xp)}'),
                   AppSpacing.vSpaceXs,
                   for (final (index, milestone) in milestones.indexed)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Level ${milestone.level} · ${milestone.title}',
-                            style: theme.titleSmall,
-                          ),
-                          Text(
-                            '${milestone.reached
-                                ? 'Reached'
-                                : index == nearest
-                                ? 'Next'
-                                : 'Upcoming'} · '
-                            '${number(milestone.requiredXp)} XP',
-                          ),
-                        ],
-                      ),
+                    _MilestonePathRow(
+                      level: milestone.level,
+                      title: milestone.title,
+                      targetXp: number(milestone.requiredXp),
+                      status: milestone.reached
+                          ? 'Reached'
+                          : index == nearest
+                          ? 'Next'
+                          : 'Upcoming',
                     ),
                   const Text(
                     'These checkpoints use your current tracked XP. They can '
@@ -136,6 +126,43 @@ class ProgressMilestonesCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A single screen-reader stop keeps the status associated with its checkpoint.
+class _MilestonePathRow extends StatelessWidget {
+  const _MilestonePathRow({
+    required this.level,
+    required this.title,
+    required this.targetXp,
+    required this.status,
+  });
+
+  final int level;
+  final String title;
+  final String targetXp;
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: 'Level $level, $title. $status. $targetXp XP target.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Level $level · $title',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            Text('$status · $targetXp XP'),
+          ],
         ),
       ),
     );
