@@ -740,16 +740,23 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
               day.status == ContributionDayStatus.observed && day.count >= 0,
         )
         .toList(growable: false);
-    final eligibleCount = days
+    final eligibleDays = days
         ?.where(
           (day) =>
               day.status == ContributionDayStatus.observed ||
               day.status == ContributionDayStatus.missing,
         )
-        .length;
+        .toList(growable: false);
+    final eligibleCount = eligibleDays?.length;
     final visibleDays = _reportedOnly ? reported : days;
     final theme = Theme.of(context);
     final localizations = MaterialLocalizations.of(context);
+    final dateRange = eligibleDays == null || eligibleDays.isEmpty
+        ? 'Dates from the heatmap page you opened.'
+        : eligibleDays.length == 1
+        ? 'Eligible date: ${localizations.formatMediumDate(eligibleDays.first.date)}'
+        : 'Eligible dates: ${localizations.formatMediumDate(eligibleDays.first.date)} '
+              'to ${localizations.formatMediumDate(eligibleDays.last.date)}';
     final filterStatus = switch (visibleDays?.length) {
       null => null,
       0 =>
@@ -835,7 +842,7 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
                               style: theme.textTheme.titleSmall,
                             ),
                             AppSpacing.vSpaceXxs,
-                            Text('Dates from the heatmap page you opened.'),
+                            Text(dateRange),
                             if (coverage != null) ...[
                               AppSpacing.vSpaceXxs,
                               Text(coverage),

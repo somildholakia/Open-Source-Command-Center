@@ -181,6 +181,7 @@ on:
       - improve/contribution-stat-labels
       - improve/contribution-heading-reflow
       - improve/contribution-date-announcement
+      - improve/daily-counts-date-range
   pull_request:
     branches:
       - main
@@ -366,6 +367,7 @@ on:
       - improve/contribution-trend-cutoff
       - improve/contribution-stat-labels
       - improve/contribution-heading-reflow
+      - improve/contribution-date-announcement
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
