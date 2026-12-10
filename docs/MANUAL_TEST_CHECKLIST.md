@@ -401,8 +401,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   its badges from an already open dialog. The installed synthetic fixture
   checks the real Profile workflow and account isolation.
 - [ ] In **Profile**, open **Share GitHub profile** offline. Check that only the
-  current connected account's canonical GitHub URL is shown. Closing without
-  copying leaves the clipboard unchanged. **Copy public link** copies exactly
+  current connected account's canonical GitHub URL is shown. **Close** has
+  initial keyboard focus; pressing Enter closes without changing the clipboard. **Copy public link** copies exactly
   that URL without sending it, opening a browser, or refreshing. The action
   is unavailable in local preview and when disconnecting or disconnected.
   Reconnecting as another account must not offer the old link. The installed
