@@ -149,9 +149,9 @@ class _EarnedAchievementsDialogState extends State<_EarnedAchievementsDialog> {
                   _activeAccount(widget.integration.state) != widget.account
               ? null
               : _loadedProgress(state, widget.account);
-          final earned = progress?.intelligence.achievements.where(
-            (badge) => badge.unlocked,
-          );
+          final earned = progress?.intelligence.achievements
+              .where((badge) => badge.unlocked)
+              .toList(growable: false);
           return AlertDialog(
             insetPadding: const EdgeInsets.symmetric(
               horizontal: 16,
@@ -177,11 +177,20 @@ class _EarnedAchievementsDialogState extends State<_EarnedAchievementsDialog> {
                       AppSpacing.vSpaceSm,
                       if (earned!.isEmpty)
                         const Text('No achievements unlocked yet.')
-                      else
+                      else ...[
+                        Semantics(
+                          container: true,
+                          liveRegion: true,
+                          child: Text(
+                            '${earned.length} earned ${earned.length == 1 ? 'achievement' : 'achievements'}',
+                          ),
+                        ),
+                        AppSpacing.vSpaceSm,
                         for (final badge in earned) ...[
                           ProgressAchievementCard(status: badge),
                           AppSpacing.vSpaceSm,
                         ],
+                      ],
                     ],
                   ),
             actions: [

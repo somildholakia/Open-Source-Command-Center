@@ -403,6 +403,12 @@ Future<void> exerciseOfflineAccount(
     await tester.tap(achievements);
     await tester.pumpAndSettle();
     expect(earnedDialog, findsOneWidget);
+    final countLabel =
+        '$count earned ${count == 1 ? 'achievement' : 'achievements'}';
+    expect(
+      find.descendant(of: earnedDialog, matching: find.text(countLabel)),
+      findsOneWidget,
+    );
     final cards = find.descendant(
       of: earnedDialog,
       matching: find.byType(ProgressAchievementCard),
