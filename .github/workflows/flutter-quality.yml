@@ -192,6 +192,7 @@ on:
       - improve/activity-feed-end-guidance
       - improve/achievement-meter-name
       - improve/progression-reset-safe-focus
+      - improve/build-fingerprint-copy-state
   pull_request:
     branches:
       - main
@@ -388,6 +389,7 @@ on:
       - improve/activity-missing-time-guidance
       - improve/activity-feed-end-guidance
       - improve/achievement-meter-name
+      - improve/progression-reset-safe-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

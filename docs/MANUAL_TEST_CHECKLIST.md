@@ -184,7 +184,9 @@ device serials and unredacted screenshots in any shared report.
 - [ ] Launch the app and confirm the splash/login flow opens without a crash.
 - [ ] Under **Profile → Settings → About**, compare **Source revision** with
   the full expected SHA. Use **Copy build fingerprint** to record the version
-  and Git revision in the QA report. This also works in offline local preview.
+  and Git revision in the QA report. Wait for the copy confirmation. While
+  copying, the button is unavailable to prevent duplicate writes. This works
+  in offline local preview.
   If the app reports no source stamp or the revision differs, do not attribute
   results to that commit. The fingerprint does not identify a signature or
   environment configuration; the receipt's hash identifies the APK bytes.
