@@ -6,6 +6,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/widgets/responsive_layout.dart';
 import '../../../auth/presentation/bloc/auth.dart';
+import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 
 /// Header section for the Dashboard.
@@ -14,7 +15,7 @@ import '../../../progress/presentation/bloc/intelligence_bloc.dart';
 /// - Online status badge with command center tag
 /// - Dynamic user greeting bound to [AuthBloc]
 /// - Level chip and XP bar bound to the derived [IntelligenceBloc] state
-///   (real values once GitHub data is available, zeroed until then)
+///   (unavailable until GitHub data supports a numeric XP value)
 class DashboardHeader extends StatelessWidget {
   const DashboardHeader({super.key});
 
@@ -163,10 +164,21 @@ class _XpProgressPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    final account = context.select((IntegrationBloc integration) {
+      final state = integration.state;
+      final account = state.connection?.account;
+      return account != null &&
+              state.isConnected &&
+              !state.isDisconnecting &&
+              !state.needsDisconnectRetry
+          ? '${account.providerId}:${account.username}'
+          : null;
+    });
     return BlocBuilder<IntelligenceBloc, IntelligenceState>(
       buildWhen: (previous, current) =>
           previous.intelligence.level != current.intelligence.level ||
-          previous.hasData != current.hasData,
+          previous.hasData != current.hasData ||
+          previous.accountId != current.accountId,
       builder: (context, state) {
         final level = state.intelligence.level;
 
@@ -180,51 +192,66 @@ class _XpProgressPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ResponsiveSummaryLine(
-                children: [
-                  Text(
-                    'XP Progress',
+              if (!state.hasData ||
+                  account == null ||
+                  state.accountId != account)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    'XP progress unavailable',
                     style: AppTypography.labelSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                )
+              else ...[
+                ResponsiveSummaryLine(
+                  children: [
+                    Text(
+                      'XP Progress',
+                      style: AppTypography.labelSmall.copyWith(
+                        color: colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
                     ),
-                  ),
-                  Text(
-                    '${level.xpIntoLevel} / ${level.xpForNextLevel} XP',
-                    style: AppTypography.monoSmall.copyWith(
-                      color: colorScheme.primary,
-                      fontWeight: FontWeight.w600,
+                    Text(
+                      '${level.xpIntoLevel} / ${level.xpForNextLevel} XP',
+                      style: AppTypography.monoSmall.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                AppSpacing.vSpaceXs,
+                Semantics(
+                  label:
+                      'Level ${level.level} progress '
+                      '${(level.progress * 100).round()} percent',
+                  child: ClipRRect(
+                    borderRadius: AppSpacing.borderRadiusFull,
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: level.progress),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 500),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, value, _) {
+                        return LinearProgressIndicator(
+                          value: value,
+                          minHeight: AppSpacing.xpBarHeight,
+                          backgroundColor: colorScheme.surfaceContainerHighest,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            colorScheme.primary,
+                          ),
+                        );
+                      },
                     ),
                   ),
-                ],
-              ),
-              AppSpacing.vSpaceXs,
-              Semantics(
-                label:
-                    'Level ${level.level} progress '
-                    '${(level.progress * 100).round()} percent',
-                child: ClipRRect(
-                  borderRadius: AppSpacing.borderRadiusFull,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween<double>(begin: 0, end: level.progress),
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 500),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, value, _) {
-                      return LinearProgressIndicator(
-                        value: value,
-                        minHeight: AppSpacing.xpBarHeight,
-                        backgroundColor: colorScheme.surfaceContainerHighest,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          colorScheme.primary,
-                        ),
-                      );
-                    },
-                  ),
                 ),
-              ),
+              ],
             ],
           ),
         );

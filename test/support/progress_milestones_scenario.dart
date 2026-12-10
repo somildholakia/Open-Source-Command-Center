@@ -126,6 +126,8 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
       () => progress.state.isStale && !progress.state.busy,
       'offline snapshot restore',
     );
+    expect(find.text('0 / 100 XP'), findsOneWidget);
+    expect(find.text('XP progress unavailable'), findsNothing);
     await tap(progressNav);
     expect(inCard('Saved or incomplete progress'), findsOneWidget);
     expect(inCard('Next: Level 2 · RISING DEVELOPER'), findsOneWidget);
@@ -217,6 +219,9 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     );
     expect(find.byType(ProgressPage), findsOneWidget);
     expect(card, findsNothing);
+    await tap(nav('/'));
+    expect(find.text('XP progress unavailable'), findsOneWidget);
+    expect(find.text('0 / 100 XP'), findsNothing);
     expect(requests(), [for (final count in before) count + 3]);
     expect(tester.takeException(), isNull);
   } finally {
