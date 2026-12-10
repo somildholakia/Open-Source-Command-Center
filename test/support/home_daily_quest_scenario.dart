@@ -189,6 +189,8 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     expect(inCard('Push 1 commit today.'), findsOneWidget);
     expect(inCard('Leave 1 pull request review today.'), findsOneWidget);
     expect(inCard('Waiting for a public activity snapshot.'), findsNWidgets(2));
+    expect(inCard('Evidence: saved contribution calendar'), findsOneWidget);
+    expect(inCard('Evidence: saved public activity'), findsNothing);
     expect(requests(), before);
 
     // With no new request, a genuine foreground return shifts the quest
@@ -255,6 +257,8 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     expect(inCard('Daily Commit'), findsNWidgets(2));
     expect(inCard('Completed'), findsOneWidget);
     expect(inCard('Based on your loaded public activity.'), findsOneWidget);
+    expect(inCard('Evidence: loaded contribution calendar'), findsOneWidget);
+    expect(inCard('Evidence: loaded public activity'), findsNWidgets(2));
     expect(inCard('Waiting for a public activity snapshot.'), findsNothing);
     expect(requests(), [for (final count in before) count + 1]);
 
