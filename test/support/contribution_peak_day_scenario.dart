@@ -185,6 +185,13 @@ Future<void> exerciseContributionPeakDay(WidgetTester tester) async {
     );
     expect(inCard('1 of 3 selected dates reported'), findsOneWidget);
     expect(inCard('No contributions on the reported days.'), findsOneWidget);
+    final overviewSemantics = tester.ensureSemantics();
+    try {
+      expect(find.bySemanticsLabel('Contributions: 0'), findsOneWidget);
+      expect(find.bySemanticsLabel('Active Days: 0'), findsOneWidget);
+    } finally {
+      overviewSemantics.dispose();
+    }
     expect(jump, findsNothing);
 
     await tap(chip('Last 12 Months'));

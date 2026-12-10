@@ -28,75 +28,80 @@ class ContributionStatCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Container(
-      padding: AppSpacing.cardPaddingCompactInsets,
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: AppSpacing.borderRadiusMd,
-        border: Border.all(
-          color: accentColor.withValues(alpha: 0.25),
-          width: 1,
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: subtext.isEmpty ? '$label: $value' : '$label: $value. $subtext',
+      child: Container(
+        padding: AppSpacing.cardPaddingCompactInsets,
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: AppSpacing.borderRadiusMd,
+          border: Border.all(
+            color: accentColor.withValues(alpha: 0.25),
+            width: 1,
+          ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: EdgeInsets.all(AppSpacing.xxs),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.15),
-                  borderRadius: AppSpacing.borderRadiusXs,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: EdgeInsets.all(AppSpacing.xxs),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.15),
+                    borderRadius: AppSpacing.borderRadiusXs,
+                  ),
+                  child: Icon(
+                    icon,
+                    color: accentColor,
+                    size: AppSpacing.iconSizeSmall,
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  color: accentColor,
-                  size: AppSpacing.iconSizeSmall,
-                ),
-              ),
-              if (subtext.isNotEmpty) ...[
-                AppSpacing.hSpaceXs,
-                Flexible(
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: AppSpacing.xs,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.1),
-                      borderRadius: AppSpacing.borderRadiusXs,
-                    ),
-                    child: Text(
-                      subtext,
-                      style: AppTypography.captionSmall.copyWith(
-                        color: accentColor,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 9,
+                if (subtext.isNotEmpty) ...[
+                  AppSpacing.hSpaceXs,
+                  Flexible(
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xs,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.1),
+                        borderRadius: AppSpacing.borderRadiusXs,
+                      ),
+                      child: Text(
+                        subtext,
+                        style: AppTypography.captionSmall.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 9,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
-            ],
-          ),
-          AppSpacing.vSpaceXxs,
-          Text(
-            value,
-            style: AppTypography.monoLarge.copyWith(color: accentColor),
-          ),
-          AppSpacing.vSpaceXxs,
-          Text(
-            label,
-            style: AppTypography.captionMedium.copyWith(
-              color: colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
             ),
-          ),
-        ],
+            AppSpacing.vSpaceXxs,
+            Text(
+              value,
+              style: AppTypography.monoLarge.copyWith(color: accentColor),
+            ),
+            AppSpacing.vSpaceXxs,
+            Text(
+              label,
+              style: AppTypography.captionMedium.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
