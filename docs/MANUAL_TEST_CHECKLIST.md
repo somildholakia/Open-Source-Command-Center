@@ -567,7 +567,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   that snapshots stay intact after the failed attempt and are cleared only
   after a successful retry.
 - [ ] Open Profile’s **Disconnect GitHub?** dialog and review the named
-  account. Cancel leaves access alone. If the connection changes while
+  account. Rapidly opening the action twice still shows only one dialog.
+  Cancel closes it and leaves access alone. If the connection changes while
   the dialog is open, it offers only **Close**; even an old queued action
   cannot detach the replacement. Restoring the same saved connection also
   requires a fresh confirmation. A fresh confirmation still disconnects

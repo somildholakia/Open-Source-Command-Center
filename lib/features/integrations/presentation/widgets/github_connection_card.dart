@@ -21,8 +21,15 @@ import 'github_authorization_prompt_card.dart';
 ///
 /// Contains no provider/API code — all data and actions go through
 /// [IntegrationBloc].
-class GithubConnectionCard extends StatelessWidget {
+class GithubConnectionCard extends StatefulWidget {
   const GithubConnectionCard({super.key});
+
+  @override
+  State<GithubConnectionCard> createState() => _GithubConnectionCardState();
+}
+
+class _GithubConnectionCardState extends State<GithubConnectionCard> {
+  bool _disconnectConfirmationOpen = false;
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +67,10 @@ class GithubConnectionCard extends StatelessWidget {
           case IntegrationPhase.disconnected:
             return const _DisconnectedCard();
           case IntegrationPhase.connected:
-            return _ConnectedCard(state: state);
+            return _ConnectedCard(
+              state: state,
+              onDisconnect: _confirmDisconnect,
+            );
           case IntegrationPhase.expired:
             return const _ExpiredCard();
           case IntegrationPhase.error:
@@ -68,6 +78,80 @@ class GithubConnectionCard extends StatelessWidget {
         }
       },
     );
+  }
+
+  Future<void> _confirmDisconnect(ConnectedAccount displayedAccount) async {
+    if (!mounted || _disconnectConfirmationOpen) return;
+    final context = this.context;
+    final bloc = context.read<IntegrationBloc>();
+    final confirmation = bloc.disconnectConfirmationFor(displayedAccount);
+    if (confirmation == null) return;
+    bool? confirmed;
+    _disconnectConfirmationOpen = true;
+    try {
+      confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => BlocBuilder<IntegrationBloc, IntegrationState>(
+          bloc: bloc,
+          builder: (_, _) {
+            final allowed = bloc.canConfirmDisconnect(confirmation);
+            return AlertDialog(
+              scrollable: true,
+              title: const Text('Disconnect GitHub?'),
+              content: allowed
+                  ? Text(
+                      'Remove access for @${confirmation.username} and clear '
+                      'that account’s local GitHub data. You can reconnect any time.',
+                    )
+                  : Semantics(
+                      liveRegion: true,
+                      child: const Text(
+                        'This disconnect confirmation is no longer valid.',
+                      ),
+                    ),
+              actions: [
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () {
+                    if (!dialogContext.mounted ||
+                        ModalRoute.of(dialogContext)?.isCurrent != true) {
+                      return;
+                    }
+                    Navigator.of(dialogContext).pop(false);
+                  },
+                  child: Text(allowed ? 'Cancel' : 'Close'),
+                ),
+                if (allowed)
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () {
+                      // A queued tap must not pop a newer route or authorize
+                      // removal for a connection that was not in this dialog.
+                      if (!dialogContext.mounted ||
+                          ModalRoute.of(dialogContext)?.isCurrent != true ||
+                          !bloc.canConfirmDisconnect(confirmation)) {
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop(true);
+                    },
+                    child: const Text('Disconnect'),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
+    } finally {
+      _disconnectConfirmationOpen = false;
+    }
+    if (confirmed != true ||
+        !context.mounted ||
+        !bloc.canConfirmDisconnect(confirmation)) {
+      return;
+    }
+    bloc.add(IntegrationDisconnectRequested(confirmation: confirmation));
   }
 }
 
@@ -200,7 +284,9 @@ class _DisconnectedCard extends StatelessWidget {
 class _ConnectedCard extends StatelessWidget {
   final IntegrationState state;
 
-  const _ConnectedCard({required this.state});
+  final ValueChanged<ConnectedAccount> onDisconnect;
+
+  const _ConnectedCard({required this.state, required this.onDisconnect});
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +417,7 @@ class _ConnectedCard extends StatelessWidget {
               final disconnectButton = TextButton.icon(
                 onPressed: account == null || account.username.isEmpty
                     ? null
-                    : () => _confirmDisconnect(context, account),
+                    : () => onDisconnect(account),
                 icon: const Icon(Icons.link_off_rounded, size: 18),
                 label: const Text(
                   'Disconnect',
@@ -363,73 +449,6 @@ class _ConnectedCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _confirmDisconnect(
-    BuildContext context,
-    ConnectedAccount displayedAccount,
-  ) async {
-    if (!context.mounted) return;
-    final bloc = context.read<IntegrationBloc>();
-    final confirmation = bloc.disconnectConfirmationFor(displayedAccount);
-    if (confirmation == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) =>
-          BlocBuilder<IntegrationBloc, IntegrationState>(
-            bloc: bloc,
-            builder: (_, _) {
-              final allowed = bloc.canConfirmDisconnect(confirmation);
-              return AlertDialog(
-                scrollable: true,
-                title: const Text('Disconnect GitHub?'),
-                content: allowed
-                    ? Text(
-                        'Remove access for @${confirmation.username} and clear '
-                        'that account’s local GitHub data. You can reconnect any time.',
-                      )
-                    : Semantics(
-                        liveRegion: true,
-                        child: const Text(
-                          'This disconnect confirmation is no longer valid.',
-                        ),
-                      ),
-                actions: [
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: Text(allowed ? 'Cancel' : 'Close'),
-                  ),
-                  if (allowed)
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                      ),
-                      onPressed: () {
-                        // A queued tap must not pop a newer route or authorize
-                        // removal for a connection that was not in this dialog.
-                        if (!dialogContext.mounted ||
-                            ModalRoute.of(dialogContext)?.isCurrent != true ||
-                            !bloc.canConfirmDisconnect(confirmation)) {
-                          return;
-                        }
-                        Navigator.of(dialogContext).pop(true);
-                      },
-                      child: const Text('Disconnect'),
-                    ),
-                ],
-              );
-            },
-          ),
-    );
-    if (confirmed != true ||
-        !context.mounted ||
-        !bloc.canConfirmDisconnect(confirmation)) {
-      return;
-    }
-    bloc.add(IntegrationDisconnectRequested(confirmation: confirmation));
   }
 }
 
