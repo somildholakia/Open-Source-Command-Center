@@ -277,7 +277,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await tester.pumpAndSettle();
     await revealOnRoute(
       explorerText(
-        'No matching repositories. Try another name, description, or language.',
+        'No matches in the loaded list. Try another name, description, or language.',
       ),
     );
     await revealSearch();
@@ -359,7 +359,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     const activeFiltersText = 'Filters: Public only, Forks only';
     const noMatchText =
-        'No matching repositories. Change the search or clear filters.';
+        'No matches in the loaded list. Change the search or clear filters.';
     final activeFiltersLabel = explorerText(activeFiltersText);
     final emptyResult = explorerText(noMatchText);
     await revealOnRoute(activeFiltersLabel);
@@ -547,7 +547,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     await updateSearchQuery('NO_MATCH');
     await revealOnRoute(
       explorerText(
-        'No matching repositories. Change the search or clear filters.',
+        'No matches in the loaded list. Change the search or clear filters.',
       ),
     );
     await updateSearchQuery('LAB');

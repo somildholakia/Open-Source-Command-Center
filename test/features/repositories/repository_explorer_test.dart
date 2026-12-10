@@ -129,7 +129,10 @@ void main() {
       await tester.enterText(find.byType(TextField), 'unmatched');
       await tester.pump();
       expect(find.byType(RepositoryCard), findsNothing);
-      expect(find.textContaining('No matching repositories'), findsOneWidget);
+      expect(
+        find.textContaining('No matches in the loaded list.'),
+        findsOneWidget,
+      );
       await tester.tap(find.byTooltip('Clear search'));
       await tester.pump();
       expect(find.text('12 of 12 loaded repositories'), findsOneWidget);

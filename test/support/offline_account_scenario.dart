@@ -765,7 +765,7 @@ Future<void> exerciseOfflineAccount(
   await tester.testTextInput.receiveAction(TextInputAction.search);
   await tester.pumpAndSettle();
   final emptyFilters = find.text(
-    'No matching repositories. Change the search or clear filters.',
+    'No matches in the loaded list. Change the search or clear filters.',
   );
   await revealOnHome(emptyFilters);
   final clearFilters = find.widgetWithText(

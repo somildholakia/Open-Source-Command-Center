@@ -376,8 +376,8 @@ class _RepositoryExplorerState extends State<RepositoryExplorer> {
                 child: Text(
                   matches.isEmpty
                       ? activeFilters.isEmpty
-                            ? 'No matching repositories. Try another name, description, or language.'
-                            : 'No matching repositories. Change the search or clear filters.'
+                            ? 'No matches in the loaded list. Try another name, description, or language.'
+                            : 'No matches in the loaded list. Change the search or clear filters.'
                       : '${matches.length} of ${repositories.length} loaded repositories',
                 ),
               ),
