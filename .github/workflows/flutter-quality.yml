@@ -177,6 +177,7 @@ on:
       - improve/profile-calendar-status-action
       - improve/profile-earned-achievement-count
       - improve/contribution-peak-announcement
+      - improve/contribution-trend-cutoff
   pull_request:
     branches:
       - main
@@ -358,6 +359,7 @@ on:
       - improve/profile-repository-caption-announcement
       - improve/profile-calendar-status-action
       - improve/profile-earned-achievement-count
+      - improve/contribution-peak-announcement
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
