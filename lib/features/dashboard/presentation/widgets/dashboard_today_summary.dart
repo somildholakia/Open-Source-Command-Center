@@ -156,9 +156,20 @@ class _TodayFact extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: text.labelMedium?.copyWith(color: foreground)),
-        AppSpacing.vSpaceXxs,
-        Text(value, style: text.titleMedium),
+        Semantics(
+          container: true,
+          liveRegion: true,
+          excludeSemantics: true,
+          label: '$label: $value',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: text.labelMedium?.copyWith(color: foreground)),
+              AppSpacing.vSpaceXxs,
+              Text(value, style: text.titleMedium),
+            ],
+          ),
+        ),
         if (note case final explanation?) ...[
           AppSpacing.vSpaceXxs,
           Text(explanation, style: text.bodySmall?.copyWith(color: foreground)),

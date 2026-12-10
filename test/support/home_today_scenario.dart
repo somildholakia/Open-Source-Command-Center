@@ -118,6 +118,20 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await tester.ensureVisible(inToday('0 contributions reported today'));
     await tester.pumpAndSettle();
     expect(inToday('Saved contribution calendar'), findsOneWidget);
+    void expectFactAnnouncement(String label) {
+      final semantics = tester.ensureSemantics();
+      try {
+        final item = find.bySemanticsLabel(label);
+        expect(item, findsOneWidget);
+        expect(tester.getSemantics(item).flagsCollection.isLiveRegion, isTrue);
+      } finally {
+        semantics.dispose();
+      }
+    }
+
+    expectFactAnnouncement(
+      'Saved contribution calendar: 0 contributions reported today',
+    );
     expect(inToday('1 loaded public event dated today'), findsOneWidget);
     expect(inToday('Saved public activity'), findsOneWidget);
     expect(inToday('Undated events aren’t counted.'), findsOneWidget);
@@ -150,6 +164,9 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await tester.tap(refresh);
     await awaitText('3 contributions reported today');
     expect(inToday('Loaded contribution calendar'), findsOneWidget);
+    expectFactAnnouncement(
+      'Loaded contribution calendar: 3 contributions reported today',
+    );
     expect(oldCalendarNote, findsNothing);
     expect(inToday('1 loaded public event dated today'), findsOneWidget);
     expect(inToday('Loaded public activity'), findsOneWidget);
