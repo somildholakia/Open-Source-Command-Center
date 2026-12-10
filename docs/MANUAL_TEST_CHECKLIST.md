@@ -477,7 +477,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   even after rapid taps. No provider fetch or browser opens. Disconnecting
   clears the disclosure and ignores callbacks from old rows.
 - [ ] In **Profile → Repositories**, use **Browse loaded repositories** with
-  one or two saved entries. Search and filter the list offline and inspect
+  one or two saved entries. Search and filter the list offline. No-match
+  feedback names the loaded list, not the whole account. Inspect
   **View activity** on a result. When no repository matches, **Reset
   repository search and filters** restores the loaded list in the same sort
   order without fetching. Back from Activity restores the search and
