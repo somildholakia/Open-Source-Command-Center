@@ -59,6 +59,7 @@ class App extends StatefulWidget {
 class _AppState extends State<App> with WidgetsBindingObserver {
   late final GoRouter _router;
   final _authMessenger = GlobalKey<ScaffoldMessengerState>();
+  AuthSignOutFailed? _shownSignOutFailure;
   String? _lastConnectedAccountId;
   bool _demoSessionActive = false;
   final _achievementPreference = AchievementNoticePreference();
@@ -295,10 +296,12 @@ class _AppState extends State<App> with WidgetsBindingObserver {
             }
           } else if (state is AuthSigningOut) {
             _resetAchievementSession();
+            _shownSignOutFailure = null;
             _authMessenger.currentState?.hideCurrentSnackBar();
           } else if (state is AuthSignOutFailed) {
             final messenger = _authMessenger.currentState;
             if (messenger != null) {
+              _shownSignOutFailure = state;
               final auth = context.read<AuthBloc>();
               final colors = Theme.of(messenger.context).colorScheme;
               messenger.showSnackBar(
@@ -329,7 +332,8 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                             onPressed: () {
                               if (messenger.mounted &&
                                   !auth.isClosed &&
-                                  identical(auth.state, state)) {
+                                  identical(_shownSignOutFailure, state)) {
+                                _shownSignOutFailure = null;
                                 messenger.hideCurrentSnackBar();
                               }
                             },
