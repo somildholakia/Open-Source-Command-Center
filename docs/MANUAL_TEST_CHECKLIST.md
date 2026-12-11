@@ -661,7 +661,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   observation cutoff are both shown; saved, missing, and loaded sources are
   distinct. Reported zero counts as a calendar observation; missing days do
   not. A nonempty calendar is the Week Contributions source even if its
-  recorded dates are outside this week; an empty or missing calendar falls
+  recorded dates are outside this week; the explanation explicitly says why
+  dated feed events do not fill that gap. An empty or missing calendar falls
   back to dated non-star public activity. The public feed is bounded. Totals
   with no usable evidence do not imply zero and previously earned rewards
   still show completed. Opening the panel should not refresh or award XP.

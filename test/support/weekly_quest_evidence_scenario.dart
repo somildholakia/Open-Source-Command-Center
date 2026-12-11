@@ -196,6 +196,9 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
       detail: '2 of 3 calendar days reported.',
     );
     await expectEvidenceAnnouncement('Public activity unavailable');
+    await visible(
+      find.text('Week Contributions uses the calendar, not the feed.'),
+    );
     expect(openFeed, findsNothing);
     await visible(quest('Week Contributions', '0 / 5'));
     await visible(quest('Week Pull Requests', 'No dated activity to count'));
@@ -283,7 +286,9 @@ Future<void> exerciseWeeklyQuestEvidence(WidgetTester tester) async {
     await tap(refresh);
     await visible(find.text('0 of 3$coverage'));
     await visible(
-      find.text('Week Contributions uses the calendar, not the feed.'),
+      find.text(
+        'The calendar has entries, but no dates are reported for this week. Week Contributions does not use the feed instead.',
+      ),
     );
     await visible(quest('Week Contributions', 'No calendar dates reported'));
     await visible(quest('Week Pull Requests', '1 / 2'));
