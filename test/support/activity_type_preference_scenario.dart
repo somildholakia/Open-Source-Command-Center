@@ -510,7 +510,9 @@ Future<void> exerciseActivityTypePreference(
     await tapVisible(chip('Issues'));
     await chooseDate('Today');
     expect(
-      find.text('No loaded activities match your search and filters.'),
+      find.text(
+        'No loaded activities match the selected type and date filters.',
+      ),
       findsOneWidget,
     );
     await chooseDate('Date not reported');
@@ -555,7 +557,8 @@ Future<void> exerciseActivityTypePreference(
     expect(dateState('All loaded'), findsOneWidget);
     final afterRestart = requests();
     await chooseDate('Date not reported');
-    const emptyMessage = 'No loaded activities match your search and filters.';
+    const emptyMessage =
+        'No loaded activities match the selected type and date filters.';
     final empty = find.text(emptyMessage);
     await tester.ensureVisible(empty);
     await tester.pumpAndSettle();
