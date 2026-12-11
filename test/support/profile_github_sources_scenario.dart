@@ -199,6 +199,8 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Unavailable',
     );
     expectAccessibleSource('Activity', 'Saved · No loaded events');
+    const pendingNote = 'Checking GitHub. Saved data stays visible.';
+    expect(find.text(pendingNote), findsNothing);
     expect(requests(), initial);
 
     // Keep the known snapshots visible while unknown endpoints are pending.
@@ -215,6 +217,19 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Checking…',
     );
     expectAccessibleSource('Repositories', 'Checking…');
+    final update = find.text(pendingNote);
+    expect(update, findsOneWidget);
+    await tester.ensureVisible(update);
+    await tester.pump();
+    final updateSemantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      final result = find.bySemanticsLabel(pendingNote);
+      expect(result, findsOneWidget);
+      expect(tester.getSemantics(result).flagsCollection.isLiveRegion, isTrue);
+    } finally {
+      updateSemantics.dispose();
+    }
     finishRefresh.complete();
     provider.onFetch = null;
     await waitUntil(
@@ -229,6 +244,11 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Loaded',
     );
     expectAccessibleSource('Repositories', 'Loaded · No loaded repositories');
+    expect(update, findsNothing);
+    expect(
+      find.text('Saved data can still be shown when a refresh is incomplete.'),
+      findsOneWidget,
+    );
     await waitUntil(
       () =>
           tester.widget<Semantics>(streakStat).properties.label ==

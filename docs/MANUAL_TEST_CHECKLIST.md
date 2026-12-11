@@ -381,7 +381,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   own availability rather than inheriting the overall connection status.
   A saved empty repository page or activity feed is distinct from one never
   loaded. During retry, previously known sources stay visible while missing
-  sources say **Checking…**. Expand the disclosure offline without requests,
+  sources say **Checking…**. The expanded panel gives a separate live
+  update about the refresh. Expand the disclosure offline without requests,
   and confirm it is absent in preview, while disconnecting and after cleanup.
 - [ ] In Profile, check **Contribution summary** against the active account's
   available annual calendar. Recorded zero and no observations must be
