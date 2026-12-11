@@ -337,7 +337,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   synthetic provider. It verifies the separate link clipboard action copies
   only the verification address, with no code, and never opens the link.
   While copying, both clipboard buttons wait for confirmation so a rapid
-  second click cannot overwrite the chosen value.
+  second click cannot overwrite the chosen value. If the clipboard rejects a
+  write, the card shows a readable, announced retry message at 320 dp/200%
+  text; the code and previously copied value stay intact. A successful retry
+  replaces the failure without leaving GitHub setup.
   Rapid repeated **Open GitHub** while the system launcher is pending should
   send only one browser request and announce **Opening GitHub…**. A failed
   launch re-enables retry without hiding the code.
