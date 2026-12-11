@@ -200,6 +200,7 @@ on:
       - improve/repository-no-match-scope
       - improve/profile-public-link-safe-focus
       - improve/earned-achievements-close-scope
+      - improve/saved-streak-today-guidance
   pull_request:
     branches:
       - main
@@ -404,6 +405,7 @@ on:
       - improve/weekly-consistency-cutoff
       - improve/repository-no-match-scope
       - improve/profile-public-link-safe-focus
+      - improve/earned-achievements-close-scope
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

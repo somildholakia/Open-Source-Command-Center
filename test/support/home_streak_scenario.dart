@@ -142,7 +142,7 @@ Future<void> exerciseHomeStreak(WidgetTester tester) async {
 
     expectStreakAnnouncement('2 days');
     expect(
-      inCard('No activity recorded today. Contribute to keep this run going.'),
+      inCard('Today’s work may be missing from the saved data.'),
       findsOneWidget,
     );
     expect(inCard('3 days'), findsNothing);
@@ -180,6 +180,10 @@ Future<void> exerciseHomeStreak(WidgetTester tester) async {
     await tap(find.byTooltip('Refresh GitHub data'));
     await waitFor(inCard('1 day'), 'freshly reported work');
     expect(inCard('Activity recorded today.'), findsOneWidget);
+    expect(
+      inCard('Today’s work may be missing from the saved data.'),
+      findsNothing,
+    );
     expect(inCard('Based on loaded GitHub data.'), findsOneWidget);
     expect(inCard('Longest observed run: 2 days'), findsOneWidget);
     expect(saved, findsNothing);
