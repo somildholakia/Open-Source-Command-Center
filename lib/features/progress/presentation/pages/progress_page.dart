@@ -325,12 +325,19 @@ class _ProgressShareActionState extends State<_ProgressShareAction> {
           progress.state.accountId == account &&
           progress.state.hasData,
     );
-    return IconButton(
-      tooltip: 'Copy progress summary',
-      icon: const Icon(Icons.ios_share_rounded),
-      onPressed: authenticated && canCopy
-          ? () => _copyCurrentSummary(context)
-          : null,
+    final pending = authenticated && canCopy && _copyInFlight;
+    return MergeSemantics(
+      child: Semantics(
+        liveRegion: pending,
+        value: pending ? 'Copying progress summary…' : null,
+        child: IconButton(
+          tooltip: 'Copy progress summary',
+          icon: const Icon(Icons.ios_share_rounded),
+          onPressed: authenticated && canCopy
+              ? () => _copyCurrentSummary(context)
+              : null,
+        ),
+      ),
     );
   }
 
@@ -359,7 +366,7 @@ class _ProgressShareActionState extends State<_ProgressShareAction> {
     var copied = false;
     // Keep the toolbar control focused while one platform write is pending;
     // repeated keyboard or touch activations cannot launch another write.
-    _copyInFlight = true;
+    setState(() => _copyInFlight = true);
     try {
       await Clipboard.setData(ClipboardData(text: text));
       copied = true;
@@ -368,7 +375,7 @@ class _ProgressShareActionState extends State<_ProgressShareAction> {
     } on MissingPluginException {
       // The platform may not provide a clipboard.
     } finally {
-      _copyInFlight = false;
+      if (mounted) setState(() => _copyInFlight = false);
     }
     if (!context.mounted ||
         context.read<AuthBloc>().state != user ||

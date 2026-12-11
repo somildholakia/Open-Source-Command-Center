@@ -172,16 +172,43 @@ Future<void> exerciseProgressShare(
     if (gatedCopy != null) {
       try {
         await tester.ensureVisible(copy);
+        final focus = Focus.of(
+          tester.element(
+            find.descendant(
+              of: copy,
+              matching: find.byIcon(Icons.ios_share_rounded),
+            ),
+          ),
+        );
+        focus.requestFocus();
+        await tester.pump();
         final press = tester.widget<IconButton>(copy).onPressed!;
         final before = gatedCopy.writes();
         press();
         press();
         await tester.pump(const Duration(milliseconds: 100));
         expect(gatedCopy.writes(), before + 1);
+        expect(focus.hasPrimaryFocus, isTrue);
+        final semantics = tester.ensureSemantics();
+        try {
+          await tester.pump();
+          final pending = tester.getSemantics(copy).getSemanticsData();
+          expect(pending.value, 'Copying progress summary…');
+          expect(pending.flagsCollection.isLiveRegion, isTrue);
+        } finally {
+          semantics.dispose();
+        }
       } finally {
         gatedCopy.release();
       }
       await tester.pumpAndSettle();
+      final semantics = tester.ensureSemantics();
+      try {
+        await tester.pump();
+        expect(tester.getSemantics(copy).getSemanticsData().value, isEmpty);
+      } finally {
+        semantics.dispose();
+      }
     }
     final writesBeforeNextCopy = gatedCopy?.writes();
     final saved = await copyWithCount(4);
