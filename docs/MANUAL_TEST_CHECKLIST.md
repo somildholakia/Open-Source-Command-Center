@@ -547,7 +547,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   data. Confirm the text reports that refresh is incomplete and includes the
   last complete sync when known. Refresh successfully without leaving the
   screen and copy again; it should include the newly displayed numbers
-  and no stale warning. Copy is unavailable during app sign-out, while
+  and no stale warning. While clipboard confirmation is pending, it is
+  announced without moving keyboard focus; repeated activation still copies
+  only once. Copy is unavailable during app sign-out, while
   removing GitHub, and after a removal failure until resolved. The installed
   offline test uses Android's clipboard and synthetic data only.
 - [ ] In **Profile → Settings → Progression**, rapidly activate Reset twice.
