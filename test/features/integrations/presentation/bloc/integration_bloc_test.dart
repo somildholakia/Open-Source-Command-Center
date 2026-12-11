@@ -728,7 +728,7 @@ void main() {
       await bloc.close();
     });
 
-    test('cancelAuthorization is forwarded to the provider', () async {
+    test('does not cancel without an active authorization', () async {
       final provider = FakeDeveloperProvider();
       final bloc = IntegrationBloc(
         provider: provider,
@@ -738,7 +738,7 @@ void main() {
       bloc.add(const IntegrationCancelConnectRequested());
       await Future<void>.delayed(Duration.zero);
 
-      expect(provider.cancelAuthorizationCalls, 1);
+      expect(provider.cancelAuthorizationCalls, 0);
       await bloc.close();
     });
   });

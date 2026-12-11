@@ -346,6 +346,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   launch re-enables retry without hiding the code.
   If the device browser does not open, use **Copy verification link** and
   paste into a browser manually; confirm launch failure leaves the code visible.
+  If you cancel, the card announces **Cancelling authorization…** and disables
+  its actions while waiting for the provider. Rapid repeat activation should
+  cancel only once; the app returns to **Connect GitHub** when the flow settles.
 - [ ] Complete authorization in the browser and return to the app.
 - [ ] Confirm the connected username/profile, repository list, activity feed, contribution calendar, and progress values use real data.
 - [ ] In **Activity**, use **Activity dates** with a saved feed. **Today** and

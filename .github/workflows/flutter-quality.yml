@@ -218,6 +218,7 @@ on:
       - improve/authorize-clipboard-pending
       - improve/authorize-browser-pending
       - improve/authorize-clipboard-feedback
+      - improve/authorize-cancel-pending
   pull_request:
     branches:
       - main

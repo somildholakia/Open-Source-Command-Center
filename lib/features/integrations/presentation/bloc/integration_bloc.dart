@@ -148,6 +148,9 @@ class IntegrationState extends Equatable {
   /// True while the user-requested local disconnect is awaiting completion.
   final bool isDisconnecting;
 
+  /// Cancellation was requested; the provider has not settled the flow yet.
+  final bool isCancellingAuthorization;
+
   /// Last failure (connection or data). Cleared on successful refresh.
   final ProviderFailure? failure;
 
@@ -198,6 +201,7 @@ class IntegrationState extends Equatable {
     this.isLoadingData = false,
     this.isRefreshing = false,
     this.isDisconnecting = false,
+    this.isCancellingAuthorization = false,
     this.failure,
     this.isStale = false,
     this.contributionFailure,
@@ -230,6 +234,7 @@ class IntegrationState extends Equatable {
     bool? isLoadingData,
     bool? isRefreshing,
     bool? isDisconnecting,
+    bool? isCancellingAuthorization,
     ProviderFailure? failure,
     bool clearFailure = false,
     bool? isStale,
@@ -260,6 +265,8 @@ class IntegrationState extends Equatable {
       isLoadingData: isLoadingData ?? this.isLoadingData,
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isDisconnecting: isDisconnecting ?? this.isDisconnecting,
+      isCancellingAuthorization:
+          isCancellingAuthorization ?? this.isCancellingAuthorization,
       failure: clearFailure ? null : (failure ?? this.failure),
       isStale: isStale ?? this.isStale,
       contributionFailure: clearContributionFailure
@@ -295,6 +302,7 @@ class IntegrationState extends Equatable {
     isLoadingData,
     isRefreshing,
     isDisconnecting,
+    isCancellingAuthorization,
     failure,
     isStale,
     contributionFailure,
@@ -922,6 +930,8 @@ class IntegrationBloc extends Bloc<IntegrationEvent, IntegrationState> {
     IntegrationCancelConnectRequested event,
     Emitter<IntegrationState> emit,
   ) async {
+    if (!state.isConnecting || state.isCancellingAuthorization) return;
+    emit(state.copyWith(isCancellingAuthorization: true));
     provider.cancelAuthorization();
   }
 
