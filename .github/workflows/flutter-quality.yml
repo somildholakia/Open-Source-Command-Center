@@ -209,6 +209,7 @@ on:
       - improve/repository-first-page-pending-help
       - improve/progress-copy-pending-announcement
       - improve/activity-filters-no-search-help
+      - improve/home-empty-activity-status
   pull_request:
     branches:
       - main
@@ -422,6 +423,7 @@ on:
       - improve/weekly-evidence-calendar-gap
       - improve/repository-first-page-pending-help
       - improve/progress-copy-pending-announcement
+      - improve/activity-filters-no-search-help
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

@@ -30,8 +30,7 @@ class DashboardActivitySummary extends StatelessWidget {
     if (!_hasActiveAccount(current) ||
         identity?.providerId != account.providerId ||
         identity?.username.toLowerCase() != account.username.toLowerCase() ||
-        !current.hasActivitySnapshot ||
-        current.activities.isEmpty) {
+        !current.hasActivitySnapshot) {
       return;
     }
     context.go(AppRouter.activity);
@@ -243,16 +242,21 @@ class DashboardActivitySummary extends StatelessWidget {
                       _RecentActivityRow(event: event),
                   ],
                 ),
+              ],
+              if (state.hasActivitySnapshot)
                 TextButton.icon(
                   onPressed: () => _openActivity(context, account),
                   icon: const Icon(Icons.arrow_forward_rounded),
-                  label: const Text('View loaded activity'),
+                  label: Text(
+                    recent.isEmpty
+                        ? 'View activity status'
+                        : 'View loaded activity',
+                  ),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(48, 48),
                     tapTargetSize: MaterialTapTargetSize.padded,
                   ),
                 ),
-              ],
             ],
           ),
         );
