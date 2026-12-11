@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
+import 'package:opensource_command_center/features/integrations/presentation/bloc/integration_bloc.dart';
 import 'package:opensource_command_center/services/cache/local_snapshot_store.dart';
 import 'package:opensource_command_center/services/cache/provider_snapshot_codec.dart';
 import 'package:opensource_command_center/services/connection/connection_store.dart';
@@ -182,14 +184,29 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     expect(requests(), [for (final count in beforeResume) count + 1]);
 
     expect(tester.takeException(), isNull, reason: 'Home and Activity reflow');
+    // Nearby refreshes can display the same “no count” label both before
+    // and after a response. Wait for the intended snapshot, not that label.
+    final integration = tester.element(todayCard).read<IntegrationBloc>();
+    Future<void> applyCalendar(ContributionSummary calendar) async {
+      provider.contributions = calendar;
+      await tester.tap(refresh);
+      for (var frame = 0; frame < 65; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final state = integration.state;
+        if (!state.isBusy && state.contributions == calendar) return;
+      }
+      fail('The fixture calendar did not finish applying');
+    }
+
     final checkedTodayNote = inToday(
       'The calendar was checked today, but no count was reported for this date.',
     );
-    provider.contributions = ContributionSummary(
-      fetchedAt: tomorrow,
-      dailyCounts: {contributionDateKey(today): 9},
+    await applyCalendar(
+      ContributionSummary(
+        fetchedAt: tomorrow,
+        dailyCounts: {contributionDateKey(today): 9},
+      ),
     );
-    await tester.tap(refresh);
     await awaitText('No contribution calendar count for today.');
     expect(checkedTodayNote, findsOneWidget);
     expect(oldCalendarNote, findsNothing);
@@ -197,22 +214,21 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     expect(inToday('1 loaded public event dated today'), findsOneWidget);
     expect(requests(), [for (final count in beforeResume) count + 2]);
 
-    provider.contributions = ContributionSummary(
-      fetchedAt: DateTime(2026, 11, 30, 18),
-      dailyCounts: {contributionDateKey(tomorrow): 77},
+    await applyCalendar(
+      ContributionSummary(
+        fetchedAt: DateTime(2026, 11, 30, 18),
+        dailyCounts: {contributionDateKey(tomorrow): 77},
+      ),
     );
-    await tester.tap(refresh);
     await awaitText('No contribution calendar count for today.');
     expect(inToday('77 contributions reported today'), findsNothing);
     expect(oldCalendarNote, findsNothing);
     expect(checkedTodayNote, findsNothing);
     expect(requests(), [for (final count in beforeResume) count + 3]);
 
-    provider.contributions = ContributionSummary(
-      dailyCounts: {contributionDateKey(tomorrow): 55},
+    await applyCalendar(
+      ContributionSummary(dailyCounts: {contributionDateKey(tomorrow): 55}),
     );
-    await tester.tap(refresh);
-    await tester.pumpAndSettle();
     expect(
       inToday('No contribution calendar count for today.'),
       findsOneWidget,
