@@ -182,6 +182,20 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     expect(requests(), [for (final count in beforeResume) count + 1]);
 
     expect(tester.takeException(), isNull, reason: 'Home and Activity reflow');
+    final checkedTodayNote = inToday(
+      'The calendar was checked today, but no count was reported for this date.',
+    );
+    provider.contributions = ContributionSummary(
+      fetchedAt: tomorrow,
+      dailyCounts: {contributionDateKey(today): 9},
+    );
+    await tester.tap(refresh);
+    await awaitText('No contribution calendar count for today.');
+    expect(checkedTodayNote, findsOneWidget);
+    expect(oldCalendarNote, findsNothing);
+    expect(inToday('0 contributions reported today'), findsNothing);
+    expect(inToday('1 loaded public event dated today'), findsOneWidget);
+    expect(requests(), [for (final count in beforeResume) count + 2]);
 
     provider.contributions = ContributionSummary(
       fetchedAt: DateTime(2026, 11, 30, 18),
@@ -191,7 +205,8 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     await awaitText('No contribution calendar count for today.');
     expect(inToday('77 contributions reported today'), findsNothing);
     expect(oldCalendarNote, findsNothing);
-    expect(requests(), [for (final count in beforeResume) count + 2]);
+    expect(checkedTodayNote, findsNothing);
+    expect(requests(), [for (final count in beforeResume) count + 3]);
 
     provider.contributions = ContributionSummary(
       dailyCounts: {contributionDateKey(tomorrow): 55},
@@ -204,7 +219,8 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     );
     expect(inToday('55 contributions reported today'), findsNothing);
     expect(oldCalendarNote, findsNothing);
-    expect(requests(), [for (final count in beforeResume) count + 3]);
+    expect(checkedTodayNote, findsNothing);
+    expect(requests(), [for (final count in beforeResume) count + 4]);
 
     await tester.tap(find.byKey(const ValueKey('navigation-/profile')));
     await tester.pumpAndSettle();

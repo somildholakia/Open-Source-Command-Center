@@ -112,6 +112,8 @@ class DashboardTodaySummary extends StatelessWidget {
                         },
                         note: checkedBeforeToday
                             ? 'The calendar was last checked before today. Refresh for today’s count.'
+                            : currentSnapshot && calendarCount == null
+                            ? 'The calendar was checked today, but no count was reported for this date.'
                             : null,
                       ),
                       _TodayFact(
