@@ -260,6 +260,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     );
     final dismiss = find.byKey(const ValueKey('dismiss-achievement-notice'));
     expect(tester.getSize(dismiss).height, greaterThanOrEqualTo(48));
+    final oldDismiss = tester.widget<IconButton>(dismiss).onPressed!;
     final open = find.byKey(const ValueKey('open-achievement-progress'));
     expect(tester.getSize(open).height, greaterThanOrEqualTo(48));
     final beforeOpening = fetches();
@@ -271,6 +272,19 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
     await refreshAndObserve('first_pull_request');
     expect(notice, findsNothing);
     expect(fetches(), baselineCalls + 2);
+
+    for (var i = 0; i < 5; i++) {
+      addEvent('review-$i', DeveloperActivityType.pullRequestReviewed);
+    }
+    await refreshAndObserve('trusted_reviewer');
+    await waitUntil(() => notice.evaluate().isNotEmpty, 'new reviewer notice');
+    expect(find.text('Achievement unlocked: Trusted Reviewer'), findsOneWidget);
+    oldDismiss();
+    await tester.pump();
+    expect(find.text('Achievement unlocked: Trusted Reviewer'), findsOneWidget);
+    await tap(dismiss);
+    expect(notice, findsNothing);
+    expect(fetches(), baselineCalls + 3);
 
     final backgroundSave = Completer<bool>();
     history.finishingSave = backgroundSave;
@@ -291,14 +305,14 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
       'background-crossing saved badge',
     );
     expect(notice, findsNothing);
-    expect(fetches(), baselineCalls + 3);
+    expect(fetches(), baselineCalls + 4);
 
     addEvent('issue-open', DeveloperActivityType.issueOpened);
     provider.failProfile = true;
     await refreshAndObserve('first_issue');
     expect(integration.state.failure, isA<RateLimited>());
     expect(notice, findsNothing);
-    expect(fetches(), baselineCalls + 4);
+    expect(fetches(), baselineCalls + 5);
     provider.failProfile = false;
 
     final rejectedSave = Completer<bool>();
@@ -319,7 +333,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
           .unlockedAt('first_repository'),
       isNull,
     );
-    expect(fetches(), baselineCalls + 5);
+    expect(fetches(), baselineCalls + 6);
 
     // Rebuilding the actual App restores the setting from platform
     // preferences. Data after a failed write can legitimately be rediscovered
@@ -333,7 +347,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
       'startup restores the received badge',
     );
     expect(notice, findsNothing);
-    expect(fetches(), baselineCalls + 6);
+    expect(fetches(), baselineCalls + 7);
     await openSettings();
     expect(tester.widget<SwitchListTile>(settingsToggle).value, isTrue);
     await tap(settingsToggle);
@@ -368,7 +382,7 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
       'existing badge rederived after reset',
     );
     expect(notice, findsNothing);
-    expect(fetches(), baselineCalls + 7);
+    expect(fetches(), baselineCalls + 8);
     expect(tester.takeException(), isNull);
   } finally {
     final gate = history.finishingSave;

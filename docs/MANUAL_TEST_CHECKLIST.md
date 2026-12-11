@@ -692,7 +692,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] Enable **Settings → Notifications → Achievement unlocked** and keep the
   app open. After the first complete sync, a newly earned and recorded badge
   on a later complete sync shows a dismissible notice. **Open Progress**
-  closes it and opens Progress without refreshing. Startup, saved history,
+  closes it and opens Progress without refreshing. Dismiss only applies to
+  the notice it came from, not a later award. Startup, saved history,
   incomplete sync, disabled notices, and progression reset should be silent.
 - [ ] Relaunch: the preference is still enabled, but the old notice does
   not replay. Background the app before the new badge finishes saving:
