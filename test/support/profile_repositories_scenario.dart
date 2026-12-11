@@ -708,6 +708,16 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       'explicit repository retry from the open route',
     );
     expect(explorerText('Checking for repositories…'), findsOneWidget);
+    final pendingFirstPage = explorerText(
+      'There is no saved repository page to show while GitHub is checked.',
+    );
+    expect(pendingFirstPage, findsOneWidget);
+    expect(
+      explorerText(
+        'No repository page is available yet. Viewing its status doesn’t refresh it.',
+      ),
+      findsNothing,
+    );
     expect(rateReason, findsNothing);
     expect(retryFirstRepository, findsNothing);
     expect(search, findsNothing);
@@ -722,6 +732,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     );
     expect(route, findsOneWidget);
     expect(explorerText('1 loaded repository'), findsOneWidget);
+    expect(pendingFirstPage, findsNothing);
     expect(retryFirstRepository, findsNothing);
     await revealOnRoute(explorerText(replacementRepo.name));
     expect(explorerText(public.name), findsNothing);

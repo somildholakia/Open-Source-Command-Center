@@ -206,6 +206,7 @@ on:
       - improve/daily-counts-empty-filter-help
       - improve/profile-source-refresh-announcement
       - improve/weekly-evidence-calendar-gap
+      - improve/repository-first-page-pending-help
   pull_request:
     branches:
       - main
@@ -416,6 +417,7 @@ on:
       - improve/contribution-date-cleared-announcement
       - improve/daily-counts-empty-filter-help
       - improve/profile-source-refresh-announcement
+      - improve/weekly-evidence-calendar-gap
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
