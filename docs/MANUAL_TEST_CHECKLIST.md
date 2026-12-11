@@ -411,7 +411,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   airplane-mode fixture exercises both profiles and the Android clipboard.
 - [ ] On **Home**, check that **Today** separates the current local date’s
   contribution calendar count from loaded public events with a recorded date.
-  A saved calendar can report zero or have no count; events do not replace or
+  A same-day calendar with no count says it was checked rather than
+  presenting a zero. Events do not replace or
   add to that count. Counts need a valid same-day fetch time. Old, future and
   undated events are not today's tally. New dates after a foreground return
   and later successful refresh should update both rows without extra requests.
