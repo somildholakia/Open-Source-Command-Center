@@ -174,7 +174,10 @@ class _ProgressWeeklyQuestEvidenceState
               AppSpacing.vSpaceSm,
               Text(
                 evidence.usesCalendarForContributions
-                    ? 'Week Contributions uses the calendar, not the feed.'
+                    ? hasCalendarDates
+                          ? 'Week Contributions uses the calendar, not the feed.'
+                          : 'The calendar has entries, but no dates are reported for this week. '
+                                'Week Contributions does not use the feed instead.'
                     : 'Week Contributions uses dated non-star activity when the calendar has no entries.',
               ),
               const Text(
