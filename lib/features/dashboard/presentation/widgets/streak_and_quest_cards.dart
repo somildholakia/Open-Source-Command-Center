@@ -127,7 +127,9 @@ class _StreakCard extends StatelessWidget {
               streak.activeToday
                   ? 'Activity recorded today.'
                   : streak.currentStreak > 0
-                  ? 'No activity recorded today. Contribute to keep this run going.'
+                  ? saved
+                        ? 'Today’s work may be missing from the saved data.'
+                        : 'No activity recorded today. Contribute to keep this run going.'
                   : 'No active streak in the available data.',
             ),
             AppSpacing.vSpaceXs,
