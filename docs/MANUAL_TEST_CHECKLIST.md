@@ -434,7 +434,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   states do not show another account's events. The installed airplane-mode
   suite checks the real Home-to-Activity route with stored synthetic data.
 - [ ] In Activity, search by title, repository, or issue/PR number and
-  combine that search with a type filter. Search only covers loaded public
+  combine that search with a type filter. Reopen the date menu to see the
+  selected option checked visually and exposed as selected to a screen reader.
+  Search only covers loaded public
   events, does not query GitHub, and should not carry across account switches.
   Use a hash-prefixed number such as `#42` for an exact issue or pull-request
   reference. It excludes `#421` and titles that only mention `#42`. Combine

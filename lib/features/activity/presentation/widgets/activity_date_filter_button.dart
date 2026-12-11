@@ -37,7 +37,19 @@ class ActivityDateFilterButton extends StatelessWidget {
             PopupMenuItem(
               value: filter,
               height: 48,
-              child: Text(_label(filter)),
+              child: Semantics(
+                selected: filter == selected,
+                child: Row(
+                  children: [
+                    Expanded(child: Text(_label(filter))),
+                    AppSpacing.hSpaceXs,
+                    if (filter == selected)
+                      const ExcludeSemantics(child: Icon(Icons.check, size: 18))
+                    else
+                      const SizedBox(width: 18),
+                  ],
+                ),
+              ),
             ),
         ],
         child: Ink(
