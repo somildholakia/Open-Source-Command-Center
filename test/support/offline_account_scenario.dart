@@ -493,6 +493,16 @@ Future<void> exerciseOfflineAccount(
     RegExp(r'^UNLOCKED$'),
     RegExp(r'^unlocked '),
   ]);
+  final firstCloseAction = find.descendant(
+    of: earnedDialog,
+    matching: find.widgetWithText(TextButton, 'Close'),
+  );
+  final queuedClose = tester.widget<TextButton>(firstCloseAction).onPressed!;
+  await closeEarnedAchievements();
+  await openEarnedAchievements(aliceProgression);
+  queuedClose();
+  await tester.pumpAndSettle();
+  expect(earnedDialog, findsOneWidget);
   await closeEarnedAchievements();
   await openTab('/progress');
   final lockedBadge = find
