@@ -220,6 +220,7 @@ on:
       - improve/authorize-clipboard-feedback
       - improve/authorize-cancel-pending
       - improve/profile-link-dialog-close
+      - improve/scope-daily-counts-close
   pull_request:
     branches:
       - main

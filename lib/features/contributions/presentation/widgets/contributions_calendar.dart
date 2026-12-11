@@ -804,7 +804,13 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
                       minimumSize: const Size(48, 48),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () {
+                      if (!context.mounted ||
+                          ModalRoute.of(context)?.isCurrent != true) {
+                        return;
+                      }
+                      Navigator.of(context).pop();
+                    },
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],
