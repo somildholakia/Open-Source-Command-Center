@@ -472,7 +472,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Installed Android fixtures exercise these cases and offline navigation.
 - [ ] In Home, open **View count coverage** under **Repository workload**.
   Compare the reported/open, reported zero, and count unavailable groups with
-  the loaded page. A missing count is never zero. All groups use the same
+  the loaded page. The repository and its count are read together, with
+  unavailable distinct from zero. All groups use the same
   saved or freshly loaded snapshot as the total, and viewing more rows never
   fetches another page or opens GitHub. With a keyboard, **Show more count
   rows** moves focus to the first newly revealed View activity action. The
