@@ -25,7 +25,10 @@ class _FixtureAuth extends AuthService {
 
 /// Exercises the actual Profile route with a synthetic authorization prompt.
 /// The verification link is never opened, and no real token or device code exists.
-Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
+Future<void> exerciseGithubAuthorizationPrompt(
+  WidgetTester tester, {
+  ({VoidCallback release, int Function() writes})? gatedCopy,
+}) async {
   final provider = FakeDeveloperProvider(
     connectFailure: const AuthenticationFailed(detail: 'cancelled'),
   );
@@ -90,17 +93,38 @@ Future<void> exerciseGithubAuthorizationPrompt(WidgetTester tester) async {
     final copy = inCard(find.widgetWithText(TextButton, 'Copy device code'));
     final open = inCard(find.widgetWithText(OutlinedButton, 'Open GitHub'));
     final cancel = inCard(find.widgetWithText(TextButton, 'Cancel'));
+    final copyLink = inCard(
+      find.widgetWithText(TextButton, 'Copy verification link'),
+    );
     await checkAction(copy, 'Copy device code');
-    await tester.tap(copy);
+    if (gatedCopy case final gate?) {
+      final queuedLink = tester.widget<TextButton>(copyLink).onPressed!;
+      try {
+        await tester.tap(copy);
+        queuedLink();
+        await tester.pump();
+        expect(gate.writes(), 1);
+        expect(tester.widget<TextButton>(copy).onPressed, isNull);
+        expect(tester.widget<TextButton>(copyLink).onPressed, isNull);
+        final status = inCard(find.text('Copying to clipboard…'));
+        await reveal(status);
+        expect(
+          tester.getSemantics(status).flagsCollection.isLiveRegion,
+          isTrue,
+        );
+        expect(find.text('GitHub device code copied'), findsNothing);
+      } finally {
+        gate.release();
+      }
+    } else {
+      await tester.tap(copy);
+    }
     await tester.pumpAndSettle();
     expect(find.text('GitHub device code copied'), findsOneWidget);
     await expectClipboardText(tester, 'ABCD-1234');
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await checkAction(open, 'Open GitHub');
-    final copyLink = inCard(
-      find.widgetWithText(TextButton, 'Copy verification link'),
-    );
     await checkAction(copyLink, 'Copy verification link');
     await tester.tap(copyLink);
     await tester.pumpAndSettle();

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,12 +20,16 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         SharedPreferences.setMockInitialValues({'theme_mode': theme.name});
         String? clipboard;
+        final release = Completer<void>();
+        var writes = 0;
         final messenger =
             TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
         messenger.setMockMethodCallHandler(SystemChannels.platform, (
           call,
         ) async {
           if (call.method == 'Clipboard.setData') {
+            writes++;
+            await release.future;
             clipboard = (call.arguments as Map)['text'] as String;
           } else if (call.method == 'Clipboard.getData') {
             return {'text': clipboard};
@@ -35,7 +41,10 @@ void main() {
               messenger.setMockMethodCallHandler(SystemChannels.platform, null),
         );
 
-        await exerciseGithubAuthorizationPrompt(tester);
+        await exerciseGithubAuthorizationPrompt(
+          tester,
+          gatedCopy: (release: release.complete, writes: () => writes),
+        );
       },
     );
   }
