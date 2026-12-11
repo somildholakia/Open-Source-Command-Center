@@ -93,6 +93,32 @@ class _RepositoryWorkloadCoverageState
     final rows = groups[selected]!;
     final shown = rows.take(_limit).toList(growable: false);
     final format = MaterialLocalizations.of(context).formatDecimal;
+    Widget countFor(Repository repo) {
+      final (visible, spoken) = switch (selected) {
+        _CoverageGroup.open => (
+          '${format(repo.openIssues!)} open',
+          '${format(repo.openIssues!)} open ${repo.openIssues == 1 ? 'item' : 'items'}',
+        ),
+        _CoverageGroup.zero => ('0 open', '0 open items'),
+        _CoverageGroup.unavailable => (
+          'Not reported',
+          'Open count not reported',
+        ),
+      };
+      return Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: '${repo.fullName}: $spoken',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(repo.fullName),
+            Text(visible, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ),
+      );
+    }
+
     return ExpansionTile(
       title: const Text('View count coverage'),
       tilePadding: EdgeInsets.zero,
@@ -154,12 +180,7 @@ class _RepositoryWorkloadCoverageState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(repo.fullName),
-                  Text(switch (selected) {
-                    _CoverageGroup.open => '${format(repo.openIssues!)} open',
-                    _CoverageGroup.zero => '0 open',
-                    _CoverageGroup.unavailable => 'Not reported',
-                  }, style: Theme.of(context).textTheme.bodySmall),
+                  countFor(repo),
                   if (_hasActivityAction(repo))
                     TextButton.icon(
                       key: ValueKey('workload-coverage-activity-${repo.id}'),

@@ -192,6 +192,13 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
 
   final semantics = tester.ensureSemantics();
 
+  Future<void> expectRepositoryCount(String repository, String label) async {
+    await reveal(inCoverage(repository));
+    final result = find.bySemanticsLabel('$repository: $label');
+    expect(result, findsOneWidget);
+    expect(tester.getSemantics(result).flagsCollection.isLiveRegion, isFalse);
+  }
+
   Future<void> expectLiveCoverage(String label) async {
     final message = inCoverage(label);
     expect(message, findsOneWidget);
@@ -231,10 +238,12 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     expect(inCoverage('Reported open (1)'), findsOneWidget);
     expect(inCoverage('fixture-counts/open'), findsOneWidget);
     expect(inCoverage('8 open'), findsOneWidget);
+    await expectRepositoryCount('fixture-counts/open', '8 open items');
     expect(inCoverage('Count unavailable (7)'), findsOneWidget);
     await tap(inCoverage('Reported zero (1)'));
     expect(inCoverage('fixture-counts/zero'), findsOneWidget);
     expect(inCoverage('0 open'), findsOneWidget);
+    await expectRepositoryCount('fixture-counts/zero', '0 open items');
     expect(inCoverage('Not reported'), findsNothing);
     await review('zero', 'Saved zero-count documentation', doubleTap: true);
     expect(
@@ -246,6 +255,10 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
 
     await tap(inCoverage('Count unavailable (7)'));
     expect(inCoverage('fixture-counts/missing-negative'), findsOneWidget);
+    await expectRepositoryCount(
+      'fixture-counts/missing-negative',
+      'Open count not reported',
+    );
     expect(inCoverage('fixture-counts/unknown-6'), findsNothing);
     expect(inCoverage('Not reported'), findsNWidgets(5));
     await expectLiveCoverage(
