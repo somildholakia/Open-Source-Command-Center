@@ -58,6 +58,7 @@ dependencies:
   url_launcher: ^6.3.0            # Open GitHub device-flow verification URL in system browser
 
 dev_dependencies:
+  shared_preferences_platform_interface: ^2.4.2
   flutter_test:
     sdk: flutter
   integration_test:

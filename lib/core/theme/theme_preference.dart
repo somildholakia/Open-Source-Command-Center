@@ -5,13 +5,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Stores ThemeMode preference (dark / light / system).
 class ThemePreference {
   static const String _key = 'theme_mode';
+  static Future<bool>? _pendingWrite;
 
-  /// Notifier so the app theme updates immediately when the user selects a mode.
+  /// Applies a new theme only after the local preference write is confirmed.
   static final ValueNotifier<ThemeMode> notifier = ValueNotifier(
     ThemeMode.dark,
   );
 
   static Future<ThemeMode> getThemeMode() async {
+    await _pendingWrite;
     final prefs = await SharedPreferences.getInstance();
     final value = prefs.getString(_key);
     switch (value) {
@@ -25,19 +27,34 @@ class ThemePreference {
     }
   }
 
-  static Future<void> setThemeMode(ThemeMode mode) async {
-    final prefs = await SharedPreferences.getInstance();
-    switch (mode) {
-      case ThemeMode.light:
-        await prefs.setString(_key, 'light');
-        break;
-      case ThemeMode.system:
-        await prefs.setString(_key, 'system');
-        break;
-      case ThemeMode.dark:
-        await prefs.setString(_key, 'dark');
-        break;
+  static Future<bool> setThemeMode(ThemeMode mode) async {
+    if (_pendingWrite != null) return false;
+    final write = _persist(mode);
+    _pendingWrite = write;
+    try {
+      return await write;
+    } finally {
+      _pendingWrite = null;
     }
-    notifier.value = mode;
+  }
+
+  static Future<bool> _persist(ThemeMode mode) async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (await prefs.setString(_key, mode.name)) {
+        notifier.value = mode;
+        return true;
+      }
+    } on Exception {
+      // The storage provider did not confirm the write.
+    }
+    try {
+      // SharedPreferences writes its in-memory cache before acknowledging disk.
+      await prefs?.reload();
+    } on Exception {
+      // Leave the painted theme unchanged if storage is still unavailable.
+    }
+    return false;
   }
 }

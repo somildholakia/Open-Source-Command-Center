@@ -238,7 +238,9 @@ device serials and unredacted screenshots in any shared report.
   offline suite covers invalid input, duplicate taps, failure, success, and a
   late reset response after sign-in using a fake provider; it sends no email.
 - [ ] Switch Dark, Light, and System themes; navigate between screens and
-  fully stop/reopen the app to verify the preference persists. While System is
+  fully stop/reopen the app to verify the preference persists. If local storage
+  rejects a write, the previous theme stays active and Settings offers a retry.
+  While System is
   selected, switch Android's theme to Dark and back to Light in system settings.
   The app should follow both changes without changing its saved selection.
   The downloadable APK smoke also selects Light through Android's real

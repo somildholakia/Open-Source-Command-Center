@@ -15,6 +15,8 @@ class ThemeToggle extends StatefulWidget {
 
 class _ThemeToggleState extends State<ThemeToggle> {
   ThemeMode? _mode;
+  bool _saving = false;
+  bool _saveFailed = false;
 
   @override
   void initState() {
@@ -28,8 +30,18 @@ class _ThemeToggleState extends State<ThemeToggle> {
   }
 
   Future<void> _save(ThemeMode mode) async {
-    await ThemePreference.setThemeMode(mode);
-    if (mounted) setState(() => _mode = mode);
+    if (!mounted || _saving) return;
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    final saved = await ThemePreference.setThemeMode(mode);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _saveFailed = !saved;
+      if (saved) _mode = mode;
+    });
   }
 
   @override
@@ -61,10 +73,26 @@ class _ThemeToggleState extends State<ThemeToggle> {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+              if (_saving || _saveFailed)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    _saving
+                        ? 'Saving theme…'
+                        : 'Could not save the theme. Choose a theme to retry.',
+                    style: AppTypography.bodySmall.copyWith(
+                      color: _saveFailed
+                          ? colorScheme.error
+                          : colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
         PopupMenuButton<ThemeMode>(
+          enabled: !_saving,
           initialValue: mode,
           tooltip: '',
           onSelected: _save,

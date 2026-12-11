@@ -20,6 +20,7 @@ enum SystemThemeStep {
 Future<void> exerciseSystemTheme(
   WidgetTester tester, {
   required Future<void> Function() launch,
+  VoidCallback? rejectNextSave,
   required Future<void> Function(SystemThemeStep) setPlatformTheme,
 }) async {
   final settingsPage = find.byType(SettingsPage);
@@ -97,6 +98,30 @@ Future<void> exerciseSystemTheme(
   await chooseTheme(ThemeMode.dark, 'Dark');
   await setPlatformTheme(SystemThemeStep.light);
   expectAppearance(Brightness.light, Brightness.dark);
+
+  if (rejectNextSave != null) {
+    rejectNextSave();
+    await tapVisible(picker);
+    await tapVisible(find.widgetWithText(PopupMenuItem<ThemeMode>, 'Light'));
+    expect(ThemePreference.notifier.value, ThemeMode.dark);
+    expect(await ThemePreference.getThemeMode(), ThemeMode.dark);
+    expectAppearance(Brightness.light, Brightness.dark);
+    final failure = find.text(
+      'Could not save the theme. Choose a theme to retry.',
+    );
+    await tester.ensureVisible(failure);
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      expect(tester.getSemantics(failure).flagsCollection.isLiveRegion, isTrue);
+    } finally {
+      semantics.dispose();
+    }
+    await chooseTheme(ThemeMode.light, 'Light');
+    expect(failure, findsNothing);
+    expectAppearance(Brightness.light, Brightness.light);
+    await expectSavedMode(ThemeMode.light);
+  }
 
   await chooseTheme(ThemeMode.system, 'System');
   expectAppearance(Brightness.light, Brightness.light);
