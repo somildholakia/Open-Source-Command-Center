@@ -167,6 +167,19 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
           !integration.state.isBusy,
       'initial cache restore with the provider unavailable',
     );
+    final beforeEmptyActivity = requests();
+    expect(
+      find.text('The saved feed contains no public events.'),
+      findsOneWidget,
+    );
+    final openEmpty = find.widgetWithText(TextButton, 'View activity status');
+    expect(openEmpty, findsOneWidget);
+    await tap(openEmpty);
+    expect(
+      find.text('No public activity was present at the last successful sync.'),
+      findsOneWidget,
+    );
+    expect(requests(), beforeEmptyActivity);
     await tap(find.byKey(const ValueKey('navigation-/profile')));
     final levelStat = find.byKey(const ValueKey('profile-stat-Level'));
     final streakStat = find.byKey(const ValueKey('profile-stat-Streak'));
