@@ -196,7 +196,13 @@ class _EarnedAchievementsDialogState extends State<_EarnedAchievementsDialog> {
             actions: [
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  if (!context.mounted ||
+                      ModalRoute.of(context)?.isCurrent != true) {
+                    return;
+                  }
+                  Navigator.of(context).pop();
+                },
                 child: const Text('Close'),
               ),
             ],
