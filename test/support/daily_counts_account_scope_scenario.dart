@@ -222,11 +222,26 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     expect(sheet, findsNothing);
     expect(open, findsOneWidget);
     await openSavedCounts();
+    final oldClose = tester
+        .widget<IconButton>(
+          find.ancestor(of: close, matching: find.byType(IconButton)),
+        )
+        .onPressed!;
     expect(await tester.binding.handlePopRoute(), isTrue);
     await tester.pumpAndSettle();
     expect(sheet, findsNothing);
     expect(open, findsOneWidget);
     await openSavedCounts();
+    expect(oldClose, returnsNormally);
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    final reopenedScroll = tester
+        .state<ScrollableState>(inSheet(find.byType(Scrollable)))
+        .position;
+    reopenedScroll.jumpTo(reopenedScroll.minScrollExtent);
+    await tester.pumpAndSettle();
+    expect(savedCoverage, findsOneWidget);
+    expect(requests(), before);
 
     await toggleReportedOnly();
     expect(tester.widget<SwitchListTile>(reportedOnly).value, isTrue);

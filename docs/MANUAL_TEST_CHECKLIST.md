@@ -645,6 +645,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   you how to show all dates again. The original page coverage is unchanged.
 - [ ] In **Contributions**, rapidly activate **View daily counts**: only one
   sheet should open, one Back should close it, and it should reopen normally.
+  A queued Close from the old sheet must not dismiss the reopened sheet,
+  change its reported-date coverage, or fetch GitHub data.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
   calendar. Check the source and distinguish an observed zero from missing data
   or a date outside the selected period. The coverage line uses the opened
