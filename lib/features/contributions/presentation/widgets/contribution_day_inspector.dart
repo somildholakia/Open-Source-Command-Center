@@ -104,29 +104,30 @@ class _ContributionDayInspectorState extends State<ContributionDayInspector> {
               header: true,
               child: Text('Inspect a date', style: text.titleMedium),
             ),
-            if (fullDate == null)
-              const Text('Choose any date in this period.')
-            else ...[
-              Semantics(
-                container: true,
-                liveRegion: true,
-                excludeSemantics: true,
-                label: '$fullDate. $result',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(fullDate, style: text.titleSmall),
-                    Text(result),
-                  ],
-                ),
-              ),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              excludeSemantics: true,
+              label: fullDate == null
+                  ? 'No date selected. Choose any date in this period.'
+                  : '$fullDate. $result',
+              child: fullDate == null
+                  ? const Text('Choose any date in this period.')
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(fullDate, style: text.titleSmall),
+                        Text(result),
+                      ],
+                    ),
+            ),
+            if (fullDate != null)
               Text(
                 widget.isSaved
                     ? 'Based on saved calendar'
                     : 'Based on loaded calendar',
                 style: text.bodySmall,
               ),
-            ],
             AppSpacing.vSpaceXs,
             Wrap(
               spacing: AppSpacing.xs,

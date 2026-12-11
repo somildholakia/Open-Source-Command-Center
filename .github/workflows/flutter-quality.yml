@@ -202,6 +202,7 @@ on:
       - improve/earned-achievements-close-scope
       - improve/saved-streak-today-guidance
       - improve/activity-date-selected-option
+      - improve/contribution-date-cleared-announcement
   pull_request:
     branches:
       - main
@@ -408,6 +409,7 @@ on:
       - improve/profile-public-link-safe-focus
       - improve/earned-achievements-close-scope
       - improve/saved-streak-today-guidance
+      - improve/activity-date-selected-option
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

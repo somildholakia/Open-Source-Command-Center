@@ -337,7 +337,25 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     clearNode.requestFocus();
     await tester.pumpAndSettle();
     expect(clearNode.hasPrimaryFocus, isTrue);
-    await pressFocusedDay();
+    final clearSemantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      final fullDate = MaterialLocalizations.of(tester.element(inspector))
+          .formatFullDate(currentZero);
+      final previous = tester.getSemantics(
+        find.bySemanticsLabel('$fullDate. 0 contributions reported.'),
+      );
+      await pressFocusedDay();
+      final cleared = find.bySemanticsLabel(
+        'No date selected. Choose any date in this period.',
+      );
+      expect(cleared, findsOneWidget);
+      final announcement = tester.getSemantics(cleared);
+      expect(announcement.flagsCollection.isLiveRegion, isTrue);
+      expect(announcement.id, previous.id);
+    } finally {
+      clearSemantics.dispose();
+    }
     expect(clear, findsNothing);
     final choose = inInspector('Choose date');
     expect(buttonFocus(choose).hasPrimaryFocus, isTrue);
