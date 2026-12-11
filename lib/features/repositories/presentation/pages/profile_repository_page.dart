@@ -103,6 +103,7 @@ class ProfileRepositoryPage extends StatelessWidget {
         canRetry: _canRetry(state),
         retryReason: _retryReason(state),
         checkingSaved: state.isRepositorySaved && state.isBusy,
+        checkingFirstPage: !state.hasRepositorySnapshot && state.isBusy,
       );
     });
 
@@ -138,6 +139,8 @@ class ProfileRepositoryPage extends StatelessWidget {
                             ? 'Only the available GitHub page is shown. Browsing doesn’t refresh it.'
                             : source.hasSnapshot
                             ? 'The available GitHub page is empty. Viewing its status doesn’t refresh it.'
+                            : source.checkingFirstPage
+                            ? 'There is no saved repository page to show while GitHub is checked.'
                             : 'No repository page is available yet. Viewing its status doesn’t refresh it.',
                       ),
                       if (source?.checkingSaved ?? false) ...[
