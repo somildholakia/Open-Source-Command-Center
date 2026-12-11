@@ -304,7 +304,8 @@ class _GitHubAuthorizationPromptCardState
       // No browser launcher is available in this environment.
     } finally {
       if (mounted) {
-        final failed = !opened && _isCurrent(context, prompt);
+        final failed =
+            !opened && context.mounted && _isCurrent(context, prompt);
         setState(() {
           _openingVerification = false;
           if (failed) _failedVerificationPrompt = prompt;
