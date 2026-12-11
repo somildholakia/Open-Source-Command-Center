@@ -338,6 +338,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   only the verification address, with no code, and never opens the link.
   While copying, both clipboard buttons wait for confirmation so a rapid
   second click cannot overwrite the chosen value.
+  Rapid repeated **Open GitHub** while the system launcher is pending should
+  send only one browser request and announce **Opening GitHub…**. A failed
+  launch re-enables retry without hiding the code.
   If the device browser does not open, use **Copy verification link** and
   paste into a browser manually; confirm launch failure leaves the code visible.
 - [ ] Complete authorization in the browser and return to the app.

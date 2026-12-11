@@ -41,8 +41,23 @@ void main() {
               messenger.setMockMethodCallHandler(SystemChannels.platform, null),
         );
 
+        const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+        final browser = Completer<void>();
+        var launches = 0;
+        messenger.setMockMethodCallHandler(launcher, (call) async {
+          launches++;
+          expect(
+            (call.arguments as Map)['url'],
+            'https://github.com/login/device',
+          );
+          await browser.future;
+          return false;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+
         await exerciseGithubAuthorizationPrompt(
           tester,
+          gatedLaunch: (release: browser.complete, launches: () => launches),
           gatedCopy: (release: release.complete, writes: () => writes),
         );
       },

@@ -28,6 +28,7 @@ class _FixtureAuth extends AuthService {
 Future<void> exerciseGithubAuthorizationPrompt(
   WidgetTester tester, {
   ({VoidCallback release, int Function() writes})? gatedCopy,
+  ({VoidCallback release, int Function() launches})? gatedLaunch,
 }) async {
   final provider = FakeDeveloperProvider(
     connectFailure: const AuthenticationFailed(detail: 'cancelled'),
@@ -125,6 +126,29 @@ Future<void> exerciseGithubAuthorizationPrompt(
     await tester.pump(const Duration(seconds: 4));
     await tester.pumpAndSettle();
     await checkAction(open, 'Open GitHub');
+    if (gatedLaunch case final gate?) {
+      final queuedOpen = tester.widget<OutlinedButton>(open).onPressed!;
+      try {
+        await tester.tap(open);
+        queuedOpen();
+        await tester.pump();
+        expect(gate.launches(), 1);
+        expect(tester.widget<OutlinedButton>(open).onPressed, isNull);
+        final pending = inCard(find.text('Opening GitHub…'));
+        await reveal(pending);
+        expect(
+          tester.getSemantics(pending).flagsCollection.isLiveRegion,
+          isTrue,
+        );
+      } finally {
+        gate.release();
+      }
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not open GitHub.'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(open).onPressed, isNotNull);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    }
     await checkAction(copyLink, 'Copy verification link');
     await tester.tap(copyLink);
     await tester.pumpAndSettle();
