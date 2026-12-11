@@ -222,6 +222,7 @@ on:
       - improve/profile-link-dialog-close
       - improve/scope-daily-counts-close
       - improve/scope-activity-details-close
+      - improve/home-repository-availability
   pull_request:
     branches:
       - main
@@ -445,6 +446,7 @@ on:
       - improve/authorize-clipboard-pending
       - improve/authorize-browser-pending
       - improve/scope-daily-counts-close
+      - improve/scope-activity-details-close
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

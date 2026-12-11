@@ -147,6 +147,53 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
   }
 
   final profileTab = find.byKey(const ValueKey('navigation-/profile'));
+  final homeTab = find.byKey(const ValueKey('navigation-/'));
+  final homeViewport = find.descendant(
+    of: find.byKey(const ValueKey('dashboard-viewport')),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
+  Future<void> expectHomeRepositoryStatus(
+    String caption,
+    String detail, {
+    required bool showRetry,
+  }) async {
+    final before = requests();
+    await tap(homeTab);
+    final body = find.text(detail);
+    final viewport = tester.state<ScrollableState>(homeViewport).position;
+    viewport.jumpTo(viewport.minScrollExtent);
+    await tester.pump();
+    final heading = find.text(caption);
+    await tester.scrollUntilVisible(
+      heading,
+      210,
+      maxScrolls: 45,
+      scrollable: homeViewport,
+    );
+    expect(heading, findsOneWidget);
+    await tester.scrollUntilVisible(
+      body,
+      170,
+      maxScrolls: 15,
+      scrollable: homeViewport,
+    );
+    await tester.pumpAndSettle();
+    expect(body, findsOneWidget);
+    expect(
+      tester.getSemantics(body).getSemanticsData().flagsCollection.isLiveRegion,
+      isTrue,
+    );
+    expect(
+      find.widgetWithText(TextButton, 'Retry repository refresh'),
+      showRetry ? findsOneWidget : findsNothing,
+    );
+    await tap(profileTab);
+    expect(requests(), before);
+  }
+
   final profile = find.byType(ProfilePage);
   final route = find.byType(ProfileRepositoryPage);
   final activity = find.byType(ActivityPage);
@@ -631,6 +678,11 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
           integration.state.repositories.isEmpty,
       'explicitly loaded empty repository page',
     );
+    await expectHomeRepositoryStatus(
+      'NONE FOUND',
+      'No repositories were reported in the loaded page.',
+      showRetry: false,
+    );
     expectProfileRepositoryStatus('No repositories in the loaded page');
     expect(browse, findsNothing);
     await tap(repositoryStatus);
@@ -666,6 +718,11 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
           integration.state.failure is RateLimited &&
           !integration.state.isBusy,
       'replacement account without any repository snapshot',
+    );
+    await expectHomeRepositoryStatus(
+      'UNAVAILABLE',
+      'Repository list unavailable. GitHub rate limit reached. Try again in a little while.',
+      showRetry: true,
     );
     expectProfileRepositoryStatus('Repository list unavailable');
     final replaced = requests();

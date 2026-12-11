@@ -522,6 +522,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   explicit retry, says no saved page can be shown while checking, and never
   appears on a
   reported empty page or a redacted route.
+- [ ] In Home, check the Repositories section during the first load, after
+  a failure with no loaded page, and after a successful empty result. A failed
+  page must be **Unavailable**, not **None found**. The retry action identifies
+  the repository refresh, and browsing or changing tabs does not fetch.
 - [ ] In Home, open **Explore loaded repositories**, scroll to the last loaded
   card, and continue to repository workload in the same scroll view. Verify
   search and sorting work offline. **Back to recent repositories** clears the

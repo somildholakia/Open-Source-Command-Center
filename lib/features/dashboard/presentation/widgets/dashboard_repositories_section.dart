@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/navigation/app_router.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../domain/domain.dart';
 import '../../../activity/presentation/repository_activity_scope.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 import '../../../integrations/presentation/utils/failure_message.dart';
@@ -36,6 +37,7 @@ class DashboardRepositoriesSection extends StatelessWidget {
           previous.needsDisconnectRetry != current.needsDisconnectRetry ||
           previous.failure != current.failure ||
           previous.repositoryFailure != current.repositoryFailure ||
+          previous.hasRepositorySnapshot != current.hasRepositorySnapshot ||
           previous.isRepositorySaved != current.isRepositorySaved ||
           previous.isBusy != current.isBusy,
       builder: (context, state) {
@@ -110,9 +112,10 @@ class DashboardRepositoriesSection extends StatelessWidget {
 
   /// Caption reflecting the section's current data condition.
   static String jobLabel(IntegrationState state) {
-    if (state.isLoadingData && state.repositories.isEmpty) return 'LOADING…';
-    if (state.repositories.isEmpty) return 'NONE FOUND';
-    return 'MOST RECENT';
+    if (state.repositories.isNotEmpty) return 'MOST RECENT';
+    if (state.hasRepositorySnapshot) return 'NONE FOUND';
+    if (state.isBusy) return 'LOADING…';
+    return 'UNAVAILABLE';
   }
 
   Widget _body(BuildContext context, IntegrationState state) {
@@ -147,26 +150,44 @@ class DashboardRepositoriesSection extends StatelessWidget {
               },
       );
     }
-    // Non-list states are ordinary boxes in the same viewport.
+    // Only a repository response or saved page can establish that it is empty.
+    final failure = state.repositoryFailure;
+    final checkingFirstPage = !state.hasRepositorySnapshot && state.isBusy;
+    final canRetry =
+        !state.hasRepositorySnapshot &&
+        !state.isBusy &&
+        state.failure != null &&
+        !state.isDisconnecting &&
+        !state.needsDisconnectRetry;
+    final status = switch (failure) {
+      null => 'Repository list unavailable.',
+      AuthenticationFailed() =>
+        'Repository list unavailable. Authorization failed. Please try again.',
+      NetworkUnavailable() =>
+        'Repository list unavailable. ${failureMessage(const NetworkUnavailable())}',
+      _ => 'Repository list unavailable. ${failureMessage(failure)}',
+    };
     return SliverToBoxAdapter(
-      child: state.isLoadingData
+      child: state.hasRepositorySnapshot
+          ? const _MessageCard(
+              icon: Icons.folder_off_rounded,
+              message: 'No repositories were reported in the loaded page.',
+            )
+          : checkingFirstPage
           ? const _MessageCard(
               icon: Icons.folder_rounded,
               message: 'Loading repositories…',
             )
-          : state.failure != null
-          ? _MessageCard(
+          : _MessageCard(
               icon: Icons.error_outline_rounded,
-              message: failureMessage(state.failure!),
+              message: status,
               isError: true,
-              actionLabel: 'Retry',
-              onAction: () => context.read<IntegrationBloc>().add(
-                const IntegrationDataRefreshRequested(),
-              ),
-            )
-          : const _MessageCard(
-              icon: Icons.folder_off_rounded,
-              message: 'No repositories found for this account.',
+              actionLabel: canRetry ? 'Retry repository refresh' : null,
+              onAction: canRetry
+                  ? () => context.read<IntegrationBloc>().add(
+                      const IntegrationDataRefreshRequested(),
+                    )
+                  : null,
             ),
     );
   }
@@ -204,20 +225,34 @@ class _MessageCard extends StatelessWidget {
               : colorScheme.outline.withValues(alpha: 0.4),
         ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
-          AppSpacing.hSpaceXs,
-          Expanded(
-            child: Text(
-              message,
-              style: AppTypography.bodySmall.copyWith(color: color),
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: AppSpacing.iconSizeSmall, color: color),
+              AppSpacing.hSpaceXs,
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: AppTypography.bodySmall.copyWith(color: color),
+                  ),
+                ),
+              ),
+            ],
           ),
-          if (actionLabel != null) ...[
-            AppSpacing.hSpaceXs,
-            TextButton(onPressed: onAction, child: Text(actionLabel!)),
-          ],
+          if (actionLabel != null)
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: onAction,
+              child: Text(actionLabel!),
+            ),
         ],
       ),
     );
