@@ -214,6 +214,7 @@ on:
       - improve/home-today-checked-unreported
       - improve/home-quest-completion-announcement
       - improve/achievement-notice-dismiss-scope
+      - improve/confirm-theme-preference-write
   pull_request:
     branches:
       - main
@@ -432,6 +433,7 @@ on:
       - improve/workload-count-row-semantics
       - improve/home-today-checked-unreported
       - improve/home-quest-completion-announcement
+      - improve/achievement-notice-dismiss-scope
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
