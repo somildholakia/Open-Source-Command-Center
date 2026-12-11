@@ -29,6 +29,7 @@ Future<void> exerciseGithubAuthorizationPrompt(
   WidgetTester tester, {
   ({VoidCallback release, int Function() writes})? gatedCopy,
   ({VoidCallback release, int Function() launches})? gatedLaunch,
+  bool rejectFirstLinkCopy = false,
 }) async {
   final provider = FakeDeveloperProvider(
     connectFailure: const AuthenticationFailed(detail: 'cancelled'),
@@ -149,11 +150,28 @@ Future<void> exerciseGithubAuthorizationPrompt(
       await tester.pump(const Duration(seconds: 4));
       await tester.pumpAndSettle();
     }
+    if (rejectFirstLinkCopy) {
+      await checkAction(copyLink, 'Copy verification link');
+      await tester.tap(copyLink);
+      await tester.pumpAndSettle();
+      final failure = inCard(
+        find.text('Could not copy. Check clipboard access and try again.'),
+      );
+      await reveal(failure);
+      expect(tester.getSemantics(failure).flagsCollection.isLiveRegion, isTrue);
+      expect(find.text('GitHub verification link copied'), findsNothing);
+      await expectClipboardText(tester, 'ABCD-1234');
+      await reveal(shownCode);
+    }
     await checkAction(copyLink, 'Copy verification link');
     await tester.tap(copyLink);
     await tester.pumpAndSettle();
     expect(find.text('GitHub verification link copied'), findsOneWidget);
     await expectClipboardText(tester, 'https://github.com/login/device');
+    expect(
+      find.text('Could not copy. Check clipboard access and try again.'),
+      findsNothing,
+    );
     expect(provider.connectCalls, 1);
     expect(provider.fetchProfileCalls, 0);
     await tester.pump(const Duration(seconds: 4));

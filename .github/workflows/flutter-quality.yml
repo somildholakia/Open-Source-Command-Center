@@ -217,6 +217,7 @@ on:
       - improve/confirm-theme-preference-write
       - improve/authorize-clipboard-pending
       - improve/authorize-browser-pending
+      - improve/authorize-clipboard-feedback
   pull_request:
     branches:
       - main
@@ -438,6 +439,7 @@ on:
       - improve/achievement-notice-dismiss-scope
       - improve/confirm-theme-preference-write
       - improve/authorize-clipboard-pending
+      - improve/authorize-browser-pending
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

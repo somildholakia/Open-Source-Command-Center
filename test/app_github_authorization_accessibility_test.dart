@@ -30,6 +30,7 @@ void main() {
           if (call.method == 'Clipboard.setData') {
             writes++;
             await release.future;
+            if (writes == 2) throw PlatformException(code: 'clipboard-denied');
             clipboard = (call.arguments as Map)['text'] as String;
           } else if (call.method == 'Clipboard.getData') {
             return {'text': clipboard};
@@ -58,6 +59,7 @@ void main() {
         await exerciseGithubAuthorizationPrompt(
           tester,
           gatedLaunch: (release: browser.complete, launches: () => launches),
+          rejectFirstLinkCopy: true,
           gatedCopy: (release: release.complete, writes: () => writes),
         );
       },

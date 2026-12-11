@@ -25,6 +25,7 @@ class _GitHubAuthorizationPromptCardState
     extends State<GitHubAuthorizationPromptCard>
     with WidgetsBindingObserver {
   bool _copying = false;
+  ({ConnectionPrompt prompt, String message})? _copyResult;
   bool _openingVerification = false;
   ConnectionPrompt? _failedVerificationPrompt;
 
@@ -193,6 +194,13 @@ class _GitHubAuthorizationPromptCardState
                   liveRegion: true,
                   child: const Text('Copying to clipboard…'),
                 ),
+              if (_copyResult case final result?
+                  when identical(result.prompt, prompt))
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(result.message),
+                ),
               if (_openingVerification)
                 Semantics(
                   container: true,
@@ -268,7 +276,10 @@ class _GitHubAuthorizationPromptCardState
     String success,
   ) async {
     if (_copying || !_isCurrent(context, prompt)) return;
-    setState(() => _copying = true);
+    setState(() {
+      _copying = true;
+      _copyResult = null;
+    });
     var message = success;
     try {
       await Clipboard.setData(ClipboardData(text: value));
@@ -277,10 +288,14 @@ class _GitHubAuthorizationPromptCardState
     } on MissingPluginException {
       message = 'Clipboard is unavailable on this device.';
     } finally {
-      if (mounted) setState(() => _copying = false);
+      if (mounted) {
+        final current = context.mounted && _isCurrent(context, prompt);
+        setState(() {
+          _copying = false;
+          if (current) _copyResult = (prompt: prompt, message: message);
+        });
+      }
     }
-    if (!context.mounted) return;
-    if (_isCurrent(context, prompt)) _showMessage(context, message);
   }
 
   Future<void> _openVerification(
@@ -312,13 +327,5 @@ class _GitHubAuthorizationPromptCardState
         });
       }
     }
-  }
-
-  void _showMessage(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), duration: const Duration(seconds: 3)),
-      );
   }
 }
