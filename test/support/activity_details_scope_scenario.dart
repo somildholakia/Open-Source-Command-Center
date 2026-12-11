@@ -211,12 +211,27 @@ Future<void> exerciseActivityDetailsScope(
     await settleFrames();
     final beforeOpen = provider.fetchActivityCalls;
     final opener = (await open(title, keyboard: true))!;
+    final oldClose = tester
+        .widget<IconButton>(
+          inside(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is IconButton &&
+                  widget.tooltip == 'Close activity details',
+            ),
+          ),
+        )
+        .onPressed!;
     await close();
     expect(opener.hasPrimaryFocus, isTrue);
     expect(provider.fetchActivityCalls, beforeOpen);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settleFrames();
     expect(inside(find.text(title)), findsOneWidget);
+    oldClose();
+    await settleFrames();
+    expect(inside(find.text(title)), findsOneWidget);
+    expect(provider.fetchActivityCalls, beforeOpen);
     expect(inside(find.text('Saved activity')), findsOneWidget);
     expect(inside(find.text('#101')), findsOneWidget);
     expect(inside(find.text('Date and time (local)')), findsOneWidget);

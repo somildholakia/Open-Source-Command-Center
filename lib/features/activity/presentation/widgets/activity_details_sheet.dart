@@ -62,7 +62,13 @@ class ActivityDetailsSheet extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
                     icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(context).pop(),
+                    onPressed: () {
+                      if (!context.mounted ||
+                          ModalRoute.of(context)?.isCurrent != true) {
+                        return;
+                      }
+                      Navigator.of(context).pop();
+                    },
                   ),
                 ],
               ),
