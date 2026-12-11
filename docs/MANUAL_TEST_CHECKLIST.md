@@ -336,6 +336,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   checks reachable 48 dp actions and tap semantics, and cancels using a
   synthetic provider. It verifies the separate link clipboard action copies
   only the verification address, with no code, and never opens the link.
+  While copying, both clipboard buttons wait for confirmation so a rapid
+  second click cannot overwrite the chosen value.
   If the device browser does not open, use **Copy verification link** and
   paste into a browser manually; confirm launch failure leaves the code visible.
 - [ ] Complete authorization in the browser and return to the app.

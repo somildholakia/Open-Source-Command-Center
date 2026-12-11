@@ -24,6 +24,8 @@ class GitHubAuthorizationPromptCard extends StatefulWidget {
 class _GitHubAuthorizationPromptCardState
     extends State<GitHubAuthorizationPromptCard>
     with WidgetsBindingObserver {
+  bool _copying = false;
+
   @override
   void initState() {
     super.initState();
@@ -139,12 +141,14 @@ class _GitHubAuthorizationPromptCardState
                         ),
                         icon: const Icon(Icons.copy_rounded, size: 18),
                         label: const Text('Copy device code'),
-                        onPressed: () => _copyPromptText(
-                          context,
-                          prompt!,
-                          code,
-                          'GitHub device code copied',
-                        ),
+                        onPressed: _copying
+                            ? null
+                            : () => _copyPromptText(
+                                context,
+                                prompt!,
+                                code,
+                                'GitHub device code copied',
+                              ),
                       ),
                     ],
                   ),
@@ -181,6 +185,12 @@ class _GitHubAuthorizationPromptCardState
                 ),
               ],
               AppSpacing.vSpaceMd,
+              if (_copying)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: const Text('Copying to clipboard…'),
+                ),
               OverflowBar(
                 spacing: AppSpacing.sm,
                 overflowSpacing: AppSpacing.xs,
@@ -199,12 +209,14 @@ class _GitHubAuthorizationPromptCardState
                         minimumSize: const Size(48, 48),
                         tapTargetSize: MaterialTapTargetSize.padded,
                       ),
-                      onPressed: () => _copyPromptText(
-                        context,
-                        prompt,
-                        prompt.verificationUrl,
-                        'GitHub verification link copied',
-                      ),
+                      onPressed: _copying
+                          ? null
+                          : () => _copyPromptText(
+                              context,
+                              prompt,
+                              prompt.verificationUrl,
+                              'GitHub verification link copied',
+                            ),
                       icon: const Icon(Icons.link_rounded, size: 18),
                       label: const Text('Copy verification link'),
                     ),
@@ -238,7 +250,8 @@ class _GitHubAuthorizationPromptCardState
     String value,
     String success,
   ) async {
-    if (!_isCurrent(context, prompt)) return;
+    if (_copying || !_isCurrent(context, prompt)) return;
+    setState(() => _copying = true);
     var message = success;
     try {
       await Clipboard.setData(ClipboardData(text: value));
@@ -246,6 +259,8 @@ class _GitHubAuthorizationPromptCardState
       message = 'Could not copy. Check clipboard access and try again.';
     } on MissingPluginException {
       message = 'Clipboard is unavailable on this device.';
+    } finally {
+      if (mounted) setState(() => _copying = false);
     }
     if (!context.mounted) return;
     if (_isCurrent(context, prompt)) _showMessage(context, message);
