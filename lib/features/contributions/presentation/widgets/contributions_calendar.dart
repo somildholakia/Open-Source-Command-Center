@@ -761,7 +761,8 @@ class _DailyCountsSheetState extends State<_DailyCountsSheet> {
       null => null,
       0 =>
         _reportedOnly
-            ? 'No reported dates in this page.'
+            ? 'No reported dates on this page. '
+                  'Turn off Reported dates only to see all dates.'
             : 'No calendar days are shown.',
       final count when _reportedOnly =>
         'Showing ${localizations.formatDecimal(count)} reported '
