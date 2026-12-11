@@ -363,7 +363,14 @@ void main() {
         find.text('No network connection. Check your internet and try again.'),
         findsWidgets,
       );
-      await revealHomeControl(tester, find.text('Retry'));
+      await revealHomeControl(tester, find.text('Retry repository refresh'));
+      await revealHomeControl(
+        tester,
+        find.text(
+          'Repository list unavailable. '
+          'No network connection. Check your internet and try again.',
+        ),
+      );
       final activityStatus = find.descendant(
         of: find.byType(DashboardActivitySummary),
         matching: find.text(
