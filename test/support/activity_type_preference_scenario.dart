@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -367,6 +369,26 @@ Future<void> exerciseActivityTypePreference(
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(recentDateOption, findsOneWidget);
+    final allDateOption = find.widgetWithText(
+      PopupMenuItem<ActivityDateFilter>,
+      'All loaded',
+    );
+    void expectSelectedDate(Finder selected, Finder unselected) {
+      expect(
+        tester.getSemantics(selected).flagsCollection.isSelected,
+        Tristate.isTrue,
+      );
+      expect(
+        tester.getSemantics(unselected).flagsCollection.isSelected,
+        Tristate.isFalse,
+      );
+      expect(
+        find.descendant(of: selected, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+    }
+
+    expectSelectedDate(allDateOption, recentDateOption);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(recentDateOption, findsNothing);
@@ -376,6 +398,11 @@ Future<void> exerciseActivityTypePreference(
     await tester.pumpAndSettle();
     await tapVisible(recentDateOption);
     expect(dateState('Last 7 days'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expectSelectedDate(recentDateOption, allDateOption);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
     expect(
       find.text('Uses local calendar dates. Undated events are excluded.'),
       findsOneWidget,
