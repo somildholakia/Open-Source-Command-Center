@@ -156,6 +156,21 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     fail('Home Daily Quest did not show: $wording');
   }
 
+  Future<void> expectLiveCompletionCount(String label) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      final count = inCard(label);
+      expect(count, findsOneWidget);
+      await tester.ensureVisible(count);
+      await tester.pumpAndSettle();
+      final data = tester.getSemantics(count).getSemanticsData();
+      expect(data.label, label);
+      expect(data.flagsCollection.isLiveRegion, isTrue);
+    } finally {
+      semantics.dispose();
+    }
+  }
+
   Future<void> tapVisible(Finder target) async {
     await tester.ensureVisible(target);
     await tester.pumpAndSettle();
@@ -182,7 +197,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(find.text('DAILY QUEST #1'), findsNothing);
-    expect(inCard('1 of 3 daily quests confirmed complete'), findsOneWidget);
+    await expectLiveCompletionCount('1 of 3 daily quests confirmed complete');
     final before = requests();
     await tapVisible(inCard('Today’s quest details'));
     expect(inCard('Make 1 contribution today.'), findsOneWidget);
@@ -293,7 +308,7 @@ Future<void> exerciseHomeDailyQuest(WidgetTester tester) async {
     await tester.pumpAndSettle();
     await awaitCard('All daily quests complete.');
     expect(inCard('Completed'), findsNWidgets(3));
-    expect(inCard('3 of 3 daily quests confirmed complete'), findsOneWidget);
+    await expectLiveCompletionCount('3 of 3 daily quests confirmed complete');
     expect(requests(), [for (final count in before) count + 2]);
 
     await tester.tap(find.byKey(const ValueKey('navigation-/profile')));

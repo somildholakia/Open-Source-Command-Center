@@ -158,9 +158,13 @@ class DashboardDailyQuestCard extends StatelessWidget {
           ],
           if (knownEvidence.isNotEmpty) ...[
             AppSpacing.vSpaceXs,
-            Text(
-              '$completedCount of ${quests.length} daily quests confirmed complete',
-              style: theme.textTheme.bodySmall,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                '$completedCount of ${quests.length} daily quests confirmed complete',
+                style: theme.textTheme.bodySmall,
+              ),
             ),
           ],
           if (quests.isNotEmpty) ...[

@@ -212,6 +212,7 @@ on:
       - improve/home-empty-activity-status
       - improve/workload-count-row-semantics
       - improve/home-today-checked-unreported
+      - improve/home-quest-completion-announcement
   pull_request:
     branches:
       - main
@@ -428,6 +429,7 @@ on:
       - improve/activity-filters-no-search-help
       - improve/home-empty-activity-status
       - improve/workload-count-row-semantics
+      - improve/home-today-checked-unreported
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
