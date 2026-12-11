@@ -58,9 +58,12 @@ class _GitHubAuthorizationPromptCardState
       buildWhen: (previous, current) =>
           previous.prompt != current.prompt ||
           previous.phase != current.phase ||
+          previous.isCancellingAuthorization !=
+              current.isCancellingAuthorization ||
           previous.failure != current.failure,
       builder: (context, state) {
         final prompt = state.prompt;
+        final cancelling = state.isCancellingAuthorization;
 
         return Container(
           padding: AppSpacing.cardPaddingLargeInsets,
@@ -144,7 +147,7 @@ class _GitHubAuthorizationPromptCardState
                         ),
                         icon: const Icon(Icons.copy_rounded, size: 18),
                         label: const Text('Copy device code'),
-                        onPressed: _copying
+                        onPressed: cancelling || _copying
                             ? null
                             : () => _copyPromptText(
                                 context,
@@ -188,26 +191,33 @@ class _GitHubAuthorizationPromptCardState
                 ),
               ],
               AppSpacing.vSpaceMd,
-              if (_copying)
+              if (cancelling)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: const Text('Cancelling authorization…'),
+                ),
+              if (!cancelling && _copying)
                 Semantics(
                   container: true,
                   liveRegion: true,
                   child: const Text('Copying to clipboard…'),
                 ),
               if (_copyResult case final result?
-                  when identical(result.prompt, prompt))
+                  when !cancelling && identical(result.prompt, prompt))
                 Semantics(
                   container: true,
                   liveRegion: true,
                   child: Text(result.message),
                 ),
-              if (_openingVerification)
+              if (!cancelling && _openingVerification)
                 Semantics(
                   container: true,
                   liveRegion: true,
                   child: const Text('Opening GitHub…'),
                 ),
-              if (prompt != null &&
+              if (!cancelling &&
+                  prompt != null &&
                   identical(_failedVerificationPrompt, prompt))
                 Semantics(
                   container: true,
@@ -222,7 +232,8 @@ class _GitHubAuthorizationPromptCardState
                 overflowAlignment: OverflowBarAlignment.start,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: prompt == null || _openingVerification
+                    onPressed:
+                        cancelling || prompt == null || _openingVerification
                         ? null
                         : () => _openVerification(context, prompt),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -234,7 +245,7 @@ class _GitHubAuthorizationPromptCardState
                         minimumSize: const Size(48, 48),
                         tapTargetSize: MaterialTapTargetSize.padded,
                       ),
-                      onPressed: _copying
+                      onPressed: cancelling || _copying
                           ? null
                           : () => _copyPromptText(
                               context,
@@ -250,9 +261,11 @@ class _GitHubAuthorizationPromptCardState
                       minimumSize: const Size(48, 48),
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
-                    onPressed: () => context.read<IntegrationBloc>().add(
-                      const IntegrationCancelConnectRequested(),
-                    ),
+                    onPressed: cancelling
+                        ? null
+                        : () => context.read<IntegrationBloc>().add(
+                            const IntegrationCancelConnectRequested(),
+                          ),
                     icon: const Icon(Icons.close_rounded, size: 18),
                     label: const Text('Cancel'),
                   ),
@@ -265,9 +278,11 @@ class _GitHubAuthorizationPromptCardState
     );
   }
 
-  bool _isCurrent(BuildContext context, ConnectionPrompt prompt) =>
-      context.mounted &&
-      identical(context.read<IntegrationBloc>().state.prompt, prompt);
+  bool _isCurrent(BuildContext context, ConnectionPrompt prompt) {
+    if (!context.mounted) return false;
+    final state = context.read<IntegrationBloc>().state;
+    return !state.isCancellingAuthorization && identical(state.prompt, prompt);
+  }
 
   Future<void> _copyPromptText(
     BuildContext context,

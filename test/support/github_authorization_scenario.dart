@@ -178,9 +178,22 @@ Future<void> exerciseGithubAuthorizationPrompt(
     await tester.pumpAndSettle();
 
     await checkAction(cancel, 'Cancel');
+    final queuedCancel = tester.widget<TextButton>(cancel).onPressed!;
     await tester.tap(cancel);
+    queuedCancel();
     await tester.pumpAndSettle();
     expect(provider.cancelAuthorizationCalls, 1);
+    final cancelling = inCard(find.text('Cancelling authorization…'));
+    await reveal(cancelling);
+    expect(
+      tester.getSemantics(cancelling).flagsCollection.isLiveRegion,
+      isTrue,
+    );
+    expect(tester.widget<TextButton>(cancel).onPressed, isNull);
+    expect(tester.widget<TextButton>(copy).onPressed, isNull);
+    expect(tester.widget<TextButton>(copyLink).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(open).onPressed, isNull);
+    expect(tester.widget<SelectableText>(shownCode).data, 'ABCD-1234');
     authorization.complete();
     for (
       var attempt = 0;
