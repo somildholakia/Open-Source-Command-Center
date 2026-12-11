@@ -183,6 +183,25 @@ Future<void> exerciseDailyCountsAccountScope(WidgetTester tester) async {
     await tap(find.widgetWithText(ChoiceChip, 'This Week'));
     final before = requests();
 
+    await tap(find.widgetWithText(ChoiceChip, 'Last 12 Months'));
+    await tap(find.widgetWithText(TextButton, 'Oldest weeks'));
+    final oldestMissing = find.descendant(
+      of: find.byKey(const ValueKey('daily-contributions-2025-03-18')),
+      matching: missingCount,
+    );
+    await tap(open);
+    await exhibitCount(oldestMissing);
+    await toggleReportedOnly();
+    await expectLiveMode(
+      'No reported dates on this page. Turn off Reported dates only to see all dates.',
+    );
+    expect(missingCount, findsNothing);
+    await toggleReportedOnly();
+    await exhibitCount(oldestMissing);
+    await tap(close);
+    await tap(find.widgetWithText(ChoiceChip, 'This Week'));
+    expect(requests(), before);
+
     await openSavedCounts(queueTwoOpens: true);
     await exhibitCount(observedZero);
     await exhibitCount(missingCount);

@@ -616,7 +616,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   relying on surrounding text. The retry status is announced separately.
 - [ ] Toggle **Reported dates only** in **View daily counts**. The sheet
   announces the number of reported dates shown (or that none were reported)
-  and announces when all dates are shown. The original page coverage is unchanged.
+  and announces when all dates are shown. When none were reported, it tells
+  you how to show all dates again. The original page coverage is unchanged.
 - [ ] In **Contributions**, rapidly activate **View daily counts**: only one
   sheet should open, one Back should close it, and it should reopen normally.
 - [ ] In **Contributions**, open **View daily counts** in a saved or synced
