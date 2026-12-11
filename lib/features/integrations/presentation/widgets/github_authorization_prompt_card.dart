@@ -25,6 +25,8 @@ class _GitHubAuthorizationPromptCardState
     extends State<GitHubAuthorizationPromptCard>
     with WidgetsBindingObserver {
   bool _copying = false;
+  bool _openingVerification = false;
+  ConnectionPrompt? _failedVerificationPrompt;
 
   @override
   void initState() {
@@ -191,13 +193,28 @@ class _GitHubAuthorizationPromptCardState
                   liveRegion: true,
                   child: const Text('Copying to clipboard…'),
                 ),
+              if (_openingVerification)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: const Text('Opening GitHub…'),
+                ),
+              if (prompt != null &&
+                  identical(_failedVerificationPrompt, prompt))
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: const Text(
+                    'Could not open GitHub. Copy the verification link and open it in a browser.',
+                  ),
+                ),
               OverflowBar(
                 spacing: AppSpacing.sm,
                 overflowSpacing: AppSpacing.xs,
                 overflowAlignment: OverflowBarAlignment.start,
                 children: [
                   OutlinedButton.icon(
-                    onPressed: prompt == null
+                    onPressed: prompt == null || _openingVerification
                         ? null
                         : () => _openVerification(context, prompt),
                     icon: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -270,24 +287,29 @@ class _GitHubAuthorizationPromptCardState
     BuildContext context,
     ConnectionPrompt prompt,
   ) async {
-    if (!_isCurrent(context, prompt)) return;
+    if (_openingVerification || !_isCurrent(context, prompt)) return;
+    setState(() {
+      _openingVerification = true;
+      _failedVerificationPrompt = null;
+    });
     final uri = Uri.tryParse(prompt.verificationUrl);
     var opened = false;
-    if (uri != null) {
-      try {
+    try {
+      if (uri != null) {
         opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } on PlatformException {
-        // The address is still available through the explicit copy action.
-      } on MissingPluginException {
-        // No browser launcher is available in this environment.
       }
-    }
-    if (!context.mounted || opened) return;
-    if (_isCurrent(context, prompt)) {
-      _showMessage(
-        context,
-        'Could not open GitHub. Copy the verification link and open it in a browser.',
-      );
+    } on PlatformException {
+      // The address is still available through the explicit copy action.
+    } on MissingPluginException {
+      // No browser launcher is available in this environment.
+    } finally {
+      if (mounted) {
+        final failed = !opened && _isCurrent(context, prompt);
+        setState(() {
+          _openingVerification = false;
+          if (failed) _failedVerificationPrompt = prompt;
+        });
+      }
     }
   }
 
