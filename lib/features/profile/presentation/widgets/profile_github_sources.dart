@@ -45,6 +45,7 @@ class ProfileGithubSources extends StatelessWidget {
       final calendar = state.contributions;
       return (
         account: account.username,
+        checking: state.isBusy,
         profile: _status(
           available: state.profile != null,
           saved: state.isProfileSaved,
@@ -90,8 +91,14 @@ class ProfileGithubSources extends StatelessWidget {
             shape: const Border(),
             collapsedShape: const Border(),
             children: [
-              const Text(
-                'Saved data can still be shown when a refresh is incomplete.',
+              Semantics(
+                container: true,
+                liveRegion: true,
+                child: Text(
+                  sources.checking
+                      ? 'Checking GitHub. Saved data stays visible.'
+                      : 'Saved data can still be shown when a refresh is incomplete.',
+                ),
               ),
               for (final (name, status) in [
                 ('GitHub profile', sources.profile),
