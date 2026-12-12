@@ -1,7 +1,7 @@
 import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
@@ -282,8 +282,15 @@ void main() {
         await tester.ensureVisible(copy);
         await tester.pumpAndSettle();
         expect(copy.hitTestable(), findsOneWidget);
-        await tester.tap(copy);
+        final focus = Focus.of(
+          tester.element(find.text('Copy build fingerprint')),
+        );
+        focus.requestFocus();
+        await tester.pump();
+        expect(focus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
         await tester.pumpAndSettle();
+        expect(focus.hasPrimaryFocus, isTrue);
         expect(find.text('Build fingerprint copied.'), findsOneWidget);
         await expectClipboardText(
           tester,
