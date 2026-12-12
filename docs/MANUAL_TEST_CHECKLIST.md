@@ -393,6 +393,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 - [ ] In Profile, expand **GitHub data sources** after a partial refresh.
   Profile, Repositories, Activity and Contribution calendar report their
   own availability rather than inheriting the overall connection status.
+  The announced summary counts loaded, saved and unavailable sources; it
+  becomes a checking message while a refresh is pending.
   A saved empty repository page or activity feed is distinct from one never
   loaded. During retry, previously known sources stay visible while missing
   sources say **Checking…**. The expanded panel gives a separate live

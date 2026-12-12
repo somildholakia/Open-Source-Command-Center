@@ -212,6 +212,8 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
       'Unavailable',
     );
     expectAccessibleSource('Activity', 'Saved · No loaded events');
+    const initialSummary = '0 loaded, 2 saved, 2 unavailable.';
+    expect(find.text(initialSummary), findsOneWidget);
     const pendingNote = 'Checking GitHub. Saved data stays visible.';
     expect(find.text(pendingNote), findsNothing);
     expect(requests(), initial);
@@ -232,6 +234,7 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
     expectAccessibleSource('Repositories', 'Checking…');
     final update = find.text(pendingNote);
     expect(update, findsOneWidget);
+    expect(find.text(initialSummary), findsNothing);
     await tester.ensureVisible(update);
     await tester.pump();
     final updateSemantics = tester.ensureSemantics();
@@ -258,10 +261,21 @@ Future<void> exerciseProfileGithubSources(WidgetTester tester) async {
     );
     expectAccessibleSource('Repositories', 'Loaded · No loaded repositories');
     expect(update, findsNothing);
-    expect(
-      find.text('Saved data can still be shown when a refresh is incomplete.'),
-      findsOneWidget,
-    );
+    const partialSummary = '3 loaded, 1 saved, 0 unavailable.';
+    final totals = find.text(partialSummary);
+    expect(totals, findsOneWidget);
+    expect(find.text(initialSummary), findsNothing);
+    await tester.ensureVisible(totals);
+    await tester.pumpAndSettle();
+    final totalsSemantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      final result = find.bySemanticsLabel(partialSummary);
+      expect(result, findsOneWidget);
+      expect(tester.getSemantics(result).flagsCollection.isLiveRegion, isTrue);
+    } finally {
+      totalsSemantics.dispose();
+    }
     await waitUntil(
       () =>
           tester.widget<Semantics>(streakStat).properties.label ==
