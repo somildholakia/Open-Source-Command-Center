@@ -431,7 +431,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   contribution calendar count from loaded public events with a recorded date.
   A same-day calendar with no count says it was checked rather than
   presenting a zero. Events do not replace or
-  add to that count. Counts need a valid same-day fetch time. Old, future and
+  add to that count. Counts need a valid same-day fetch time. A missing or
+  future calendar check time is announced with the unavailable count. Old, future and
   undated events are not today's tally. New dates after a foreground return
   and later successful refresh should update both rows without extra requests.
   No personal values appear in local preview or after GitHub disconnect; the

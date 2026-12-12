@@ -114,6 +114,10 @@ class DashboardTodaySummary extends StatelessWidget {
                             ? 'The calendar was last checked before today. Refresh for today’s count.'
                             : currentSnapshot && calendarCount == null
                             ? 'The calendar was checked today, but no count was reported for this date.'
+                            : calendar != null && fetchedAt == null
+                            ? 'The calendar does not report when it was checked.'
+                            : fetchedAt?.isAfter(now) == true
+                            ? 'The calendar’s check time is in the future.'
                             : null,
                       ),
                       _TodayFact(
@@ -155,28 +159,26 @@ class _TodayFact extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final foreground = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          container: true,
-          liveRegion: true,
-          excludeSemantics: true,
-          label: '$label: $value',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: text.labelMedium?.copyWith(color: foreground)),
-              AppSpacing.vSpaceXxs,
-              Text(value, style: text.titleMedium),
-            ],
-          ),
-        ),
-        if (note case final explanation?) ...[
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: '$label: $value${note == null ? '' : ' $note'}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: text.labelMedium?.copyWith(color: foreground)),
           AppSpacing.vSpaceXxs,
-          Text(explanation, style: text.bodySmall?.copyWith(color: foreground)),
+          Text(value, style: text.titleMedium),
+          if (note case final explanation?) ...[
+            AppSpacing.vSpaceXxs,
+            Text(
+              explanation,
+              style: text.bodySmall?.copyWith(color: foreground),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
