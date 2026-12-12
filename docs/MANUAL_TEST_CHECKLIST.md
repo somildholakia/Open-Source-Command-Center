@@ -448,7 +448,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   loaded public events (including when offline), labels the source as saved or
   synced, and does not imply a full GitHub history. Each event is read as
   one item with the full title, type and repository, even if the title is
-  visually shortened. **View loaded activity**
+  visually shortened. Home’s activity metrics read the label and count
+  together and keep numeric text readable over tinted fills. **View loaded activity**
   switches to the account-wide local feed without starting a refresh. A known
   empty snapshot offers **View activity status** without fetching; a first
   failed fetch does not. **Retry activity refresh**

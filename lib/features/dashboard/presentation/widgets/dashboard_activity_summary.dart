@@ -334,32 +334,46 @@ class _ActivityMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 104),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.32)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$value',
-            style: AppTypography.monoLarge.copyWith(
-              color: accent,
-              fontWeight: FontWeight.w800,
+    final fill = accent.withValues(alpha: 0.10);
+    final paintedFill = Color.alphaBlend(fill, scheme.surface);
+    Color ink(Color preferred) =>
+        AppColors.hasSufficientContrast(
+          Color.alphaBlend(preferred, paintedFill),
+          paintedFill,
+        )
+        ? preferred
+        : scheme.onSurface;
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      label: '$label: $value',
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 104),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accent.withValues(alpha: 0.32)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$value',
+              style: AppTypography.monoLarge.copyWith(
+                color: ink(accent),
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: AppTypography.captionSmall.copyWith(
-              color: scheme.onSurfaceVariant,
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: AppTypography.captionSmall.copyWith(
+                color: ink(scheme.onSurfaceVariant),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
