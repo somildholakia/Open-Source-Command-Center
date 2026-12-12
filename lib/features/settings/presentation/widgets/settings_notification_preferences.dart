@@ -31,7 +31,9 @@ class SettingsNotificationPreferences extends StatelessWidget {
           subtitle: const Text('Show new badges while this app is open.'),
           contentPadding: EdgeInsets.zero,
           value: preferences?.enabled ?? false,
-          onChanged: ready && !saving ? preferences!.setEnabled : null,
+          // Do not disable the focused control mid-save. The preference
+          // rejects repeated changes until the outstanding write finishes.
+          onChanged: ready ? preferences!.setEnabled : null,
         ),
         if (preferences != null)
           Semantics(

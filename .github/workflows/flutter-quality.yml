@@ -235,6 +235,7 @@ on:
       - improve/repository-update-date
       - improve/milestone-spoken-xp
       - improve/calendar-history-boundary-focus
+      - improve/notice-preference-save-focus
   pull_request:
     branches:
       - main
@@ -471,6 +472,7 @@ on:
       - improve/home-activity-metric-ink
       - improve/repository-update-date
       - improve/milestone-spoken-xp
+      - improve/calendar-history-boundary-focus
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

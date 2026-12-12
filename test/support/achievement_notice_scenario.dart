@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/app.dart';
@@ -76,10 +77,27 @@ class _ControlledHistory implements PersistentProgressionStore {
   Future<void> clear(String accountId) => delegate.clear(accountId);
 }
 
+/// Pauses one preference write in the widget fixture. Installed checks keep
+/// the native preferences plugin and exercise the same keyboard entry point.
+class NoticePreferenceWriteGate {
+  final _acknowledge = Completer<void>();
+  int attempts = 0;
+
+  Future<void> beforeWrite() async {
+    attempts++;
+    await _acknowledge.future;
+  }
+
+  void release() => _acknowledge.complete();
+}
+
 /// Real Settings and Progress on phone/tablet. Provider snapshots and
 /// lifecycle events are synthetic; persistent preference writes are real
 /// platform preferences in the installed Android test.
-Future<void> exerciseAchievementNotices(WidgetTester tester) async {
+Future<void> exerciseAchievementNotices(
+  WidgetTester tester, {
+  NoticePreferenceWriteGate? preferenceWriteGate,
+}) async {
   final binding = tester.binding;
   binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final prefs = await SharedPreferences.getInstance();
@@ -223,11 +241,37 @@ Future<void> exerciseAchievementNotices(WidgetTester tester) async {
       find.text('GitHub alerts and push notifications aren’t available.'),
       findsOneWidget,
     );
-    await tap(settingsToggle);
+    await Scrollable.ensureVisible(tester.element(settingsToggle));
+    final toggleFocus = Focus.of(
+      tester.element(find.text('Achievement unlocked')),
+    );
+    toggleFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(toggleFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    if (preferenceWriteGate != null) {
+      try {
+        await waitUntil(
+          () => preferenceWriteGate.attempts > 0,
+          'local preference write pending',
+        );
+        expectNoticePreferenceStatus('Saving preference…');
+        expect(toggleFocus.hasPrimaryFocus, isTrue);
+        expect(tester.widget<SwitchListTile>(settingsToggle).value, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.pumpAndSettle();
+        expect(preferenceWriteGate.attempts, 1);
+        expect(fetches(), baselineCalls);
+      } finally {
+        preferenceWriteGate.release();
+      }
+    }
     await waitUntil(
       () => tester.widget<SwitchListTile>(settingsToggle).value,
       'opt-in accepted',
     );
+    expect(toggleFocus.hasPrimaryFocus, isTrue);
     await prefs.reload();
     expect(prefs.getBool(AchievementNoticePreference.storageKey), isTrue);
     expectNoticePreferenceStatus('Achievement notices enabled on this device.');
