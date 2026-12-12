@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:opensource_command_center/features/contributions/presentation/widgets/contributions_stat_card.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
@@ -12,6 +13,7 @@ import 'package:opensource_command_center/services/connection/connection_store.d
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'text_contrast_test_helpers.dart';
 import 'fake_developer_provider.dart';
 
 class _ComparisonAuth extends AuthService {
@@ -119,6 +121,16 @@ Future<void> exerciseContributionComparison(WidgetTester tester) async {
     await tap(nav('/contributions'));
     final annual = find.widgetWithText(ChoiceChip, 'Last 12 Months');
     await awaitVisible(annual, 'calendar period controls');
+    final stats = find.byType(ContributionStatCard);
+    expect(stats, findsNWidgets(6));
+    for (var index = 0; index < 6; index++) {
+      final stat = stats.at(index);
+      final value = tester.widget<ContributionStatCard>(stat).value;
+      final label = find.descendant(of: stat, matching: find.text(value));
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      expectReadableText(tester, label);
+    }
     if (!tester.widget<ChoiceChip>(annual).selected) await tap(annual);
     final partial = inCard('13 of 14 complete calendar days are recorded.');
     await awaitVisible(partial, 'the saved calendar coverage');
