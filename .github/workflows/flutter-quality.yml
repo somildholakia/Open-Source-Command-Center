@@ -232,6 +232,7 @@ on:
       - improve/home-recent-event-summary
       - improve/contribution-stat-readable-ink
       - improve/home-activity-metric-ink
+      - improve/repository-update-date
   pull_request:
     branches:
       - main
@@ -465,6 +466,7 @@ on:
       - improve/home-today-unknown-calendar-time
       - improve/home-recent-event-summary
       - improve/contribution-stat-readable-ink
+      - improve/home-activity-metric-ink
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

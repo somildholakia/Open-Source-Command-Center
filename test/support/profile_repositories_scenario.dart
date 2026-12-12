@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:opensource_command_center/app.dart';
 import 'package:opensource_command_center/core/navigation/app_router.dart';
 import 'package:opensource_command_center/core/navigation/main_shell.dart';
+import 'package:opensource_command_center/core/utils/time_ago.dart';
 import 'package:opensource_command_center/domain/domain.dart';
 import 'package:opensource_command_center/features/activity/presentation/pages/activity_page.dart';
 import 'package:opensource_command_center/features/auth/data/models/user_model.dart';
@@ -59,7 +60,7 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
     defaultBranch: 'release-candidate',
     language: 'Dart',
     stars: 1,
-    updatedAt: DateTime(2025),
+    updatedAt: DateTime.utc(2025, 1, 1, 12),
   );
   const private = Repository(
     id: 'profile-private',
@@ -374,8 +375,39 @@ Future<void> exerciseProfileRepositories(WidgetTester tester) async {
       ),
     );
     await revealOnRoute(updated);
-    expect(tester.getSemantics(updated).label, contains('Updated '));
+    final localDate = public.updatedAt!.toLocal();
+    final strings = MaterialLocalizations.of(tester.element(updated));
+    final exactDate = 'Updated ${strings.formatFullDate(localDate)}';
+    final spoken = tester.getSemantics(updated).label.split('\n');
+    expect(spoken.where((line) => line.startsWith('Updated ')), [exactDate]);
+    expect(tester.widget<Text>(updated).data, formatTimeAgo(localDate));
+    final dateTooltip = find.ancestor(
+      of: updated,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Tooltip && widget.message == exactDate,
+      ),
+    );
+    expect(tester.widget<Tooltip>(dateTooltip).excludeFromSemantics, isTrue);
+    await tester.longPress(dateTooltip);
+    await tester.pumpAndSettle();
+    expect(find.text(exactDate), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text(exactDate), findsNothing);
+
     await revealOnRoute(explorerText(private.name));
+    expect(
+      find.descendant(
+        of: privateCard,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Tooltip &&
+              (widget.message?.startsWith('Updated ') ?? false),
+        ),
+      ),
+      findsNothing,
+    );
+    expect(requests(), initial);
     final cards = find.descendant(
       of: route,
       matching: find.byType(RepositoryCard),
