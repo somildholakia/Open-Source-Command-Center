@@ -5,20 +5,31 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../auth/presentation/bloc/auth.dart';
 import '../../../integrations/presentation/bloc/integration_bloc.dart';
 
+enum _SourceState { loaded, saved, unavailable, checking }
+
+typedef _SourceStatus = ({String label, _SourceState state});
+
 /// Explains partial sync without making a provider request or exposing data
 /// from a previous session. The connection card still owns refresh/retry.
 class ProfileGithubSources extends StatelessWidget {
   const ProfileGithubSources({super.key});
 
-  String _status({
+  _SourceStatus _status({
     required bool available,
     required bool saved,
     required bool checking,
     String? empty,
   }) {
-    if (!available) return checking ? 'Checking…' : 'Unavailable';
-    final status = saved ? 'Saved' : 'Loaded';
-    return empty == null ? status : '$status · $empty';
+    if (!available) {
+      return checking
+          ? (label: 'Checking…', state: _SourceState.checking)
+          : (label: 'Unavailable', state: _SourceState.unavailable);
+    }
+    final label = saved ? 'Saved' : 'Loaded';
+    return (
+      label: empty == null ? label : '$label · $empty',
+      state: saved ? _SourceState.saved : _SourceState.loaded,
+    );
   }
 
   @override
@@ -76,6 +87,20 @@ class ProfileGithubSources extends StatelessWidget {
     if (session == null || sources == null) return const SizedBox.shrink();
 
     final text = Theme.of(context).textTheme;
+    final rows = [
+      ('GitHub profile', sources.profile),
+      ('Repositories', sources.repositories),
+      ('Activity', sources.activity),
+      ('Contribution calendar', sources.contributions),
+    ];
+    final format = MaterialLocalizations.of(context).formatDecimal;
+    String count(_SourceState state) =>
+        format(rows.where((row) => row.$2.state == state).length);
+    final summary = sources.checking
+        ? 'Checking GitHub. Saved data stays visible.'
+        : '${count(_SourceState.loaded)} loaded, '
+              '${count(_SourceState.saved)} saved, '
+              '${count(_SourceState.unavailable)} unavailable.';
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Card(
@@ -94,31 +119,22 @@ class ProfileGithubSources extends StatelessWidget {
               Semantics(
                 container: true,
                 liveRegion: true,
-                child: Text(
-                  sources.checking
-                      ? 'Checking GitHub. Saved data stays visible.'
-                      : 'Saved data can still be shown when a refresh is incomplete.',
-                ),
+                child: Text(summary),
               ),
-              for (final (name, status) in [
-                ('GitHub profile', sources.profile),
-                ('Repositories', sources.repositories),
-                ('Activity', sources.activity),
-                ('Contribution calendar', sources.contributions),
-              ])
+              for (final (name, status) in rows)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Semantics(
                     container: true,
                     liveRegion: true,
-                    label: '$name: $status',
+                    label: '$name: ${status.label}',
                     excludeSemantics: true,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(name, style: text.titleSmall),
                         Text(
-                          status,
+                          status.label,
                           key: ValueKey('github-source-$name'),
                           style: text.bodySmall,
                         ),
