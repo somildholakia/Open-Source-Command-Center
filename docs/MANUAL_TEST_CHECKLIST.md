@@ -751,6 +751,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   full starting date, without making the visible date labels wider.
   In the annual history, **Oldest weeks** and **Latest weeks** jump directly
   to either end and announce the date range clipped to the selected period.
+  With a keyboard, reaching either end via a step or a jump moves focus
+  to the enabled step in the opposite direction. Press Enter again to move
+  back one page without leaving the history controls. No new data is fetched.
 - [ ] Cancel or change periods and confirm the old selection does not leak
   into the new window. With a keyboard, step to either allowed boundary and
   confirm focus moves to the still-enabled opposite day control. Keyboard

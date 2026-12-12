@@ -51,6 +51,10 @@ class _ContributionsPageState extends State<ContributionsPage> {
   ContributionPeriod _period = ContributionPeriod.lastYear;
   bool _periodChosenHere = false;
   int _historyPage = 0;
+  final _earlierWeeksFocus = FocusNode(debugLabel: 'Earlier weeks');
+  final _laterWeeksFocus = FocusNode(debugLabel: 'Later weeks');
+  final _oldestWeeksFocus = FocusNode(debugLabel: 'Oldest weeks');
+  final _latestWeeksFocus = FocusNode(debugLabel: 'Latest weeks');
   final _peakCell = GlobalKey(debugLabel: 'contribution-peak-cell');
   final _inspectedCell = GlobalKey(debugLabel: 'contribution-inspected-cell');
   DateTime? _inspectedDay;
@@ -118,6 +122,15 @@ class _ContributionsPageState extends State<ContributionsPage> {
   void initState() {
     super.initState();
     unawaited(_restorePeriod());
+  }
+
+  @override
+  void dispose() {
+    _earlierWeeksFocus.dispose();
+    _laterWeeksFocus.dispose();
+    _oldestWeeksFocus.dispose();
+    _latestWeeksFocus.dispose();
+    super.dispose();
   }
 
   Future<void> _restorePeriod() async {
@@ -527,13 +540,32 @@ class _ContributionsPageState extends State<ContributionsPage> {
       );
     }
 
-    void showHistoryPage(int requested) {
+    void showHistoryPage(int requested, FocusNode opener) {
       if (!_calendarStillCurrent(summary, period, owner) ||
           requested < 0 ||
           requested >= _periodCalendar(summary).pageCount) {
         return;
       }
+
+      // An active control can become disabled at the boundary. Stay in the
+      // pager by focusing the step that navigates back into the date range.
+      final boundaryFocus = opener.hasPrimaryFocus
+          ? switch (requested) {
+              0 => _earlierWeeksFocus,
+              _ when requested == pageCount - 1 => _laterWeeksFocus,
+              _ => null,
+            }
+          : null;
       setState(() => _historyPage = requested);
+      if (boundaryFocus == null || boundaryFocus == opener) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_calendarStillCurrent(summary, period, owner) &&
+            _historyPage == requested &&
+            boundaryFocus.context != null &&
+            boundaryFocus.canRequestFocus) {
+          boundaryFocus.requestFocus();
+        }
+      });
     }
 
     final pageButtonStyle = TextButton.styleFrom(
@@ -690,32 +722,36 @@ class _ContributionsPageState extends State<ContributionsPage> {
           children: [
             TextButton.icon(
               onPressed: canInspect && page + 1 < pageCount
-                  ? () => showHistoryPage(page + 1)
+                  ? () => showHistoryPage(page + 1, _earlierWeeksFocus)
                   : null,
+              focusNode: _earlierWeeksFocus,
               style: pageButtonStyle,
               icon: const Icon(Icons.chevron_left_rounded),
               label: const Text('Earlier weeks'),
             ),
             TextButton.icon(
               onPressed: canInspect && page > 0
-                  ? () => showHistoryPage(page - 1)
+                  ? () => showHistoryPage(page - 1, _laterWeeksFocus)
                   : null,
+              focusNode: _laterWeeksFocus,
               style: pageButtonStyle,
               icon: const Icon(Icons.chevron_right_rounded),
               label: const Text('Later weeks'),
             ),
             TextButton.icon(
               onPressed: canInspect && page < pageCount - 1
-                  ? () => showHistoryPage(pageCount - 1)
+                  ? () => showHistoryPage(pageCount - 1, _oldestWeeksFocus)
                   : null,
+              focusNode: _oldestWeeksFocus,
               style: pageButtonStyle,
               icon: const Icon(Icons.skip_previous_rounded),
               label: const Text('Oldest weeks'),
             ),
             TextButton.icon(
               onPressed: canInspect && page > 0
-                  ? () => showHistoryPage(0)
+                  ? () => showHistoryPage(0, _latestWeeksFocus)
                   : null,
+              focusNode: _latestWeeksFocus,
               style: pageButtonStyle,
               icon: const Icon(Icons.skip_next_rounded),
               label: const Text('Latest weeks'),

@@ -237,9 +237,26 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     expect(older, isNot(newest));
     expect(older, isNot(contains(rangeL10n.formatCompactDate(fetched))));
     final oldest = find.widgetWithText(TextButton, 'Oldest weeks');
+    final latest = find.widgetWithText(TextButton, 'Latest weeks');
+    final earlier = find.widgetWithText(TextButton, 'Earlier weeks');
+    final later = find.widgetWithText(TextButton, 'Later weeks');
+    FocusNode pageButtonFocus(Finder button, String label) => Focus.of(
+      tester.element(find.descendant(of: button, matching: find.text(label))),
+    );
+    Future<void> pressPage(Finder button, String label) async {
+      await tester.ensureVisible(button);
+      final focus = pageButtonFocus(button, label);
+      focus.requestFocus();
+      await tester.pumpAndSettle();
+      expect(focus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+    }
+
     final jumpToOldest = tester.widget<TextButton>(oldest).onPressed!;
     final oldestDate = DateTime(2025, 3, 18);
-    await tap(oldest);
+    await pressPage(oldest, 'Oldest weeks');
+    expect(pageButtonFocus(later, 'Later weeks').hasPrimaryFocus, isTrue);
     final oldestRange = tester.widget<Text>(range).data;
     expect(
       oldestRange,
@@ -256,7 +273,22 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
       contains(rangeL10n.formatFullDate(oldestDate)),
     );
     expectDate(peak, '8 contributions reported.');
-    await tap(find.text('Latest weeks'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(pageButtonFocus(later, 'Later weeks').hasPrimaryFocus, isTrue);
+    expect(tester.widget<Text>(range).data, isNot(oldestRange));
+    await pressPage(earlier, 'Earlier weeks');
+    expect(tester.widget<Text>(range).data, oldestRange);
+    expect(pageButtonFocus(later, 'Later weeks').hasPrimaryFocus, isTrue);
+    await pressPage(latest, 'Latest weeks');
+    expect(pageButtonFocus(earlier, 'Earlier weeks').hasPrimaryFocus, isTrue);
+    expect(tester.widget<Text>(range).data, newest);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(pageButtonFocus(earlier, 'Earlier weeks').hasPrimaryFocus, isTrue);
+    expect(tester.widget<Text>(range).data, isNot(newest));
+    await pressPage(later, 'Later weeks');
+    expect(pageButtonFocus(earlier, 'Earlier weeks').hasPrimaryFocus, isTrue);
     expect(tester.widget<Text>(range).data, newest);
     expectDate(peak, '8 contributions reported.');
     expect(requests(), before);
