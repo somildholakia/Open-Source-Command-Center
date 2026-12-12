@@ -22,7 +22,9 @@ import 'package:opensource_command_center/features/repositories/presentation/wid
 import 'package:opensource_command_center/services/firebase/auth_service.dart';
 import 'package:opensource_command_center/services/progression/progression_store.dart';
 
+import '../../../../support/activity_contrast_test_helpers.dart';
 import '../../../../support/fake_developer_provider.dart';
+import '../../../../support/text_contrast_test_helpers.dart';
 import '../../../../support/in_memory_connection_store.dart';
 
 class MockAuthService extends Mock implements AuthService {}
@@ -48,6 +50,7 @@ void main() {
     FakeDeveloperProvider? provider,
     InMemoryConnectionStore? store,
     Future<void> Function()? holdConnect,
+    ThemeData? theme,
   }) {
     when(() => mockAuthService.currentUser).thenReturn(user);
 
@@ -57,7 +60,7 @@ void main() {
     }
 
     return MaterialApp(
-      theme: AppTheme.darkTheme,
+      theme: theme ?? AppTheme.darkTheme,
       home: MultiBlocProvider(
         providers: [
           BlocProvider<AuthBloc>(
@@ -201,6 +204,63 @@ void main() {
       await settleIntegration(tester);
       expect(find.text('@octocat'), findsOneWidget);
     });
+
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      testWidgets('readable Home activity metrics in ${theme.brightness}', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 640);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final provider = FakeDeveloperProvider(
+          connected: true,
+          profile: sampleProfile(),
+          activities: [
+            sampleActivity(
+              id: 'a',
+              type: DeveloperActivityType.pullRequestOpened,
+            ),
+            sampleActivity(id: 'b', type: DeveloperActivityType.issueClosed),
+          ],
+        );
+        await tester.pumpWidget(
+          createTestWidget(
+            theme: theme,
+            provider: provider,
+            store: InMemoryConnectionStore(
+              ProviderConnectionRecord.connected(
+                providerId: 'github',
+                account: const ConnectedAccount(
+                  providerId: 'github',
+                  username: 'octocat',
+                  avatarUrl: '',
+                  profileUrl: '',
+                ),
+              ),
+            ),
+          ),
+        );
+        await settleIntegration(tester);
+        await settleIntegration(tester);
+        for (final (label, value) in [
+          ('Pull requests', '1'),
+          ('Issues closed', '1'),
+          ('Events in snapshot', '2'),
+        ]) {
+          final caption = find.descendant(
+            of: find.byType(DashboardActivitySummary),
+            matching: find.text(label),
+          );
+          await revealHomeControl(tester, caption);
+          final number = homeActivityMetricValue(tester, caption, value);
+          await revealHomeControl(tester, number);
+          expectReadableText(tester, number);
+        }
+      });
+    }
 
     testWidgets('shows live telemetry and repositories when connected', (
       WidgetTester tester,

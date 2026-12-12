@@ -651,6 +651,28 @@ Future<void> exerciseOfflineAccount(
     withinHomeActivity(find.text('Saved activity on this device')),
     findsOneWidget,
   );
+  final metricsSemantics = tester.ensureSemantics();
+  try {
+    for (final (label, value) in [
+      ('Pull requests', '1'),
+      ('Issues closed', '0'),
+      ('Events in snapshot', '4'),
+    ]) {
+      final caption = withinHomeActivity(find.text(label));
+      await revealOnHome(caption);
+      final number = homeActivityMetricValue(tester, caption, value);
+      await revealOnHome(number);
+      expectReadableText(tester, number);
+      final combined = find.bySemanticsLabel('$label: $value');
+      expect(combined, findsOneWidget);
+      expect(
+        tester.getSemantics(combined).flagsCollection.isLiveRegion,
+        isFalse,
+      );
+    }
+  } finally {
+    metricsSemantics.dispose();
+  }
   expect(withinHomeActivity(find.text('Synced activity')), findsNothing);
   expect(
     withinHomeActivity(find.text('Counts use 4 loaded public events.')),
