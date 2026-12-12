@@ -44,6 +44,9 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
   );
   final initial = [
     repo('open', 8),
+    repo('extra-three', 3),
+    repo('extra-two', 2),
+    repo('extra-one', 1),
     repo('zero', 0),
     for (var i = 1; i <= 6; i++) repo('unknown-$i', null),
     repo('missing-negative', -3),
@@ -225,17 +228,35 @@ Future<void> exerciseWorkloadCoverage(WidgetTester tester) async {
     );
     final disclosure = inCard('View count coverage');
     await reveal(disclosure);
-    expect(inCard('8 open issues and pull requests'), findsOneWidget);
+    expect(inCard('14 open issues and pull requests'), findsOneWidget);
     expect(
-      inCard('2 of 9 loaded repositories reported counts.'),
+      inCard('5 of 12 loaded repositories reported counts.'),
       findsOneWidget,
     );
     expect(inCard('Saved repository data'), findsOneWidget);
     expect(inCoverage('fixture-counts/zero'), findsNothing);
     final before = requests();
 
+    final moreRepositories = inCard('Show more repositories');
+    await reveal(moreRepositories);
+    final moreFocus = Focus.of(tester.element(moreRepositories));
+    moreFocus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(moreFocus.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(moreRepositories, findsNothing);
+    final lastAction = find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          widget.semanticsLabel == 'View activity for fixture-counts/extra-one',
+    );
+    expect(lastAction.hitTestable(), findsOneWidget);
+    expect(Focus.of(tester.element(lastAction)).hasPrimaryFocus, isTrue);
+    expect(requests(), before);
+
     await tap(disclosure);
-    expect(inCoverage('Reported open (1)'), findsOneWidget);
+    expect(inCoverage('Reported open (4)'), findsOneWidget);
     expect(inCoverage('fixture-counts/open'), findsOneWidget);
     expect(inCoverage('8 open'), findsOneWidget);
     await expectRepositoryCount('fixture-counts/open', '8 open items');
