@@ -140,8 +140,13 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(indicator, findsOneWidget);
     final initialMeter = tester.widget<LinearProgressIndicator>(indicator);
     expect(initialMeter.value, 0);
-    expect(initialMeter.semanticsLabel, 'XP progress toward Level 2');
-    expect(initialMeter.semanticsValue, '0');
+    await tester.ensureVisible(indicator);
+    await tester.pumpAndSettle();
+    final initialSpeech = tester.getSemantics(indicator).getSemanticsData();
+    expect(initialSpeech.label, 'XP progress toward Level 2: 0 of 100 XP');
+    expect(initialSpeech.value, '0');
+    expect(initialSpeech.minValue, '0');
+    expect(initialSpeech.maxValue, '100');
     final before = requests();
     final path = inCard('View milestone path');
     await tap(path);
@@ -182,8 +187,16 @@ Future<void> exerciseProgressMilestones(WidgetTester tester) async {
     expect(inCard('Loaded progress'), findsOneWidget);
     final nextMeter = tester.widget<LinearProgressIndicator>(indicator);
     expect(nextMeter.value, closeTo(xp / 1000, .0001));
-    expect(nextMeter.semanticsLabel, 'XP progress toward Level 5');
-    expect(nextMeter.semanticsValue, '${xp * 100 ~/ 1000}');
+    await tester.ensureVisible(indicator);
+    await tester.pumpAndSettle();
+    final nextSpeech = tester.getSemantics(indicator).getSemanticsData();
+    expect(
+      nextSpeech.label,
+      'XP progress toward Level 5: ${digits(xp)} of 1,000 XP',
+    );
+    expect(nextSpeech.value, '${xp * 100 ~/ 1000}');
+    expect(nextSpeech.minValue, '0');
+    expect(nextSpeech.maxValue, '100');
     expect(inCard('Reached · 100 XP'), findsOneWidget);
     expect(inCard('Next · 1,000 XP'), findsOneWidget);
     await tester.ensureVisible(inCard('Next · 1,000 XP'));

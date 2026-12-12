@@ -92,7 +92,9 @@ class ProgressMilestonesCard extends StatelessWidget {
                   key: const ValueKey('next-milestone-xp-progress'),
                   value: (progress.xp / next.requiredXp).clamp(0.0, 1.0),
                   borderRadius: AppSpacing.borderRadiusSm,
-                  semanticsLabel: 'XP progress toward Level ${next.level}',
+                  semanticsLabel:
+                      'XP progress toward Level ${next.level}: '
+                      '${number(progress.xp)} of ${number(next.requiredXp)} XP',
                   semanticsValue:
                       '${(progress.xp * 100 ~/ next.requiredXp).clamp(0, 100)}',
                 ),

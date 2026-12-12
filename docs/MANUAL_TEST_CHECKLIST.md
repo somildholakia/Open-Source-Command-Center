@@ -893,8 +893,11 @@ empty one. It opens the account-wide loaded feed without fetching or changing
 search preferences. One Back returns to the expanded evidence.
 
 In **Level milestones**, compare the next target’s meter with current tracked
-XP divided by the target XP. It identifies the target level for screen readers,
-disappears when all targets are reached, and returns if tracked XP drops.
+XP divided by the target XP. Its accessible label identifies the next level
+and the exact tracked and target XP using local number formatting, including
+“0 of 100 XP” when nothing is tracked. It retains the native numeric progress
+range from 0 to 100. The meter disappears when all targets are reached and
+returns if tracked XP drops.
 
 Progress retry should act only on the currently displayed failed refresh.
 A queued retry after successful refresh or while credential removal awaits
