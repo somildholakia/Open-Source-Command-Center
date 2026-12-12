@@ -71,6 +71,7 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
         calendar: state.contributions,
         saved: state.isContributionSaved,
         waiting: state.contributions == null && state.isBusy,
+        failed: !state.isBusy && state.contributionFailure != null,
       );
     });
     if (session == null || source == null) return const SizedBox.shrink();
@@ -111,10 +112,15 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
               ),
               AppSpacing.vSpaceXs,
               if (recent == null)
-                Text(
-                  source.waiting
-                      ? 'Checking for calendar data…'
-                      : 'Contribution calendar has not loaded.',
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    source.waiting
+                        ? 'Checking for calendar data…'
+                        : source.failed
+                        ? 'Could not load the contribution calendar.'
+                        : 'Contribution calendar has not loaded.',
+                  ),
                 )
               else ...[
                 Text(
@@ -123,6 +129,14 @@ class _ProgressConsistencyCardState extends State<ProgressConsistencyCard> {
                       : 'Loaded contribution calendar',
                   style: theme.textTheme.bodySmall,
                 ),
+                if (source.saved && source.failed)
+                  Semantics(
+                    liveRegion: true,
+                    child: const Text(
+                      'Could not refresh the contribution calendar. '
+                      'Showing saved data.',
+                    ),
+                  ),
                 Text('${date(recent.start)} to ${date(recent.end)}'),
                 AppSpacing.vSpaceSm,
                 if (recent.consistencyPercent case final percent?)

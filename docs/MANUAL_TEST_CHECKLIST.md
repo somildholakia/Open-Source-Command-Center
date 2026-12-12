@@ -667,7 +667,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
 
 - [ ] In Progress, check **Weekly consistency** against the latest seven
   completed days in the available GitHub calendar. The card labels its source
-  and states how many days were reported. One or more contributions is an
+  and states how many days were reported. After a contribution calendar
+  refresh fails, its local notice announces the failure and preserves the
+  saved coverage. The notice clears after the calendar refresh succeeds.
+  One or more contributions is an
   active day; each active day counts once. Seven explicit zeros yield 0%;
   any unreported day leaves the score unavailable. The current partial day
   is excluded. Opening **How this score works** makes no provider request,

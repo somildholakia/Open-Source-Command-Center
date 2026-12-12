@@ -223,6 +223,7 @@ on:
       - improve/scope-daily-counts-close
       - improve/scope-activity-details-close
       - improve/home-repository-availability
+      - improve/progress-calendar-refresh-notice
   pull_request:
     branches:
       - main
@@ -447,6 +448,7 @@ on:
       - improve/authorize-browser-pending
       - improve/scope-daily-counts-close
       - improve/scope-activity-details-close
+      - improve/home-repository-availability
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.

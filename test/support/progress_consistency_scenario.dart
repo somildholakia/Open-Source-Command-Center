@@ -108,6 +108,23 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     final incomplete = inCard('5 of 7 days reported');
     await waitFor(incomplete, 'the saved calendar coverage');
     expect(inCard('Saved contribution calendar'), findsOneWidget);
+    final failedCalendar = inCard(
+      'Could not refresh the contribution calendar. Showing saved data.',
+    );
+    await waitFor(failedCalendar, 'the saved calendar refresh notice');
+    final semantics = tester.ensureSemantics();
+    try {
+      expect(
+        tester
+            .getSemantics(failedCalendar)
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+    } finally {
+      semantics.dispose();
+    }
     expect(
       inCard('Score unavailable until all 7 days are reported.'),
       findsOneWidget,
@@ -191,6 +208,7 @@ Future<void> exerciseProgressConsistency(WidgetTester tester) async {
     await waitFor(inCard('43%'), 'the complete 3-of-7 score');
     expect(inCard('3 of 7 days active'), findsOneWidget);
     expect(inCard('Loaded contribution calendar'), findsOneWidget);
+    expect(failedCalendar, findsNothing);
     expect(inCard('7 of 7 days reported'), findsOneWidget);
     expect(dayValue(11, '0 contributions'), findsOneWidget);
     expect(dayValue(13, '12 contributions'), findsOneWidget);
