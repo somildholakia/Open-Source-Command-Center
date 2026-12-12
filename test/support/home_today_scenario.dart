@@ -222,6 +222,15 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
     );
     await awaitText('No contribution calendar count for today.');
     expect(inToday('77 contributions reported today'), findsNothing);
+    const futureCheck = 'The calendar’s check time is in the future.';
+    expect(inToday(futureCheck), findsOneWidget);
+    await tester.ensureVisible(inToday(futureCheck));
+    await tester.pumpAndSettle();
+    expectFactAnnouncement(
+      'Loaded contribution calendar: No contribution calendar count for today. '
+      '$futureCheck',
+    );
+    expect(inToday('1 loaded public event dated today'), findsOneWidget);
     expect(oldCalendarNote, findsNothing);
     expect(checkedTodayNote, findsNothing);
     expect(requests(), [for (final count in beforeResume) count + 3]);
@@ -234,6 +243,15 @@ Future<void> exerciseHomeToday(WidgetTester tester) async {
       findsOneWidget,
     );
     expect(inToday('55 contributions reported today'), findsNothing);
+    const missingCheck = 'The calendar does not report when it was checked.';
+    expect(inToday(missingCheck), findsOneWidget);
+    expect(inToday(futureCheck), findsNothing);
+    await tester.ensureVisible(inToday(missingCheck));
+    await tester.pumpAndSettle();
+    expectFactAnnouncement(
+      'Loaded contribution calendar: No contribution calendar count for today. '
+      '$missingCheck',
+    );
     expect(oldCalendarNote, findsNothing);
     expect(checkedTodayNote, findsNothing);
     expect(requests(), [for (final count in beforeResume) count + 4]);
