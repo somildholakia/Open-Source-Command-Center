@@ -277,39 +277,44 @@ class _RecentActivityRow extends StatelessWidget {
     final metadata = [
       kind.label,
       if (event.repository.isNotEmpty) event.repository,
-    ].join(' · ');
+    ];
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ActivityTypeBadge(type: kind, size: 26),
-          AppSpacing.hSpaceSm,
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  event.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodySmall.copyWith(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w600,
+      child: Semantics(
+        container: true,
+        excludeSemantics: true,
+        label: [event.title, ...metadata].join(', '),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ActivityTypeBadge(type: kind, size: 26),
+            AppSpacing.hSpaceSm,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    event.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodySmall.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Text(
-                  metadata,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.captionSmall.copyWith(
-                    color: scheme.onSurfaceVariant,
+                  Text(
+                    metadata.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.captionSmall.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

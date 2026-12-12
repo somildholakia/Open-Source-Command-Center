@@ -624,6 +624,25 @@ Future<void> exerciseOfflineAccount(
       findsOneWidget,
     );
   }
+  final reviewPreview = find.descendant(
+    of: recentHomeEvents,
+    matching: find.text(savedReviewTitle),
+  );
+  await revealOnHome(reviewPreview);
+  final previewSemantics = tester.ensureSemantics();
+  try {
+    await tester.pump();
+    final reviewSummary = find.bySemanticsLabel(
+      '$savedReviewTitle, PR Reviewed, fixture-alice/demo-workload',
+    );
+    expect(reviewSummary, findsOneWidget);
+    expect(
+      tester.getSemantics(reviewSummary).flagsCollection.isLiveRegion,
+      isFalse,
+    );
+  } finally {
+    previewSemantics.dispose();
+  }
   expect(
     withinHomeActivity(find.text('Similar repository event')),
     findsNothing,

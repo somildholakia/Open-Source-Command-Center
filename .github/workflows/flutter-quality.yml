@@ -229,6 +229,7 @@ on:
       - improve/profile-source-coverage-totals
       - improve/build-fingerprint-copy-focus
       - improve/home-today-unknown-calendar-time
+      - improve/home-recent-event-summary
   pull_request:
     branches:
       - main
@@ -459,6 +460,7 @@ on:
       - improve/heatmap-spoken-headers
       - improve/profile-source-coverage-totals
       - improve/build-fingerprint-copy-focus
+      - improve/home-today-unknown-calendar-time
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
