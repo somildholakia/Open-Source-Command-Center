@@ -118,11 +118,19 @@ void main() {
     try {
       await tester.pumpWidget(screen);
       final queuedPress = tester.widget<OutlinedButton>(copy).onPressed!;
-      await tester.tap(copy);
+      final focus = Focus.of(
+        tester.element(find.text('Copy build fingerprint')),
+      );
+      focus.requestFocus();
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       queuedPress();
       await tester.pump();
       expect(writes, [identity.fingerprint]);
-      expect(tester.widget<OutlinedButton>(copy).onPressed, isNull);
+      expect(focus.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(writes, [identity.fingerprint]);
       expect(
         tester
             .getSemantics(find.text('Copying build fingerprint…'))
@@ -137,6 +145,7 @@ void main() {
       expect(find.text('Build fingerprint copied.'), findsOneWidget);
       expect(find.text('Copying build fingerprint…'), findsNothing);
       expect(tester.widget<OutlinedButton>(copy).onPressed, isNotNull);
+      expect(focus.hasPrimaryFocus, isTrue);
     } finally {
       if (!pending.isCompleted) pending.complete();
       semantics.dispose();

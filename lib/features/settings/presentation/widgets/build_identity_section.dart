@@ -67,7 +67,9 @@ class _BuildIdentitySectionState extends State<BuildIdentitySection> {
         ),
         AppSpacing.vSpaceXs,
         OutlinedButton.icon(
-          onPressed: _copying ? null : () => _copy(fingerprint),
+          // Keep keyboard focus while the pending write is announced.
+          // _copy rejects repeated activation until the platform responds.
+          onPressed: () => _copy(fingerprint),
           icon: const Icon(Icons.copy_rounded),
           label: const Text('Copy build fingerprint'),
           style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
