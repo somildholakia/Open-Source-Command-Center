@@ -220,14 +220,14 @@ class ContributionsCalendar extends StatelessWidget {
         : _levelColorsDark;
   }
 
-  static const List<String> _dayLabels = [
-    'Mon',
-    'Tue',
-    'Wed',
-    'Thu',
-    'Fri',
-    'Sat',
-    'Sun',
+  static const _dayLabels = [
+    ('Mon', 'Monday'),
+    ('Tue', 'Tuesday'),
+    ('Wed', 'Wednesday'),
+    ('Thu', 'Thursday'),
+    ('Fri', 'Friday'),
+    ('Sat', 'Saturday'),
+    ('Sun', 'Sunday'),
   ];
 
   bool get _isLive => weeks != null && !isSaved;
@@ -274,12 +274,16 @@ class ContributionsCalendar extends StatelessWidget {
             ),
             ..._dayLabels.map(
               (label) => Expanded(
-                child: Text(
-                  label,
-                  style: AppTypography.captionSmall.copyWith(
-                    color: colorScheme.onSurfaceVariant,
+                child: Semantics(
+                  label: label.$2,
+                  excludeSemantics: true,
+                  child: Text(
+                    label.$1,
+                    style: AppTypography.captionSmall.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
               ),
             ),
@@ -296,11 +300,15 @@ class ContributionsCalendar extends StatelessWidget {
                 width: AppSpacing.xl,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: Text(
-                    _weekLabel(weekIndex),
-                    style: AppTypography.captionSmall.copyWith(
-                      color: colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w500,
+                  child: Semantics(
+                    label: _weekSpokenLabel(context, weekIndex),
+                    excludeSemantics: true,
+                    child: Text(
+                      _weekLabel(weekIndex),
+                      style: AppTypography.captionSmall.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ),
@@ -494,6 +502,16 @@ class ContributionsCalendar extends StatelessWidget {
     final month = start.month.toString().padLeft(2, '0');
     final day = start.day.toString().padLeft(2, '0');
     return '$month/$day';
+  }
+
+  String _weekSpokenLabel(BuildContext context, int weekIndex) {
+    final live = weeks;
+    if (live == null || weekIndex >= live.length || live[weekIndex].isEmpty) {
+      return 'Sample week ${weekIndex + 1}';
+    }
+    final start = live[weekIndex].first.date;
+    final date = MaterialLocalizations.of(context).formatFullDate(start);
+    return 'Week starting $date';
   }
 
   /// Normalizes real and sample data into renderable cells.

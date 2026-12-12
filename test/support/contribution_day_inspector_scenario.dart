@@ -133,6 +133,33 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     await tap(inPicker(find.widgetWithText(TextButton, l10n.okButtonLabel)));
   }
 
+  Future<void> expectHeatmapHeaders() async {
+    final calendar = tester.widget<ContributionsCalendar>(heatmap);
+    final start = calendar.weeks!.first.first.date;
+    final month = start.month.toString().padLeft(2, '0');
+    final day = start.day.toString().padLeft(2, '0');
+    final l10n = MaterialLocalizations.of(tester.element(heatmap));
+    final monday = find.descendant(of: heatmap, matching: find.text('Mon'));
+    final week = find.descendant(
+      of: heatmap,
+      matching: find.text('$month/$day'),
+    );
+    final semantics = tester.ensureSemantics();
+    try {
+      await Scrollable.ensureVisible(tester.element(monday), alignment: .1);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(monday).label, 'Monday');
+      await Scrollable.ensureVisible(tester.element(week), alignment: .1);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(week).label,
+        'Week starting ${l10n.formatFullDate(start)}',
+      );
+    } finally {
+      semantics.dispose();
+    }
+  }
+
   void expectDate(DateTime day, String value) {
     final l10n = MaterialLocalizations.of(tester.element(inspector));
     expect(inInspector(l10n.formatFullDate(day)), findsOneWidget);
@@ -165,6 +192,7 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     await tap(find.byKey(const ValueKey('navigation-/contributions')));
     expect(hasGridDate(peak), isFalse);
+    await expectHeatmapHeaders();
     final range = find.byKey(const ValueKey('contribution-history-dates'));
     final announcement = find.byKey(
       const ValueKey('contribution-history-announcement'),
@@ -204,6 +232,7 @@ Future<void> exerciseContributionDayInspector(WidgetTester tester) async {
     );
     expect(viewport, findsOneWidget);
     expect(tester.getRect(viewport).contains(tester.getCenter(both)), isTrue);
+    await expectHeatmapHeaders();
     final older = tester.widget<Text>(range).data;
     expect(older, isNot(newest));
     expect(older, isNot(contains(rangeL10n.formatCompactDate(fetched))));

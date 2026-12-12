@@ -737,6 +737,8 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   zero and an unreported date and confirm they have distinct text and
   heatmap labels. The picker is bounded to the current period, works from
   saved data offline, and has no effect on provider requests or preferences.
+  The weekday column labels speak full names and each week row speaks its
+  full starting date, without making the visible date labels wider.
   In the annual history, **Oldest weeks** and **Latest weeks** jump directly
   to either end and announce the date range clipped to the selected period.
 - [ ] Cancel or change periods and confirm the old selection does not leak
