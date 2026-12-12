@@ -62,8 +62,11 @@ class RepositoryCard extends StatelessWidget {
     final localizations = MaterialLocalizations.of(context);
     final stars = repository.stars;
     final forks = repository.forks;
-    final updatedAt = repository.updatedAt;
+    final updatedAt = repository.updatedAt?.toLocal();
     final updateLabel = updatedAt == null ? null : formatTimeAgo(updatedAt);
+    final exactUpdateLabel = updatedAt == null
+        ? null
+        : 'Updated ${localizations.formatFullDate(updatedAt)}';
     final repositoryLabel = [
       repository.name,
       repository.isPrivate ? 'private repository' : 'public repository',
@@ -147,12 +150,16 @@ class RepositoryCard extends StatelessWidget {
                   semanticsLabel:
                       '${localizations.formatDecimal(forks)} ${forks == 1 ? 'fork' : 'forks'}',
                 ),
-              if (updateLabel != null)
-                _MetaChip(
-                  icon: Icons.schedule_rounded,
-                  iconColor: colorScheme.onSurfaceVariant,
-                  label: updateLabel,
-                  semanticsLabel: 'Updated $updateLabel',
+              if (updateLabel != null && exactUpdateLabel != null)
+                Tooltip(
+                  message: exactUpdateLabel,
+                  excludeFromSemantics: true,
+                  child: _MetaChip(
+                    icon: Icons.schedule_rounded,
+                    iconColor: colorScheme.onSurfaceVariant,
+                    label: updateLabel,
+                    semanticsLabel: exactUpdateLabel,
+                  ),
                 ),
             ],
           ),

@@ -511,7 +511,11 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   clears the disclosure and ignores callbacks from old rows.
 - [ ] In **Profile → Repositories**, use **Browse loaded repositories** with
   one or two saved entries. Search and filter the list offline. No-match
-  feedback names the loaded list, not the whole account. Inspect
+  feedback names the loaded list, not the whole account. When an update
+  date was reported, the compact badge still shows the short age/date.
+  Long-press or hover the badge to see the exact local date; the badge
+  announces that date once instead of reading only the short label.
+  Unreported dates show no badge or tooltip. Inspect
   **View activity** on a result. When no repository matches, **Reset
   repository search and filters** restores the loaded list in the same sort
   order without fetching. Back from Activity restores the search and
