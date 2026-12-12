@@ -2,8 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:opensource_command_center/features/progress/presentation/widgets/in_app_achievement_notice.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/achievement_notice_scenario.dart';
+
+class _DelayedNoticePreferences extends InMemorySharedPreferencesStore {
+  _DelayedNoticePreferences(this.gate) : super.withData({});
+
+  final NoticePreferenceWriteGate gate;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.in_app_achievement_notices_v1') {
+      await gate.beforeWrite();
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   for (final size in [const Size(320, 568), const Size(800, 1040)]) {
@@ -53,7 +68,13 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
         SharedPreferences.setMockInitialValues({});
-        await exerciseAchievementNotices(tester);
+        final original = SharedPreferencesStorePlatform.instance;
+        final gate = NoticePreferenceWriteGate();
+        SharedPreferencesStorePlatform.instance = _DelayedNoticePreferences(
+          gate,
+        );
+        addTearDown(() => SharedPreferencesStorePlatform.instance = original);
+        await exerciseAchievementNotices(tester, preferenceWriteGate: gate);
       },
     );
   }

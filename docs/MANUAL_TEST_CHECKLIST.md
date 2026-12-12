@@ -731,6 +731,10 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   closes it and opens Progress without refreshing. Dismiss only applies to
   the notice it came from, not a later award. Startup, saved history,
   incomplete sync, disabled notices, and progression reset should be silent.
+- [ ] With a keyboard, activate **Achievement unlocked** and keep focus on
+  the switch while **Saving preference…** is announced. Repeated activation
+  before disk acknowledgment must not make another write. The switch shows
+  its last confirmed value until the first write is acknowledged.
 - [ ] Relaunch: the preference is still enabled, but the old notice does
   not replay. Background the app before the new badge finishes saving:
   there must be no notice after return. Verify across both sizes. This
