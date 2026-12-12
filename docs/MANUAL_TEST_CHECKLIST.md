@@ -783,7 +783,8 @@ do not replace physical-device orientation, text scaling, or TalkBack acceptance
   text/background pairs at 4.5:1 or better. In Contributions, check the five
   numeric ranges and matching dot/diamond marks, and distinguish an empty
   observed-zero cell from `?` or `–`. The heatmap tests check measured
-  label/mark contrast in Light and Dark at 200% text. Progress’s daily and
+  label/mark contrast in Light and Dark at 200% text. Overview numbers and
+  sample change badges are checked against their painted backgrounds too. Progress’s daily and
   weekly reset badges, countdown, waiting label and XP reward pill also have
   routed checks against their painted backgrounds. Earned badge status, XP
   and unlock time in Profile, and locked badge status and XP in Progress,

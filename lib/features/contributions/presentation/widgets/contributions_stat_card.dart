@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 
@@ -27,6 +28,19 @@ class ContributionStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final fill = accentColor.withValues(alpha: 0.1);
+    final tintedSurface = Color.alphaBlend(fill, colorScheme.surface);
+    Color inkOn(Color surface) =>
+        AppColors.hasSufficientContrast(
+          Color.alphaBlend(accentColor, surface),
+          surface,
+        )
+        ? accentColor
+        : colorScheme.onSurface;
+    final valueInk = inkOn(colorScheme.surface);
+    final tintedInk = inkOn(tintedSurface);
+    final iconFill = accentColor.withValues(alpha: 0.15);
+    final iconInk = inkOn(Color.alphaBlend(iconFill, colorScheme.surface));
 
     return Semantics(
       container: true,
@@ -53,12 +67,12 @@ class ContributionStatCard extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.all(AppSpacing.xxs),
                   decoration: BoxDecoration(
-                    color: accentColor.withValues(alpha: 0.15),
+                    color: iconFill,
                     borderRadius: AppSpacing.borderRadiusXs,
                   ),
                   child: Icon(
                     icon,
-                    color: accentColor,
+                    color: iconInk,
                     size: AppSpacing.iconSizeSmall,
                   ),
                 ),
@@ -71,13 +85,13 @@ class ContributionStatCard extends StatelessWidget {
                         vertical: 1,
                       ),
                       decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.1),
+                        color: fill,
                         borderRadius: AppSpacing.borderRadiusXs,
                       ),
                       child: Text(
                         subtext,
                         style: AppTypography.captionSmall.copyWith(
-                          color: accentColor,
+                          color: tintedInk,
                           fontWeight: FontWeight.w600,
                           fontSize: 9,
                         ),
@@ -90,7 +104,7 @@ class ContributionStatCard extends StatelessWidget {
             AppSpacing.vSpaceXxs,
             Text(
               value,
-              style: AppTypography.monoLarge.copyWith(color: accentColor),
+              style: AppTypography.monoLarge.copyWith(color: valueInk),
             ),
             AppSpacing.vSpaceXxs,
             Text(
