@@ -233,6 +233,7 @@ on:
       - improve/contribution-stat-readable-ink
       - improve/home-activity-metric-ink
       - improve/repository-update-date
+      - improve/milestone-spoken-xp
   pull_request:
     branches:
       - main
@@ -467,6 +468,7 @@ on:
       - improve/home-recent-event-summary
       - improve/contribution-stat-readable-ink
       - improve/home-activity-metric-ink
+      - improve/repository-update-date
   workflow_dispatch:
 
 # CI is read-only: it must never rewrite the contributor's branch.
