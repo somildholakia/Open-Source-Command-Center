@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,47 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
   static const _batchSize = 3;
   int _limit = _batchSize;
   bool _activityOpen = false;
+  final _moreFocus = FocusNode(debugLabel: 'Show more workload repositories');
+  final _newActivityFocus = FocusNode(
+    debugLabel: 'New workload repository activity',
+  );
+  (String, String)? _focusedNewRepository;
+
+  @override
+  void dispose() {
+    _moreFocus.dispose();
+    _newActivityFocus.dispose();
+    super.dispose();
+  }
+
+  void _showMore(List<Repository> rows) {
+    final target = _moreFocus.hasPrimaryFocus
+        ? rows
+              .skip(_limit)
+              .take(_batchSize)
+              .where(
+                (repo) => repo.id.isNotEmpty && repo.fullName.trim().isNotEmpty,
+              )
+              .firstOrNull
+        : null;
+    final identity = target == null ? null : (target.id, target.fullName);
+    setState(() {
+      _limit += _batchSize;
+      _focusedNewRepository = identity;
+    });
+    if (identity == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _focusedNewRepository != identity) return;
+      final targetContext = _newActivityFocus.context;
+      if (targetContext == null ||
+          !targetContext.mounted ||
+          ModalRoute.of(targetContext)?.isCurrent != true) {
+        return;
+      }
+      _newActivityFocus.requestFocus();
+      unawaited(Scrollable.ensureVisible(targetContext));
+    });
+  }
 
   Repository? _currentRepository(
     BuildContext context,
@@ -115,7 +158,10 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
           previous.connection?.providerId != current.connection?.providerId ||
           (!current.isConnected || current.isDisconnecting) &&
               (previous.isConnected && !previous.isDisconnecting),
-      listener: (_, _) => setState(() => _limit = _batchSize),
+      listener: (_, _) => setState(() {
+        _limit = _batchSize;
+        _focusedNewRepository = null;
+      }),
       child: BlocBuilder<IntegrationBloc, IntegrationState>(
         buildWhen: (previous, current) =>
             previous.phase != current.phase ||
@@ -207,6 +253,11 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                                         'View activity for ${repo.fullName}',
                                     excludeFromSemantics: true,
                                     child: TextButton.icon(
+                                      focusNode:
+                                          (repo.id, repo.fullName) ==
+                                              _focusedNewRepository
+                                          ? _newActivityFocus
+                                          : null,
                                       onPressed: () =>
                                           _openActivity(context, account, repo),
                                       icon: const Icon(Icons.history_rounded),
@@ -239,7 +290,12 @@ class _RepositoryWorkloadSectionState extends State<RepositoryWorkloadSection> {
                     ],
                     if (hidden > 0)
                       TextButton(
-                        onPressed: () => setState(() => _limit += _batchSize),
+                        focusNode: _moreFocus,
+                        onPressed: () => _showMore(workload.active),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                        ),
                         child: const Text('Show more repositories'),
                       ),
                   ],

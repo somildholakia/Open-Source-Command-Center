@@ -491,7 +491,9 @@ not a real OAuth/Firebase connection, Wi-Fi recovery, or physical-device check.
   Compare the reported/open, reported zero, and count unavailable groups with
   the loaded page. The repository and its count are read together, with
   unavailable distinct from zero. All groups use the same
-  saved or freshly loaded snapshot as the total, and viewing more rows never
+  saved or freshly loaded snapshot as the total. In the main workload list,
+  pressing Enter on **Show more repositories** focuses the first new activity
+  action, including after the last batch. Viewing more rows never
   fetches another page or opens GitHub. With a keyboard, **Show more count
   rows** moves focus to the first newly revealed View activity action. The
   group reports how many loaded rows are shown, including an accessible empty
